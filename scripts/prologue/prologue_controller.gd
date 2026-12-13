@@ -20,6 +20,9 @@ const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
 const KELIM_SCENE: PackedScene = preload("res://assets/models/kelim_rolled.glb")
 const PHOTO_SCENE: PackedScene = preload("res://assets/models/family_photo.glb")
+const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
+const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
+const LANTERN_SCENE: PackedScene = preload("res://assets/models/hanging_lantern.glb")
 
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVillager.tscn")
@@ -50,6 +53,7 @@ func _ready() -> void:
 	_build_terrain()
 	_build_corridor_boundaries()
 	_build_village_props()
+	_build_cozy_village_details()
 	_build_zagros_backdrop_mountains()
 	_build_fires()
 	_build_searchlight()
@@ -301,6 +305,44 @@ func _build_village_props() -> void:
 	pass_light.omni_range = 14.0
 	pass_light.position = Vector3(0.0, slope_y(-58.0) + 3.2, -58.0)
 	env_root.add_child(pass_light)
+
+
+func _build_cozy_village_details() -> void:
+	# Warm glowing porch/trail lanterns lending handcrafted miniature heart
+	var lantern_spots: Array[Dictionary] = [
+		{"pos": Vector3(-3.3, slope_y(6.1), 6.1),   "rot": 12.0,  "energy": 2.4},
+		{"pos": Vector3(3.8, slope_y(-5.0), -5.0),  "rot": 185.0, "energy": 2.2},
+		{"pos": Vector3(-3.8, slope_y(-18.0), -18.0),"rot": 10.0, "energy": 2.0},
+		{"pos": Vector3(3.6, slope_y(-38.5), -38.5),"rot": 190.0, "energy": 1.8},
+	]
+	for ls in lantern_spots:
+		_place_prop(LANTERN_SCENE, ls["pos"], ls["rot"])
+		var lt := OmniLight3D.new()
+		lt.light_color = Color("#FFBE5C")
+		lt.light_energy = ls["energy"]
+		lt.omni_range = 7.2
+		lt.position = ls["pos"] + Vector3(0.0, 1.65, 0.0)
+		env_root.add_child(lt)
+
+	# Cozy grass tufts & wildflower clusters nestled beside stone walls & mountain pass rocks
+	var tuft_coords: Array[Vector2] = [
+		Vector2(-3.6, 8.8), Vector2(3.6, 8.6), Vector2(4.0, 3.8),
+		Vector2(-4.1, -1.8), Vector2(4.0, -7.2), Vector2(-4.0, -15.5),
+		Vector2(4.1, -23.0), Vector2(-4.2, -34.5), Vector2(4.3, -41.0),
+		Vector2(-4.5, -49.0), Vector2(4.2, -52.5), Vector2(-3.8, -55.5),
+	]
+	for i in range(tuft_coords.size()):
+		var c: Vector2 = tuft_coords[i]
+		var sc: float = 0.85 + float(i % 3) * 0.22
+		_place_prop(TUFT_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
+
+	var flower_coords: Array[Vector2] = [
+		Vector2(-3.4, 7.6), Vector2(3.3, 4.6), Vector2(-4.2, -36.0),
+		Vector2(4.1, -43.0), Vector2(-3.9, -51.5), Vector2(3.8, -54.5),
+	]
+	for i in range(flower_coords.size()):
+		var c: Vector2 = flower_coords[i]
+		_place_prop(FLOWER_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 63), Vector3(1.1, 1.1, 1.1))
 
 
 func _build_zagros_backdrop_mountains() -> void:

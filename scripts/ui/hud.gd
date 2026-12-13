@@ -31,6 +31,7 @@ func _ready() -> void:
 	GameState.objective_changed.connect(_on_objective_changed)
 	GameState.inventory_changed.connect(_on_inventory_changed)
 	GameState.item_collected.connect(_on_item_collected)
+	GameState.pixel_style_changed.connect(_on_pixel_style_changed)
 	GameState.dialogue_state_changed.connect(_on_ui_state_changed)
 	GameState.inventory_toggled.connect(_on_ui_state_changed)
 
@@ -83,15 +84,23 @@ func _on_inventory_changed(items: Array[String]) -> void:
 func _on_item_collected(item_id: String) -> void:
 	var info: Dictionary = GameState.get_item_info(item_id)
 	var item_name: String = String(info.get("name", item_id))
+	_show_toast("Collected: %s  —  Press [I] to inspect" % item_name)
+
+
+func _on_pixel_style_changed(_mode: int) -> void:
+	_show_toast("Visual Style: %s  (Press [P] to cycle)" % GameState.get_pixel_style_name())
+
+
+func _show_toast(msg: String) -> void:
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
-	_toast_label.text = "Collected: %s  —  Press [I] to inspect" % item_name
+	_toast_label.text = msg
 	_toast_label.visible = true
 	_toast_label.modulate.a = 0.0
 	_toast_tween = create_tween()
 	_toast_tween.tween_property(_toast_label, "modulate:a", 1.0, 0.35)
-	_toast_tween.tween_interval(4.2)
-	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.7)
+	_toast_tween.tween_interval(3.6)
+	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.65)
 	_toast_tween.tween_callback(func() -> void: _toast_label.visible = false)
 
 

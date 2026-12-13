@@ -9,6 +9,7 @@ signal movement_weight_changed(speed_multiplier: float)
 signal inventory_changed(items: Array[String])
 signal item_collected(item_id: String)
 signal inventory_toggled(open: bool)
+signal pixel_style_changed(mode: int)
 
 const ITEM_CATALOG: Dictionary = {
 	"kelim": {
@@ -74,6 +75,7 @@ var is_inventory_open: bool = false
 var is_transitioning: bool = false
 var current_objective: String = ""
 var player_speed_multiplier: float = 1.0
+var pixel_style_mode: int = 0 # 0 = Cozy Pixel 360p, 1 = Retro 270p, 2 = Soft Miniature HD
 
 
 func _ready() -> void:
@@ -92,6 +94,7 @@ func _ensure_input_actions() -> void:
 		"choice_3": [KEY_3],
 		"inventory": [KEY_I, KEY_TAB],
 		"sprint": [KEY_SHIFT],
+		"toggle_pixel_style": [KEY_P],
 	}
 	for action_name in bindings.keys():
 		if not InputMap.has_action(action_name):
@@ -215,3 +218,18 @@ func set_objective(text: String) -> void:
 
 func can_player_move() -> bool:
 	return not is_dialogue_active and not is_inventory_open and not is_transitioning
+
+
+func cycle_pixel_style() -> void:
+	pixel_style_mode = (pixel_style_mode + 1) % 3
+	pixel_style_changed.emit(pixel_style_mode)
+
+
+func get_pixel_style_name() -> String:
+	match pixel_style_mode:
+		0:
+			return "Cozy Pixel"
+		1:
+			return "Retro Pixel"
+		_:
+			return "Soft Miniature"

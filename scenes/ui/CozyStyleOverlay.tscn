@@ -1,0 +1,27 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/cozy_style_overlay.gd" id="1_ctrl"]
+[ext_resource type="Shader" path="res://assets/shaders/cozy_pixel_diorama.gdshader" id="2_shd"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cozy"]
+shader = ExtResource("2_shd")
+shader_parameter/target_resolution = Vector2(640, 360)
+shader_parameter/pixel_enabled = 1.0
+shader_parameter/dither_strength = 0.016
+shader_parameter/color_steps = 44.0
+shader_parameter/tilt_shift_strength = 0.42
+shader_parameter/warm_tint = 0.06
+shader_parameter/vignette_strength = 0.22
+
+[node name="CozyStyleOverlay" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1_ctrl")
+
+[node name="StyleRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_cozy")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

@@ -207,5 +207,5 @@ theme_override_constants/margin_bottom = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.72)
 theme_override_font_sizes/font_size = 13
-text = "WASD / Click Move   •   Shift / Double-Click Run   •   E Interact   •   I Keepsakes"
+text = "WASD / Click Move   •   Shift Run   •   E Interact   •   I Keepsakes   •   P Style"
 horizontal_alignment = 2

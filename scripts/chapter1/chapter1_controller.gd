@@ -17,6 +17,10 @@ const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb"
 const WALL_SCENE: PackedScene = preload("res://assets/models/dry_stone_wall.glb")
 const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
 const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
+const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
+const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
+const LANTERN_SCENE: PackedScene = preload("res://assets/models/hanging_lantern.glb")
+const BRIDGE_SCENE: PackedScene = preload("res://assets/models/wooden_footbridge.glb")
 
 const RIVER_SHADER: Shader = preload("res://assets/shaders/alpine_river.gdshader")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
@@ -33,6 +37,7 @@ const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable
 
 var _dying_ember_light: OmniLight3D = null
 var _revived_fire: FireEmitter = null
+var _caydan_steam: GPUParticles3D = null
 var _firewood_prop: Node3D = null
 var _firewood_zone: InteractableZone = null
 var _stream_zone: InteractableZone = null
@@ -48,6 +53,7 @@ func _ready() -> void:
 	_build_ridge_terrain()
 	_build_ridge_boundaries()
 	_build_camp_and_environment()
+	_build_cozy_ridge_details()
 	_build_mountain_river()
 	_build_zagros_mountains()
 	_build_npcs_and_interactables()
@@ -246,6 +252,40 @@ func _build_camp_and_environment() -> void:
 	_revived_fire.set_process(false)
 	env_root.add_child(_revived_fire)
 
+	# Cozy curling tea steam rising from the stacked metal caydan teapot!
+	_caydan_steam = GPUParticles3D.new()
+	_caydan_steam.name = "CaydanSteam"
+	_caydan_steam.position = fire_pos + Vector3(0.75, 0.54, 0.25)
+	_caydan_steam.amount = 14
+	_caydan_steam.lifetime = 2.4
+	_caydan_steam.preprocess = 1.5
+	var st_proc := ParticleProcessMaterial.new()
+	st_proc.direction = Vector3(0.1, 1.0, -0.05)
+	st_proc.spread = 16.0
+	st_proc.initial_velocity_min = 0.28
+	st_proc.initial_velocity_max = 0.55
+	st_proc.gravity = Vector3(0.15, 0.08, 0.0)
+	st_proc.scale_min = 0.14
+	st_proc.scale_max = 0.36
+	var st_grad := Gradient.new()
+	st_grad.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	st_grad.colors = PackedColorArray([Color("#F2ECE2", 0.0), Color("#F0ECE4", 0.42), Color("#DCE4EA", 0.0)])
+	var st_tex := GradientTexture1D.new()
+	st_tex.gradient = st_grad
+	st_proc.color_ramp = st_tex
+	_caydan_steam.process_material = st_proc
+	var st_mesh := SphereMesh.new()
+	st_mesh.radius = 0.22
+	st_mesh.height = 0.35
+	var st_mat := StandardMaterial3D.new()
+	st_mat.vertex_color_use_as_albedo = true
+	st_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	st_mat.roughness = 1.0
+	st_mesh.material = st_mat
+	_caydan_steam.draw_pass_1 = st_mesh
+	_caydan_steam.emitting = false
+	env_root.add_child(_caydan_steam)
+
 	# --- Northern Beru Dwarf Oak Grove & Far-Bank Oaks ---
 	var oak_spots: Array[Dictionary] = [
 		{"pos": Vector3(-3.8, ridge_y(-3.8, -12.8), -12.8),  "rot": 15.0,  "sc": Vector3(1.15, 1.15, 1.15), "blk": Vector3(0.9, 3.0, 0.9)},
@@ -300,6 +340,83 @@ func _build_camp_and_environment() -> void:
 	smesh.material = smat
 	valley_smoke.draw_pass_1 = smesh
 	env_root.add_child(valley_smoke)
+
+
+func _build_cozy_ridge_details() -> void:
+	# Arched wooden storybook footbridge spanning the rushing Zagros mountain river!
+	_place_prop(BRIDGE_SCENE, Vector3(-12.6, ridge_y(-12.6, 1.5) + 0.35, 1.5), 4.0, Vector3(1.05, 1.05, 1.05))
+
+	# Warm cozy hanging lanterns beside Daye's shelter & near the river bridge
+	var lanterns: Array[Dictionary] = [
+		{"pos": Vector3(-3.8, ridge_y(-3.8, 5.2), 5.2),  "rot": -45.0, "energy": 2.4},
+		{"pos": Vector3(-8.4, ridge_y(-8.4, 2.8), 2.8),  "rot": 180.0, "energy": 2.0},
+		{"pos": Vector3(8.8, ridge_y(8.8, -0.5), -0.5),  "rot": -90.0, "energy": 1.6},
+	]
+	for ls in lanterns:
+		_place_prop(LANTERN_SCENE, ls["pos"], ls["rot"])
+		var lt := OmniLight3D.new()
+		lt.light_color = Color("#FFBE5C")
+		lt.light_energy = ls["energy"]
+		lt.omni_range = 7.5
+		lt.position = ls["pos"] + Vector3(0.0, 1.65, 0.0)
+		env_root.add_child(lt)
+
+	# Lush stylized grass & herb tufts tucked beside rocks, shelter, oaks, and riverbanks
+	var tuft_pts: Array[Vector2] = [
+		Vector2(-7.8, 4.8), Vector2(-6.5, 6.4), Vector2(-3.2, 6.2), Vector2(3.4, 5.8),
+		Vector2(6.5, 3.8), Vector2(9.2, 2.4), Vector2(10.5, -5.2), Vector2(6.8, -8.5),
+		Vector2(2.4, -10.5), Vector2(-2.5, -11.2), Vector2(-5.5, -9.8), Vector2(-8.0, -8.5),
+		Vector2(-8.2, -3.5), Vector2(-8.3, 0.2), Vector2(-8.1, 6.8), Vector2(0.5, -6.2),
+		Vector2(-4.2, -2.8), Vector2(5.2, -2.5),
+	]
+	for i in range(tuft_pts.size()):
+		var pt: Vector2 = tuft_pts[i]
+		var s: float = 0.85 + float(i % 4) * 0.18
+		_place_prop(TUFT_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
+
+	# Colorful Zagros mountain wildflowers (saffron, wild poppy, alpine blue, cream)
+	var flower_pts: Array[Vector2] = [
+		Vector2(-7.2, 5.5), Vector2(-3.6, 4.4), Vector2(4.2, 4.8), Vector2(8.2, 1.2),
+		Vector2(9.8, -3.8), Vector2(4.8, -9.2), Vector2(-1.2, -10.4), Vector2(-4.8, -11.6),
+		Vector2(-7.8, -5.2), Vector2(-8.0, -1.2), Vector2(-7.6, 3.6), Vector2(-1.8, 7.2),
+		Vector2(2.6, 7.6), Vector2(-5.2, -5.5),
+	]
+	for i in range(flower_pts.size()):
+		var pt: Vector2 = flower_pts[i]
+		var s: float = 0.95 + float(i % 3) * 0.18
+		_place_prop(FLOWER_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 59), Vector3(s, s, s))
+
+	# Gentle warm drifting mountain fireflies / sunlit pollen motes across the camp & river
+	var motes := GPUParticles3D.new()
+	motes.name = "CozyFireflies"
+	motes.position = Vector3(-1.5, 2.2, -1.0)
+	motes.amount = 34
+	motes.lifetime = 6.5
+	motes.preprocess = 4.0
+	var mp := ParticleProcessMaterial.new()
+	mp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	mp.emission_box_extents = Vector3(11.0, 1.8, 10.0)
+	mp.direction = Vector3(0.2, 0.4, -0.1)
+	mp.spread = 180.0
+	mp.initial_velocity_min = 0.12
+	mp.initial_velocity_max = 0.35
+	mp.gravity = Vector3(0.0, 0.04, 0.0)
+	mp.scale_min = 0.05
+	mp.scale_max = 0.10
+	mp.color = Color("#FFE28A")
+	motes.process_material = mp
+	var mm := SphereMesh.new()
+	mm.radius = 0.45
+	mm.height = 0.9
+	var mmat := StandardMaterial3D.new()
+	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mmat.albedo_color = Color("#FFE28A")
+	mmat.emission_enabled = true
+	mmat.emission = Color("#FFB84D")
+	mmat.emission_energy_multiplier = 2.6
+	mm.material = mmat
+	motes.draw_pass_1 = mm
+	env_root.add_child(motes)
 
 
 func _build_mountain_river() -> void:
@@ -590,6 +707,8 @@ func _ignite_campfire() -> void:
 	if _revived_fire != null:
 		_revived_fire.visible = true
 		_revived_fire.set_process(true)
+	if _caydan_steam != null:
+		_caydan_steam.emitting = true
 	AudioManager.set_chapter1_mix(0.85, 0.72)
 
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/prologue/prologue_controller.gd" id="1_ctrl"]
 [ext_resource type="PackedScene" path="res://scenes/characters/Avin.tscn" id="2_avin"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ChapterTransition.tscn" id="6_trans"]
 [ext_resource type="PackedScene" path="res://scenes/ui/InventoryOverlay.tscn" id="7_inv"]
+[ext_resource type="PackedScene" path="res://scenes/ui/CozyStyleOverlay.tscn" id="8_cozy"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_night"]
 sky_top_color = Color(0.0588235, 0.0784314, 0.12549, 1)
@@ -70,6 +71,8 @@ target_path = NodePath("../Avin")
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 fov = 38.0
 far = 380.0
+
+[node name="CozyStyleOverlay" parent="." instance=ExtResource("8_cozy")]
 
 [node name="DialogueBox" parent="." instance=ExtResource("4_dlg")]
 

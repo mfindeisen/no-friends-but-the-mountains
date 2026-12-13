@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/chapter1/chapter1_controller.gd" id="1_ch1"]
 [ext_resource type="PackedScene" path="res://scenes/characters/Avin.tscn" id="2_avin"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/InventoryOverlay.tscn" id="6_inv"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ChapterTransition.tscn" id="7_trans"]
+[ext_resource type="PackedScene" path="res://scenes/ui/CozyStyleOverlay.tscn" id="8_cozy"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_dawn"]
 sky_top_color = Color(0.494118, 0.560784, 0.623529, 1)
@@ -68,6 +69,8 @@ look_offset = Vector3(0.0, 1.0, -1.5)
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 fov = 38.0
 far = 420.0
+
+[node name="CozyStyleOverlay" parent="." instance=ExtResource("8_cozy")]
 
 [node name="DialogueBox" parent="." instance=ExtResource("4_dlg")]
 dialogue_file = "res://dialogue/chapter1.json"
