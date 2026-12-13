@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/avin_controller.gd" id="1_ctrl"]
 [ext_resource type="PackedScene" path="res://assets/models/avin.glb" id="2_avin_glb"]
 [ext_resource type="PackedScene" path="res://assets/models/kelim_rolled.glb" id="3_kelim_glb"]
+[ext_resource type="PackedScene" path="res://assets/models/cira_hand_lantern.glb" id="4_cira_glb"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_avin"]
 radius = 0.34
@@ -28,6 +29,17 @@ shape = SubResource("CapsuleShape3D_avin")
 [node name="CarriedKelim" parent="VisualRoot" instance=ExtResource("3_kelim_glb")]
 visible = false
 transform = Transform3D(0.18, 0.28, 0.78, -0.35, 0.76, -0.22, -0.74, -0.26, 0.28, 0.22, 1.28, 0.14)
+
+[node name="CarriedCira" parent="VisualRoot" instance=ExtResource("4_cira_glb")]
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 1.06, -0.34)
+
+[node name="CiraLight" type="OmniLight3D" parent="VisualRoot/CarriedCira"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.18, 0)
+light_color = Color(1, 0.682353, 0.286275, 1)
+light_energy = 3.2
+shadow_enabled = true
+omni_range = 9.0
 
 [node name="InteractArea" type="Area3D" parent="."]
 collision_layer = 0

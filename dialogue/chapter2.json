@@ -1,0 +1,175 @@
+{
+  "trail_opening": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "The mist is thinning along the gorge, Avîn. Keep your brass çira lamp low and follow the stacked stone cairns up the goat trail."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Lead slowly, my girl—my knees feel every stone tonight. And if you hear rotors above the ridge, shield the flame beneath your shawl."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I have you, Dayê. One step at a time—Xaltîka Şîrîn and Bapîr Hesen are already climbing ahead to the şikeft."
+      }
+    ]
+  },
+  "help_daye_step": {
+    "lines": [
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Wait a breath, Avîn... this limestone ledge is steeper than it looked from below."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Take my arm, Dayê—place your foot right on this flat slab where the çira shines. There is no rush."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Your hands are steady, daughter. Even in the dark, I know where to step when you are beside me. Let us keep climbing."
+      }
+    ]
+  },
+  "help_daye_step_tea": {
+    "lines": [
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Hold a moment, Avîn... let me catch my breath on this rock. That warm mountain cehter tea still sits kindly in my chest, or my legs would have given out long ago."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Lean on my shoulder, Dayê. One slow step up this slab—the shepherd's cave is just above the next bend."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Lead on, my girl. We will make it out of this wind."
+      }
+    ]
+  },
+  "rostem_trail_scout": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Keep low here, Avîn—this turn opens straight onto the canyon. Press [F] to cover your çira lamp beneath your shawl until we pass the sweeping beam."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Understood, Mam Rostem. Stay close behind the rocks, Dayê."
+      }
+    ]
+  },
+  "cairn_memory": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "A stacked limestone kevirê rê—with a strip of weathered crimson wool knotted to an oak branch."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Kurdish shepherds have tied red cloth to these pass stones for generations so no traveler loses the trail in winter fog. Tonight it guides us to the şikeft."
+      }
+    ]
+  },
+  "sikeft_light_hearth": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Thank heaven—you made it inside! Set your çira down by the stones, Avîn. The bend in this limestone rock hides our flame completely from the valley sky."
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Listen to how the wind stops at the cave mouth... Like a mother's hand cupped around a tiny candle. Warm your fingers, Avîn, and let Dayê rest on the wool."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Dry berû kindling catches quickly out of the wind. Look how the amber light climbs the old limestone ceiling..."
+      }
+    ]
+  },
+  "sikeft_council": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Every soul from our ridge is beneath stone now. The helicopters have turned back toward the lowlands for the night."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "We have bread left for one more morning, and dry blankets out of the wind. What should we do when first light breaks, Mam Rostem?"
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Two roads remain before us, Avîn. You carried your mother this far through smoke and dark—your voice belongs in this council too."
+      }
+    ],
+    "choices": [
+      {
+        "id": "border_pass",
+        "label": "At first light, climb over the high border pass (Derbend) to safety",
+        "next": "council_border_pass"
+      },
+      {
+        "id": "wait_neighbors",
+        "label": "Wait one quiet morning in the şikeft for missing neighbors from the valley",
+        "next": "council_wait_neighbors"
+      }
+    ]
+  },
+  "council_border_pass": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Dayê cannot endure another night of patrols closing in. At first light we climb over the Derbend pass while the northern ridge is still shrouded in mist."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Wise and steady, daughter. Rest now by the embers—before dawn we tie our bundles and face the high snow."
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Then let an old man hum one quiet lawik while the fire holds. Even far across the border, these peaks will remember our footsteps."
+      }
+    ]
+  },
+  "council_wait_neighbors": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Some of our neighbors were still behind the overturned cart when we crossed the pass. If they follow the red cairns up tonight, they will look for our smoke at dawn."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "I will keep a pot of warm çay ready for whoever climbs out of the fog. We do not leave our own behind."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Come sit beside me, Avîn. One quiet morning beneath this stone roof—and then, together, we face the high pass."
+      }
+    ]
+  }
+}

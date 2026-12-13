@@ -101,7 +101,7 @@ func play_chapter1_ending() -> void:
 	if GameState.shared_with_hesen:
 		parts.append("and warmth shared with Bapîr Hesen")
 	_subtitle.text = "%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave." % ", ".join(parts)
-	_footer.text = "Press [E / Space] to stay on the ridge & inspect keepsakes   •   [R] Return to Main Menu"
+	_footer.text = "Press [E / Space] to continue to Chapter II — The Trail to the Şikeft   •   [R] Return to Main Menu"
 	_footer.visible = true
 
 	_veil.visible = true
@@ -114,6 +114,30 @@ func play_chapter1_ending() -> void:
 	tw.tween_property(_center, "modulate:a", 1.0, 1.1)
 	await tw.finished
 	_end_mode = "chapter1_end"
+
+
+func play_chapter2_ending(choice: String) -> void:
+	GameState.is_transitioning = true
+	GameState.chapter2_completed = true
+	_kicker.text = "END OF ACT I — THE ŞIKEFT"
+	_title.text = "NO FRIENDS BUT THE MOUNTAINS"
+	if choice == "wait_neighbors":
+		_subtitle.text = "Hidden behind ancient limestone, the small hearth holds steady through the night. At dawn you will watch the mist for neighbors before climbing the high pass."
+	else:
+		_subtitle.text = "Hidden behind ancient limestone, the small hearth holds steady through the night. At first light, together, you will climb over the Derbend pass."
+	_footer.text = "Press [E / Space] to stay in the şikeft & inspect keepsakes   •   [R] Return to Main Menu"
+	_footer.visible = true
+
+	_veil.visible = true
+	_center.visible = true
+	_veil.color = Color(0.08, 0.09, 0.13, 0.0)
+	_center.modulate.a = 0.0
+
+	var tw := create_tween()
+	tw.tween_property(_veil, "color:a", 1.0, 1.7)
+	tw.tween_property(_center, "modulate:a", 1.0, 1.1)
+	await tw.finished
+	_end_mode = "chapter2_end"
 
 
 func fade_out_overlay() -> void:
@@ -152,5 +176,7 @@ func _input(event: InputEvent) -> void:
 		if mode == "prologue_end":
 			continue_requested.emit()
 		elif mode == "chapter1_end":
+			continue_requested.emit()
+		elif mode == "chapter2_end":
 			await fade_out_overlay()
 			resume_explore_requested.emit()

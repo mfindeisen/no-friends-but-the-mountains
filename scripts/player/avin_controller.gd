@@ -17,6 +17,8 @@ signal nearest_interactable_changed(interactable: Node)
 @onready var visual_root: Node3D = $VisualRoot
 @onready var avin_model: Node3D = $VisualRoot/AvinModel
 @onready var carried_kelim: Node3D = $VisualRoot/CarriedKelim
+@onready var carried_cira: Node3D = $VisualRoot/CarriedCira
+@onready var cira_light: OmniLight3D = $VisualRoot/CarriedCira/CiraLight
 @onready var interact_area: Area3D = $InteractArea
 
 var _animator: HumanoidAnimator = null
@@ -37,6 +39,8 @@ var _face_target_active: bool = false
 var _face_target_yaw: float = 0.0
 var _on_midpoint_cb: Callable = Callable()
 var _on_finished_cb: Callable = Callable()
+var _holding_cira: bool = false
+var _cira_flicker_t: float = 0.0
 
 
 func _ready() -> void:
@@ -58,6 +62,7 @@ func _ready() -> void:
 	GameState.dialogue_state_changed.connect(_on_dialogue_state_changed)
 	GameState.inventory_toggled.connect(_on_dialogue_state_changed)
 	GameState.pause_toggled.connect(_on_dialogue_state_changed)
+	GameState.cira_covered_changed.connect(_on_cira_covered_changed)
 	interact_area.area_entered.connect(_on_interact_area_entered)
 	interact_area.area_exited.connect(_on_interact_area_exited)
 	_create_click_marker()
@@ -71,6 +76,31 @@ func set_carrying_kelim(carrying: bool) -> void:
 	carried_kelim.visible = carrying
 	if _animator != null:
 		_animator.carrying_right_shoulder = carrying
+
+
+func set_holding_cira(holding: bool) -> void:
+	_holding_cira = holding
+	carried_cira.visible = holding
+	if _animator != null:
+		_animator.holding_cira_lamp = holding
+		_animator.cira_covered = GameState.is_cira_covered if holding else false
+	_apply_cira_visuals(GameState.is_cira_covered)
+
+
+func _on_cira_covered_changed(covered: bool) -> void:
+	if not _holding_cira:
+		return
+	if _animator != null:
+		_animator.cira_covered = covered
+	_apply_cira_visuals(covered)
+
+
+func _apply_cira_visuals(covered: bool) -> void:
+	if not _holding_cira:
+		return
+	# Tuck lamp close to chest & dim flame beneath shawl when covered
+	carried_cira.position = Vector3(0.14, 1.02, -0.18) if covered else Vector3(0.28, 1.06, -0.36)
+	cira_light.omni_range = 2.2 if covered else 9.2
 
 
 func start_cinematic_walk(target_pos: Vector3, spd: float = 2.2) -> void:
@@ -178,6 +208,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not GameState.can_player_move() or _action_lock_movement:
 		return
 
+	if _holding_cira and event.is_action_pressed("toggle_cira"):
+		AudioManager.play_choice_chime()
+		GameState.set_cira_covered(not GameState.is_cira_covered)
+		get_viewport().set_input_as_handled()
+		return
+
 	if event.is_action_pressed("interact") and _current_interactable != null:
 		if _current_interactable.has_method("trigger_interact"):
 			_clear_click_target()
@@ -260,6 +296,11 @@ func _physics_process(delta: float) -> void:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(delta * rotation_speed, 0.0, 1.0))
 	elif _face_target_active:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, _face_target_yaw, clampf(delta * 11.0, 0.0, 1.0))
+
+	if _holding_cira and cira_light != null:
+		_cira_flicker_t += delta
+		var base_e: float = 0.24 if GameState.is_cira_covered else 3.25
+		cira_light.light_energy = base_e + sin(_cira_flicker_t * 7.8) * (0.04 if GameState.is_cira_covered else 0.26) + sin(_cira_flicker_t * 14.3) * (0.02 if GameState.is_cira_covered else 0.12)
 
 	if _animator != null:
 		_animator.update_locomotion(delta, horiz_speed, wants_run)

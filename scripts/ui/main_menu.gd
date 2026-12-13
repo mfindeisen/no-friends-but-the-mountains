@@ -10,6 +10,7 @@ class_name MainMenuController
 @onready var _btn_continue: Button = $LeftMargin/VBox/Buttons/BtnContinue
 @onready var _btn_prologue: Button = $LeftMargin/VBox/Buttons/BtnPrologue
 @onready var _btn_chapter1: Button = $LeftMargin/VBox/Buttons/BtnChapter1
+@onready var _btn_chapter2: Button = $LeftMargin/VBox/Buttons/BtnChapter2
 @onready var _btn_settings: Button = $LeftMargin/VBox/Buttons/BtnSettings
 @onready var _btn_quit: Button = $LeftMargin/VBox/Buttons/BtnQuit
 @onready var _content_box: MarginContainer = $LeftMargin
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_btn_continue.pressed.connect(_on_continue_journey)
 	_btn_prologue.pressed.connect(_on_begin_prologue)
 	_btn_chapter1.pressed.connect(_on_begin_chapter1)
+	_btn_chapter2.pressed.connect(_on_begin_chapter2)
 	_btn_settings.pressed.connect(_on_open_settings)
 	_btn_quit.pressed.connect(_on_quit)
 
@@ -109,6 +111,12 @@ func _on_begin_chapter1() -> void:
 	if GameState.prologue_choice == "":
 		GameState.prologue_choice = "kelim"
 	_transition_to("res://scenes/chapter1/Chapter1.tscn")
+
+
+func _on_begin_chapter2() -> void:
+	if GameState.prologue_choice == "":
+		GameState.prologue_choice = "kelim"
+	_transition_to("res://scenes/chapter2/Chapter2.tscn")
 
 
 func _on_quit() -> void:

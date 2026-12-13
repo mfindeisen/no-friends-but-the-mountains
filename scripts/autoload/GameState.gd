@@ -13,6 +13,7 @@ signal pause_toggled(open: bool)
 signal pixel_style_changed(mode: int)
 signal audio_settings_changed
 signal game_saved(message: String)
+signal cira_covered_changed(covered: bool)
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_PATH: String = "user://savegame.json"
@@ -82,6 +83,14 @@ const ITEM_CATALOG: Dictionary = {
 		"description": "Thirty-three hand-turned olive-wood beads polished smooth by decades of thumbprints, strung on worn crimson silk. Left behind in an old stone shelter long before 1988.",
 		"story_note": "Found tucked inside the mossy shepherd's ruin on the western terrace."
 	},
+	"cira_lamp": {
+		"name": "Brass çira Oil Lamp",
+		"kurdish": "çira — Portable Kurdish kerosene oil lamp",
+		"model": "res://assets/models/cira_hand_lantern.glb",
+		"cam_dist": 0.85,
+		"description": "A dented brass kerosene lamp with a hand-blown hurricane glass chimney. Its warm flame cuts through mountain fog—and must be shielded beneath your shawl when helicopters sweep the ridges.",
+		"story_note": "Carried up the Zagros goat trail toward the shepherd's şikeft."
+	},
 }
 
 # Narrative flags defined in GEMINI.md
@@ -103,6 +112,12 @@ var fire_restored: bool = false
 var daye_fed: bool = false
 var ridge_dusk_alert: bool = false
 var chapter1_completed: bool = false
+var helped_daye_trail: bool = false
+var found_cairn: bool = false
+var cave_fire_lit: bool = false
+var chapter2_choice: String = "" # "border_pass" or "wait_neighbors"
+var chapter2_completed: bool = false
+var is_cira_covered: bool = false
 
 # Keepsakes & Supplies inventory
 var inventory: Array[String] = []
@@ -145,6 +160,7 @@ func _ensure_input_actions() -> void:
 		"inventory": [KEY_I, KEY_TAB],
 		"sprint": [KEY_SHIFT],
 		"toggle_pixel_style": [KEY_P],
+		"toggle_cira": [KEY_F],
 	}
 	for action_name in bindings.keys():
 		if not InputMap.has_action(action_name):
@@ -266,7 +282,11 @@ func get_save_summary() -> Dictionary:
 		return {}
 	var d: Dictionary = parsed
 	var chap: String = String(d.get("chapter", "prologue"))
-	var label: String = "Act I — The Ridge" if chap == "chapter1" else "Prologue — The Village"
+	var label: String = "Prologue — The Village"
+	if chap == "chapter1":
+		label = "Act I — The Ridge"
+	elif chap == "chapter2":
+		label = "Act I — The Trail to the Şikeft"
 	return {
 		"chapter": chap,
 		"label": label,
@@ -303,6 +323,11 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"daye_fed": daye_fed,
 		"ridge_dusk_alert": ridge_dusk_alert,
 		"chapter1_completed": chapter1_completed,
+		"helped_daye_trail": helped_daye_trail,
+		"found_cairn": found_cairn,
+		"cave_fire_lit": cave_fire_lit,
+		"chapter2_choice": chapter2_choice,
+		"chapter2_completed": chapter2_completed,
 		"inventory": inventory.duplicate(),
 		"current_objective": current_objective,
 	}
@@ -343,6 +368,12 @@ func load_saved_game() -> bool:
 	daye_fed = bool(d.get("daye_fed", false))
 	ridge_dusk_alert = bool(d.get("ridge_dusk_alert", false))
 	chapter1_completed = bool(d.get("chapter1_completed", false))
+	helped_daye_trail = bool(d.get("helped_daye_trail", false))
+	found_cairn = bool(d.get("found_cairn", false))
+	cave_fire_lit = bool(d.get("cave_fire_lit", false))
+	chapter2_choice = String(d.get("chapter2_choice", ""))
+	chapter2_completed = bool(d.get("chapter2_completed", false))
+	is_cira_covered = false
 	current_objective = String(d.get("current_objective", ""))
 
 	inventory.clear()
@@ -365,7 +396,11 @@ func load_saved_game() -> bool:
 	_pending_load_data = d
 	inventory_changed.emit(inventory)
 
-	var target_scene: String = "res://scenes/chapter1/Chapter1.tscn" if current_chapter == "chapter1" else "res://scenes/prologue/Prologue.tscn"
+	var target_scene: String = "res://scenes/prologue/Prologue.tscn"
+	if current_chapter == "chapter1":
+		target_scene = "res://scenes/chapter1/Chapter1.tscn"
+	elif current_chapter == "chapter2":
+		target_scene = "res://scenes/chapter2/Chapter2.tscn"
 	get_tree().change_scene_to_file(target_scene)
 	return true
 
@@ -403,6 +438,12 @@ func reset_prologue() -> void:
 	daye_fed = false
 	ridge_dusk_alert = false
 	chapter1_completed = false
+	helped_daye_trail = false
+	found_cairn = false
+	cave_fire_lit = false
+	chapter2_choice = ""
+	chapter2_completed = false
+	is_cira_covered = false
 	inventory.clear()
 	is_dialogue_active = false
 	is_inventory_open = false
@@ -440,6 +481,36 @@ func start_chapter1_state() -> void:
 	elif prologue_choice == "photograph" and not has_item("photograph"):
 		add_item("photograph")
 	inventory_changed.emit(inventory)
+
+
+func start_chapter2_state() -> void:
+	current_chapter = "chapter2"
+	helped_daye_trail = false
+	found_cairn = false
+	cave_fire_lit = false
+	chapter2_choice = ""
+	chapter2_completed = false
+	is_cira_covered = false
+	is_dialogue_active = false
+	is_inventory_open = false
+	is_pause_open = false
+	is_transitioning = false
+	set_movement_weight(0.95)
+	if prologue_choice == "kelim" and not has_item("kelim"):
+		add_item("kelim")
+	elif prologue_choice == "photograph" and not has_item("photograph"):
+		add_item("photograph")
+	if not has_item("cira_lamp"):
+		add_item("cira_lamp")
+	inventory_changed.emit(inventory)
+
+
+func set_cira_covered(covered: bool) -> void:
+	if is_cira_covered == covered:
+		return
+	is_cira_covered = covered
+	set_movement_weight(0.68 if covered else 0.95)
+	cira_covered_changed.emit(covered)
 
 
 func set_prologue_choice(choice: String) -> void:

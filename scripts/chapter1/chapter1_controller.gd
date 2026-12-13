@@ -102,6 +102,7 @@ func _ready() -> void:
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
+	chapter_transition.continue_requested.connect(_on_continue_to_chapter2)
 	chapter_transition.replay_requested.connect(_on_replay_from_prologue)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
@@ -1233,6 +1234,10 @@ func _on_dialogue_finished(node_id: String) -> void:
 				GameState.set_objective("Join Mam Rostem at the eastern cliff edge before dusk.")
 		"mam_rostem_dusk_group_reply", "mam_rostem_dusk_daye_reply":
 			chapter_transition.play_chapter1_ending()
+
+
+func _on_continue_to_chapter2() -> void:
+	get_tree().change_scene_to_file("res://scenes/chapter2/Chapter2.tscn")
 
 
 func _on_resume_explore() -> void:

@@ -212,6 +212,41 @@ func set_chapter1_mix(fire_level: float, stream_level: float) -> void:
 	_stream_intensity = clampf(stream_level, 0.0, 1.0)
 
 
+func start_chapter2_ambience() -> void:
+	_mode = "prologue"
+	_target_ambient_gain = 0.86
+	_fire_intensity = 0.05
+	_helicopter_intensity = 0.22
+	_stream_intensity = 0.12
+	_ensure_players_running()
+
+	_menu_active = false
+	_menu_target_base_db = -42.0
+	if _ensure_stream(_prologue_music, THEME_PROLOGUE_PATH):
+		_prologue_active = true
+		_prologue_target_base_db = -14.5
+		if not _prologue_music.playing:
+			_prologue_base_db = -32.0
+			_prologue_music.volume_db = _prologue_base_db + _music_offset_db()
+			_prologue_music.play()
+
+
+func set_chapter2_mix(fire_level: float, helicopter_level: float, in_cave: bool) -> void:
+	_fire_intensity = clampf(fire_level, 0.0, 1.0)
+	_helicopter_intensity = clampf(helicopter_level, 0.0, 1.0)
+	_target_ambient_gain = 0.65 if in_cave else 0.88
+	if in_cave:
+		_prologue_active = false
+		_prologue_target_base_db = -42.0
+		if _ensure_stream(_menu_music, THEME_MENU_PATH):
+			_menu_active = true
+			_menu_target_base_db = -13.0
+			if not _menu_music.playing:
+				_menu_base_db = -30.0
+				_menu_music.volume_db = _menu_base_db + _music_offset_db()
+				_menu_music.play()
+
+
 func play_footstep() -> void:
 	_step_samples_left = int(_sample_rate * 0.075)
 

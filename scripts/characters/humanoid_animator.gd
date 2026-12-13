@@ -15,7 +15,9 @@ signal action_finished(action_name: String)
 @export var walk_ref_speed: float = 2.85
 @export var run_ref_speed: float = 5.35
 @export var carrying_right_shoulder: bool = false
-@export var npc_idle_style: String = "" # "", "daye", "sirin", "rostem"
+@export var holding_cira_lamp: bool = false
+@export var cira_covered: bool = false
+@export var npc_idle_style: String = "" # "", "daye", "sirin", "rostem", "hesen"
 
 var _pelvis: Node3D = null
 var _torso: Node3D = null
@@ -222,6 +224,17 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	if carrying_right_shoulder:
 		sh_r_rot = Vector3(0.46 + sin(_gait_phase) * 0.05 * m, 0.0, -0.10)
 		fa_r_x = 1.28 + cos(_gait_phase) * 0.04 * m
+	elif holding_cira_lamp:
+		if cira_covered:
+			# Shielding the brass çira lamp close beneath her shawl/êlek while crouching subtly
+			pelvis_y -= 0.06
+			torso_rot.x -= 0.14
+			sh_r_rot = Vector3(0.28, 0.0, 0.22)
+			fa_r_x = 1.38
+		else:
+			# Holding the glowing çira oil lamp forward to light the Zagros goat trail
+			sh_r_rot = Vector3(0.56 + sin(_gait_phase) * 0.06 * m, 0.0, -0.06)
+			fa_r_x = 0.72 + cos(_gait_phase) * 0.05 * m
 	else:
 		sh_r_rot = Vector3(sin(_gait_phase) * arm_amp, 0.0, -(0.04 + 0.08 * r * m))
 		fa_r_x = elbow_base + maxf(0.0, sin(_gait_phase)) * lerpf(0.18, 0.35, r) * m
