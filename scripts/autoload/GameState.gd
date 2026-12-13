@@ -21,11 +21,11 @@ const ITEM_CATALOG: Dictionary = {
 	},
 	"photograph": {
 		"name": "Father's Photograph",
-		"kurdish": "Wêneyê malbatê — Framed keepsake",
+		"kurdish": "Wêneyê bavê — Vintage paper photograph",
 		"model": "res://assets/models/family_photo.glb",
-		"cam_dist": 1.15,
-		"description": "A weathered wooden frame holding a sepia photograph of Father standing beside the terraced stone wall before the valley darkened.",
-		"story_note": "Kept safe beneath your êlek through the night."
+		"cam_dist": 1.02,
+		"description": "A worn 1981 paper print of Father standing beside the dry-stone courtyard wall in his olive şal û şapik and checkered cemedanî, before the valley darkened.",
+		"story_note": "Tucked safely beneath your êlek through the night."
 	},
 	"firewood": {
 		"name": "Dry berû Firewood",

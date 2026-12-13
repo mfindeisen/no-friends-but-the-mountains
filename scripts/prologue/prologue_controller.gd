@@ -2,11 +2,17 @@ extends Node3D
 class_name PrologueController
 
 ## Act 0 — Prologue: The Village (1988)
-## Builds the uphill terraced Zagros village escape corridor from Blender .glb assets,
-## wires the Doorstep Choice (kelim / photograph / nothing), running narrative beats,
-## fleeing villagers, fires, sweeping searchlight, and mountain pass exit transition.
+## Authentic stepped Hawraman / Zagros mountain village escape corridor using
+## 4 distinct Kurdish house types, towering Zagros mountain ranges, burning roofs,
+## sweeping searchlight, fleeing villagers, and the Doorstep Choice.
 
-const HOUSE_SCENE: PackedScene = preload("res://assets/models/kurdish_house.glb")
+const HOUSE_EYWAN: PackedScene = preload("res://assets/models/kurdish_house.glb")
+const HOUSE_TOWER: PackedScene = preload("res://assets/models/kurdish_house_stone_tower.glb")
+const HOUSE_HUT: PackedScene = preload("res://assets/models/kurdish_house_low_hut.glb")
+const HOUSE_TERRACE: PackedScene = preload("res://assets/models/kurdish_house_terrace.glb")
+const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
+const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
+
 const WALL_SCENE: PackedScene = preload("res://assets/models/dry_stone_wall.glb")
 const TANUR_SCENE: PackedScene = preload("res://assets/models/tanur_oven.glb")
 const CART_SCENE: PackedScene = preload("res://assets/models/wooden_cart.glb")
@@ -36,7 +42,6 @@ var _doorstep_light: OmniLight3D = null
 var _doorstep_zone: InteractableZone = null
 var _dialogue_data: Dictionary = {}
 var _pass_reached: bool = false
-var _doorstep_passed_without_choice: bool = false
 
 
 func _ready() -> void:
@@ -45,6 +50,7 @@ func _ready() -> void:
 	_build_terrain()
 	_build_corridor_boundaries()
 	_build_village_props()
+	_build_zagros_backdrop_mountains()
 	_build_fires()
 	_build_searchlight()
 	_build_fleeing_villagers()
@@ -66,7 +72,6 @@ func _ready() -> void:
 	chapter_transition.play_opening_card()
 
 
-## Continuous elevation profile for the Zagros village terrace & uphill path.
 static func slope_y(z: float) -> float:
 	if z >= 2.0:
 		return 0.0
@@ -87,12 +92,12 @@ func _build_terrain() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var x_min: float = -28.0
-	var x_max: float = 28.0
-	var z_min: float = -72.0
-	var z_max: float = 18.0
-	var cols: int = 28
-	var rows: int = 45
+	var x_min: float = -34.0
+	var x_max: float = 34.0
+	var z_min: float = -78.0
+	var z_max: float = 20.0
+	var cols: int = 32
+	var rows: int = 48
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []
@@ -103,13 +108,12 @@ func _build_terrain() -> void:
 		for c in range(cols + 1):
 			var vx: float = lerpf(x_min, x_max, float(c) / float(cols))
 			var dist_from_road: float = absf(vx)
-			# Subtle mountain slope rise on outer edges, flat walkable path in center
-			var edge_rise: float = maxf(0.0, dist_from_road - 4.8) * 0.22
-			var rocky_noise: float = sin(vx * 0.55 + vz * 0.4) * 0.12 * clampf((dist_from_road - 3.5) / 6.0, 0.0, 1.0)
+			# Steeper amphitheater Zagros hillside rising on both flanks
+			var edge_rise: float = maxf(0.0, dist_from_road - 4.8) * 0.34
+			var rocky_noise: float = sin(vx * 0.55 + vz * 0.4) * 0.14 * clampf((dist_from_road - 3.5) / 6.0, 0.0, 1.0)
 			var vy: float = base_y + edge_rise + rocky_noise
 			verts.append(Vector3(vx, vy, vz))
 
-			# Vertex colors following GEMINI.md Prologue palette (dark clay, soot grey, limestone near pass)
 			var pass_t: float = clampf((-vz - 36.0) / 22.0, 0.0, 1.0)
 			var road_col: Color = Color("#3D342E").lerp(Color("#5C6166"), pass_t)
 			var verge_col: Color = Color("#2A2B2E").lerp(Color("#4A4F54"), pass_t)
@@ -123,7 +127,6 @@ func _build_terrain() -> void:
 			var i1: int = i0 + 1
 			var i2: int = i0 + stride
 			var i3: int = i2 + 1
-			# Clockwise winding viewed from +Y so normals & trimesh collision face upward
 			st.set_color(colors[i0]); st.add_vertex(verts[i0])
 			st.set_color(colors[i2]); st.add_vertex(verts[i2])
 			st.set_color(colors[i1]); st.add_vertex(verts[i1])
@@ -134,7 +137,6 @@ func _build_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.94
@@ -145,7 +147,6 @@ func _build_terrain() -> void:
 	ground_inst.mesh = mesh
 	env_root.add_child(ground_inst)
 
-	# StaticBody3D on Layer 1 for both Avin physics & Click-to-Move ground raycast
 	var body := StaticBody3D.new()
 	body.name = "TerrainCollider"
 	body.collision_layer = 1
@@ -159,7 +160,6 @@ func _build_terrain() -> void:
 
 
 func _build_corridor_boundaries() -> void:
-	# Subtle invisible corridor walls on Layer 3 so Avin stays on the escape path
 	var walls: Array[Dictionary] = [
 		{"pos": Vector3(-5.2, 5.5, -24.0), "size": Vector3(1.0, 14.0, 86.0)},
 		{"pos": Vector3(5.2, 5.5, -24.0),  "size": Vector3(1.0, 14.0, 86.0)},
@@ -168,7 +168,7 @@ func _build_corridor_boundaries() -> void:
 	]
 	for w in walls:
 		var sb := StaticBody3D.new()
-		sb.collision_layer = 4 # Layer 3 (obstacles)
+		sb.collision_layer = 4
 		sb.collision_mask = 0
 		sb.position = w["pos"]
 		var cs := CollisionShape3D.new()
@@ -201,22 +201,22 @@ func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, scal
 
 func _build_village_props() -> void:
 	# --- Beat 1: Family Courtyard (z = 10 to 2) ---
-	# Family house on the left, facing the courtyard (+X)
-	_place_prop(HOUSE_SCENE, Vector3(-6.4, slope_y(4.5), 4.5), -90.0, Vector3.ONE, Vector3(6.0, 4.0, 4.6))
-	# Neighbor house behind-right framing the courtyard
-	_place_prop(HOUSE_SCENE, Vector3(7.0, slope_y(6.8), 6.8), 105.0, Vector3(0.95, 0.95, 0.95), Vector3(5.8, 3.8, 4.4))
-	# Clay tanur bread oven in courtyard corner
-	_place_prop(TANUR_SCENE, Vector3(3.6, slope_y(6.0), 6.0), -25.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
-	# Courtyard dry-stone walls
+	# Main 2-story Family House with timber eywan veranda & kelim on left
+	_place_prop(HOUSE_EYWAN, Vector3(-6.8, slope_y(4.5), 4.5), -90.0, Vector3.ONE, Vector3(6.0, 4.4, 4.8))
+	# Low single-story dry-stone kox hut with banger roller across courtyard right
+	_place_prop(HOUSE_HUT, Vector3(6.6, slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05), Vector3(4.6, 3.0, 3.6))
+	# Clay tanur bread oven beside the low hut
+	_place_prop(TANUR_SCENE, Vector3(3.5, slope_y(5.8), 5.8), -25.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
+	# Dry-stone courtyard walls
 	_place_prop(WALL_SCENE, Vector3(4.2, slope_y(9.2), 9.2), 18.0)
 	_place_prop(WALL_SCENE, Vector3(-3.8, slope_y(9.6), 9.6), -12.0)
-	_place_prop(WALL_SCENE, Vector3(4.5, slope_y(2.5), 2.5), 88.0)
+	_place_prop(WALL_SCENE, Vector3(4.5, slope_y(2.4), 2.4), 88.0)
 
-	# Doorstep Choice objects right in front of the family threshold
+	# Doorstep Choice objects on the family stone threshold
 	_doorstep_kelim_node = _place_prop(KELIM_SCENE, Vector3(-3.2, slope_y(4.9), 4.9), 22.0)
-	_doorstep_photo_node = _place_prop(PHOTO_SCENE, Vector3(-3.2, slope_y(3.7), 3.7), -78.0)
+	_doorstep_photo_node = _place_prop(PHOTO_SCENE, Vector3(-3.15, slope_y(3.85) + 0.06, 3.85), 80.0, Vector3(1.5, 1.5, 1.5))
+	_doorstep_photo_node.rotation_degrees = Vector3(-76.0, 75.0, 0.0)
 
-	# Warm threshold lantern glow drawing the player's eye to the choice
 	_doorstep_light = OmniLight3D.new()
 	_doorstep_light.name = "DoorstepGlow"
 	_doorstep_light.light_color = Color("#F2A93B")
@@ -225,7 +225,6 @@ func _build_village_props() -> void:
 	_doorstep_light.position = Vector3(-2.9, slope_y(4.3) + 1.4, 4.3)
 	env_root.add_child(_doorstep_light)
 
-	# Doorstep InteractableZone (Layer 4 = 8)
 	_doorstep_zone = INTERACTABLE_SCRIPT.new() as InteractableZone
 	_doorstep_zone.name = "DoorstepChoiceZone"
 	_doorstep_zone.prompt_text = "Pause at the family doorstep"
@@ -241,22 +240,29 @@ func _build_village_props() -> void:
 	_doorstep_zone.interacted.connect(_on_doorstep_interacted)
 	triggers_root.add_child(_doorstep_zone)
 
-	# --- Beat 2: Burning Terraced Village Alley (z = -2 to -24) ---
+	# --- Beat 2: Varied Hawraman Stepped Amphitheater Alley (4 distinct house types!) ---
 	var house_placements: Array[Dictionary] = [
-		{"pos": Vector3(-7.2, slope_y(-4.5), -4.5),   "rot": -84.0, "sc": Vector3(1.0, 1.05, 1.0)},
-		{"pos": Vector3(7.4, slope_y(-3.0), -3.0),    "rot": 92.0,  "sc": Vector3(0.96, 1.0, 0.96)},
-		{"pos": Vector3(-7.6, slope_y(-13.5), -13.5), "rot": -96.0, "sc": Vector3(1.05, 1.12, 1.05)},
-		{"pos": Vector3(7.2, slope_y(-12.0), -12.0),  "rot": 85.0,  "sc": Vector3(1.0, 0.95, 1.0)},
-		{"pos": Vector3(-7.4, slope_y(-22.5), -22.5), "rot": -88.0, "sc": Vector3(0.98, 1.08, 0.98)},
-		{"pos": Vector3(7.6, slope_y(-21.0), -21.0),  "rot": 96.0,  "sc": Vector3(1.02, 1.02, 1.02)},
-		# Distant upper terrace background houses for Zagros stepped silhouette
-		{"pos": Vector3(-13.8, slope_y(-9.0) + 2.4, -9.0),  "rot": -75.0, "sc": Vector3(1.0, 1.1, 1.0)},
-		{"pos": Vector3(14.0, slope_y(-16.0) + 2.6, -16.0), "rot": 100.0, "sc": Vector3(1.0, 1.15, 1.0)},
+		# Front corridor terraces (alternating tower, terrace, hut, eywan — zero copy-paste!)
+		{"scene": HOUSE_TOWER,   "pos": Vector3(-7.0, slope_y(-3.8) + 0.4, -3.8),   "rot": -82.0, "sc": Vector3(1.0, 1.0, 1.0),   "blk": Vector3(4.3, 5.4, 4.0)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(7.6, slope_y(-2.8) + 0.5, -2.8),    "rot": 94.0,  "sc": Vector3(0.98, 1.0, 0.98), "blk": Vector3(6.4, 4.8, 4.8)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(-7.8, slope_y(-12.5) + 0.6, -12.5), "rot": -94.0, "sc": Vector3(1.02, 1.05, 1.0), "blk": Vector3(6.4, 4.8, 4.8)},
+		{"scene": HOUSE_HUT,     "pos": Vector3(6.8, slope_y(-11.0) + 0.4, -11.0),  "rot": 82.0,  "sc": Vector3(1.08, 1.05, 1.0), "blk": Vector3(4.8, 3.0, 3.8)},
+		{"scene": HOUSE_EYWAN,   "pos": Vector3(-7.6, slope_y(-21.5) + 0.5, -21.5), "rot": -86.0, "sc": Vector3(0.95, 1.02, 0.95),"blk": Vector3(6.0, 4.4, 4.8)},
+		{"scene": HOUSE_TOWER,   "pos": Vector3(7.2, slope_y(-19.5) + 0.5, -19.5),  "rot": 98.0,  "sc": Vector3(1.04, 1.08, 1.04),"blk": Vector3(4.4, 5.6, 4.2)},
+		{"scene": HOUSE_HUT,     "pos": Vector3(-6.8, slope_y(-29.5) + 0.4, -29.5), "rot": -78.0, "sc": Vector3(1.0, 1.0, 1.0),   "blk": Vector3(4.6, 3.0, 3.6)},
+
+		# Second & third stacked Hawraman hillside amphitheater tiers (roof of lower = terrace of upper!)
+		{"scene": HOUSE_EYWAN,   "pos": Vector3(-13.8, slope_y(-1.0) + 3.6, -1.0),  "rot": -85.0, "sc": Vector3(1.0, 1.05, 1.0),  "blk": Vector3.ZERO},
+		{"scene": HOUSE_TOWER,   "pos": Vector3(-14.2, slope_y(-10.0) + 4.0, -10.0),"rot": -92.0, "sc": Vector3(1.05, 1.1, 1.05), "blk": Vector3.ZERO},
+		{"scene": HOUSE_HUT,     "pos": Vector3(-13.5, slope_y(-18.5) + 3.8, -18.5),"rot": -80.0, "sc": Vector3(1.1, 1.05, 1.1),  "blk": Vector3.ZERO},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(14.0, slope_y(-7.5) + 3.7, -7.5),   "rot": 96.0,  "sc": Vector3(1.05, 1.05, 1.05),"blk": Vector3.ZERO},
+		{"scene": HOUSE_EYWAN,   "pos": Vector3(14.5, slope_y(-17.0) + 4.1, -17.0), "rot": 88.0,  "sc": Vector3(1.0, 1.0, 1.0),   "blk": Vector3.ZERO},
+		{"scene": HOUSE_TOWER,   "pos": Vector3(-20.5, slope_y(-13.0) + 7.2, -13.0),"rot": -84.0, "sc": Vector3(1.1, 1.15, 1.1),  "blk": Vector3.ZERO},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(20.5, slope_y(-12.5) + 7.0, -12.5), "rot": 92.0,  "sc": Vector3(1.08, 1.1, 1.08), "blk": Vector3.ZERO},
 	]
 	for hp in house_placements:
-		_place_prop(HOUSE_SCENE, hp["pos"], hp["rot"], hp["sc"], Vector3(6.0, 4.0, 4.6))
+		_place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"], hp["blk"])
 
-	# Low dry-stone terrace walls lining the alley
 	for z_wall in [-0.5, -8.5, -17.5, -25.0, -33.0]:
 		_place_prop(WALL_SCENE, Vector3(-4.5, slope_y(z_wall), z_wall), 90.0)
 		_place_prop(WALL_SCENE, Vector3(4.5, slope_y(z_wall + 1.4), z_wall + 1.4), 90.0)
@@ -265,7 +271,7 @@ func _build_village_props() -> void:
 	_place_prop(CART_SCENE, Vector3(-1.35, slope_y(-27.0), -27.0), 28.0, Vector3.ONE, Vector3(2.2, 1.6, 2.8))
 	_place_prop(TANUR_SCENE, Vector3(3.4, slope_y(-29.5), -29.5), 40.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
 
-	# --- Beat 4 & 5: Searchlight Ridge & Rocky Limestone Pass (z = -35 to -64) ---
+	# --- Beat 4 & 5: Searchlight Ridge & Rocky Limestone Pass ---
 	var rock_placements: Array[Dictionary] = [
 		{"pos": Vector3(-5.8, slope_y(-37.0), -37.0), "rot": 15.0,  "sc": Vector3(1.3, 1.2, 1.3)},
 		{"pos": Vector3(5.6, slope_y(-39.5), -39.5),  "rot": -35.0, "sc": Vector3(1.4, 1.3, 1.2)},
@@ -279,7 +285,6 @@ func _build_village_props() -> void:
 	for rp in rock_placements:
 		_place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"])
 
-	# Gnarled Zagros dwarf beru oaks marking the transition to the high ridge
 	var oak_placements: Array[Dictionary] = [
 		{"pos": Vector3(-5.6, slope_y(-42.5), -42.5), "rot": 20.0,  "sc": Vector3(1.05, 1.05, 1.05)},
 		{"pos": Vector3(5.8, slope_y(-45.5), -45.5),  "rot": -45.0, "sc": Vector3(1.15, 1.1, 1.15)},
@@ -289,7 +294,6 @@ func _build_village_props() -> void:
 	for op in oak_placements:
 		_place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"])
 
-	# Cool alpine moonlight beacon at the mountain pass exit
 	var pass_light := OmniLight3D.new()
 	pass_light.name = "MountainPassGlow"
 	pass_light.light_color = Color("#9EAAB5")
@@ -299,15 +303,30 @@ func _build_village_props() -> void:
 	env_root.add_child(pass_light)
 
 
+func _build_zagros_backdrop_mountains() -> void:
+	# Monumental dark Zagros peaks rising high behind the burning village & mountain pass
+	var peaks: Array[Dictionary] = [
+		{"scene": CLIFF_WALL, "pos": Vector3(-38.0, 4.0, -34.0),  "rot": 78.0,   "sc": Vector3(1.8, 2.0, 1.6)},
+		{"scene": CLIFF_WALL, "pos": Vector3(40.0, 3.0, -40.0),   "rot": -82.0,  "sc": Vector3(1.9, 2.1, 1.6)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-48.0, 2.0, -98.0),  "rot": 22.0,   "sc": Vector3(2.2, 2.4, 2.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(6.0, 4.0, -125.0),   "rot": -12.0,  "sc": Vector3(2.8, 3.1, 2.4)},
+		{"scene": MTN_PEAK,   "pos": Vector3(64.0, 0.0, -104.0),  "rot": -28.0,  "sc": Vector3(2.4, 2.6, 2.2)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-68.0, 6.0, -68.0),  "rot": 58.0,   "sc": Vector3(2.0, 2.2, 1.9)},
+		{"scene": MTN_PEAK,   "pos": Vector3(72.0, 4.0, -62.0),   "rot": -55.0,  "sc": Vector3(2.1, 2.2, 1.9)},
+	]
+	for p in peaks:
+		_place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
+
+
 func _build_fires() -> void:
-	# Roof fires & glowing embers along the burning village terraces
 	var fire_specs: Array[Dictionary] = [
-		{"pos": Vector3(6.8, slope_y(6.8) + 3.8, 6.8),     "energy": 7.5, "range": 18.0, "scale": 1.1, "shadow": false},
-		{"pos": Vector3(-7.0, slope_y(-4.5) + 3.9, -4.5),  "energy": 8.5, "range": 20.0, "scale": 1.2, "shadow": true},
-		{"pos": Vector3(7.2, slope_y(-12.0) + 3.8, -12.0), "energy": 9.0, "range": 22.0, "scale": 1.35, "shadow": true},
-		{"pos": Vector3(-7.4, slope_y(-22.5) + 4.0, -22.5),"energy": 8.0, "range": 20.0, "scale": 1.25, "shadow": false},
-		{"pos": Vector3(3.6, slope_y(6.0) + 1.0, 6.0),     "energy": 2.4, "range": 7.5,  "scale": 0.4, "shadow": false},
-		{"pos": Vector3(-2.6, slope_y(-28.0) + 0.5, -28.0),"energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
+		{"pos": Vector3(6.6, slope_y(6.4) + 3.0, 6.4),       "energy": 7.5, "range": 18.0, "scale": 1.1, "shadow": false},
+		{"pos": Vector3(-7.0, slope_y(-3.8) + 5.2, -3.8),    "energy": 8.5, "range": 20.0, "scale": 1.2, "shadow": true},
+		{"pos": Vector3(7.4, slope_y(-11.0) + 3.2, -11.0),   "energy": 9.0, "range": 22.0, "scale": 1.35, "shadow": true},
+		{"pos": Vector3(-7.6, slope_y(-21.5) + 4.4, -21.5),  "energy": 8.0, "range": 20.0, "scale": 1.25, "shadow": false},
+		{"pos": Vector3(-13.8, slope_y(-10.0) + 8.6, -10.0), "energy": 9.5, "range": 24.0, "scale": 1.5, "shadow": false},
+		{"pos": Vector3(3.5, slope_y(5.8) + 1.0, 5.8),       "energy": 2.4, "range": 7.5,  "scale": 0.4, "shadow": false},
+		{"pos": Vector3(-2.6, slope_y(-28.0) + 0.5, -28.0),  "energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
 	]
 	for spec in fire_specs:
 		var f := FIRE_SCENE.instantiate() as FireEmitter
@@ -371,7 +390,7 @@ func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, cal
 	var area := Area3D.new()
 	area.name = trigger_name
 	area.collision_layer = 0
-	area.collision_mask = 2 # Avin body layer
+	area.collision_mask = 2
 	area.position = Vector3(0.0, slope_y(z_pos) + 1.5, z_pos)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -388,35 +407,25 @@ func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, cal
 
 
 func _build_story_triggers() -> void:
-	# If Avin runs uphill past the courtyard without pausing at the doorstep, record "nothing"
 	_add_corridor_trigger("DoorstepSkipTrigger", -2.5, 11.0, func() -> void:
 		if GameState.prologue_choice == "":
-			_doorstep_passed_without_choice = true
 			_doorstep_zone.available = false
 			GameState.set_prologue_choice("nothing")
 			GameState.set_objective("Follow the uphill stone path toward the mountain pass.")
 	)
-
-	# Beat 2: Burning roofs & dar beams whisper
 	_add_corridor_trigger("AlleyFireTrigger", -11.5, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.95, 0.55)
 		_trigger_whisper("alley_fire")
 	)
-
-	# Beat 3: Overturned cart & villager warning whisper
 	_add_corridor_trigger("CartBottleneckTrigger", -25.0, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.75, 0.72)
 		_trigger_whisper("cart_bottleneck")
 	)
-
-	# Beat 4: Searchlight ridge & beru oaks whisper
 	_add_corridor_trigger("SearchlightRidgeTrigger", -40.0, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.35, 1.0)
 		_trigger_whisper("searchlight_ridge")
 		GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	)
-
-	# Beat 5: Mountain Pass arrival -> closing dialogue & end of Prologue
 	_add_corridor_trigger("MountainPassExitTrigger", -56.5, 12.0, func() -> void:
 		if _pass_reached:
 			return

@@ -2,10 +2,8 @@ extends Node3D
 class_name Chapter1Controller
 
 ## Act I — Chapter I: The Ridge
-## Explorable high Zagros limestone ledge hub the morning after the escape.
-## Core loop: Daye (reacts to Prologue choice) -> Xaltika Sirin (dying fire + caydan)
-## -> Northern beru oaks (gather dry firewood) + optional Mountain Stream (cold water)
-## & Mam Rostem cliff overlook -> restore fire & receive warm nane tiri -> return to Daye.
+## Explorable high Zagros limestone ledge hub beside a wide rushing snowmelt
+## mountain river and framed by towering mist-shrouded Zagros mountain peaks.
 
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
@@ -17,7 +15,10 @@ const KELIM_SCENE: PackedScene = preload("res://assets/models/kelim_rolled.glb")
 const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
 const WALL_SCENE: PackedScene = preload("res://assets/models/dry_stone_wall.glb")
+const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
+const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 
+const RIVER_SHADER: Shader = preload("res://assets/shaders/alpine_river.gdshader")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 
@@ -38,8 +39,7 @@ var _stream_zone: InteractableZone = null
 var _daye_zone: InteractableZone = null
 var _sirin_zone: InteractableZone = null
 var _rostem_zone: InteractableZone = null
-var _stream_mesh: MeshInstance3D = null
-var _stream_time: float = 0.0
+var _ember_time: float = 0.0
 
 
 func _ready() -> void:
@@ -47,10 +47,10 @@ func _ready() -> void:
 	_build_ridge_terrain()
 	_build_ridge_boundaries()
 	_build_camp_and_environment()
-	_build_mountain_stream()
+	_build_mountain_river()
+	_build_zagros_mountains()
 	_build_npcs_and_interactables()
 
-	# Avin enters from the southern limestone trail; kelim rests at the shelter if carried
 	avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
 	avin.carried_kelim.visible = false
 	avin.set_camera(camera_rig.camera)
@@ -63,31 +63,33 @@ func _ready() -> void:
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
 	AudioManager.start_chapter1_ambience()
-	AudioManager.set_chapter1_mix(0.08, 0.42)
+	AudioManager.set_chapter1_mix(0.08, 0.75)
 	chapter_transition.play_opening_card("ACT I — CHAPTER I", "THE RIDGE", "High Zagros Ledge — The Next Morning")
 
 
-## Gentle stepped alpine limestone ledge height profile.
+## Stepped Zagros limestone ridge height profile with a wide carved western river gorge.
 static func ridge_y(x: float, z: float) -> float:
-	# Slightly elevated northern beru oak terrace, flat central camp, slight dip by stream
-	var north_rise: float = clampf((-z - 5.5) / 10.0, 0.0, 1.0) * 1.35
-	var stream_dip: float = 0.0
-	var dx_stream: float = x - (-10.2)
-	if absf(dx_stream) < 2.2 and z < 0.0 and z > -15.0:
-		stream_dip = -0.22 * (1.0 - absf(dx_stream) / 2.2)
-	return north_rise + stream_dip
+	# Elevated northern beru oak terrace
+	var north_rise: float = clampf((-z - 5.0) / 10.5, 0.0, 1.0) * 1.55
+	# Wide carved alpine river gorge centered along x = -12.6
+	var dx_river: float = absf(x - (-12.6))
+	var river_cut: float = 0.0
+	if dx_river < 4.8:
+		var t: float = 1.0 - (dx_river / 4.8)
+		river_cut = -1.25 * (t * t * (3.0 - 2.0 * t))
+	return north_rise + river_cut
 
 
 func _build_ridge_terrain() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var x_min: float = -24.0
-	var x_max: float = 22.0
-	var z_min: float = -24.0
-	var z_max: float = 18.0
-	var cols: int = 32
-	var rows: int = 30
+	var x_min: float = -30.0
+	var x_max: float = 26.0
+	var z_min: float = -28.0
+	var z_max: float = 20.0
+	var cols: int = 44
+	var rows: int = 38
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []
@@ -98,29 +100,38 @@ func _build_ridge_terrain() -> void:
 			var vx: float = lerpf(x_min, x_max, float(c) / float(cols))
 			var vy: float = ridge_y(vx, vz)
 
-			# Steep eastern cliff drop-off past x > 14.2 overlooking the valley road
-			if vx > 14.2:
-				vy -= (vx - 14.2) * 1.45
-			# Rugged western / northern limestone rise
-			if vx < -15.0:
-				vy += (-15.0 - vx) * 0.45
+			# Steep eastern canyon drop-off past x > 14.0
+			if vx > 14.0:
+				vy -= (vx - 14.0) * 1.65
+			# Steep western cliff wall rising beyond the far bank of the river (x < -16.8)
+			if vx < -16.8:
+				vy += (-16.8 - vx) * 1.05
+			# Rugged northern rocky ridge rising behind the beru grove
 			if vz < -17.5:
-				vy += (-17.5 - vz) * 0.50
+				vy += (-17.5 - vz) * 0.72
 
 			verts.append(Vector3(vx, vy, vz))
 
-			# Chapter I Palette (GEMINI.md): Limestone Grey #7B7F82, Cool Ochre #A89578, Dry Moss #4D5945
 			var limestone := Color("#7B7F82")
 			var ochre := Color("#9A896F")
 			var moss := Color("#4D5945")
+			var wet_stone := Color("#434C52")
 
-			var camp_dist: float = Vector2(vx - 0.0, vz - 2.0).length()
+			var camp_dist: float = Vector2(vx - 0.5, vz - 2.0).length()
 			var path_t: float = clampf(1.0 - camp_dist / 10.5, 0.0, 1.0)
-			var col: Color = limestone.lerp(ochre, path_t * 0.65)
+			var col: Color = limestone.lerp(ochre, path_t * 0.62)
 
-			# Dry moss patches around northern oaks & stream bank
-			var moss_zone: float = clampf((-vz - 3.5) / 8.0, 0.0, 1.0) * clampf(1.0 - absf(vx + 3.5) / 12.0, 0.0, 1.0)
-			col = col.lerp(moss, moss_zone * 0.58)
+			var moss_zone: float = clampf((-vz - 2.5) / 9.0, 0.0, 1.0) * clampf(1.0 - absf(vx + 3.0) / 13.0, 0.0, 1.0)
+			col = col.lerp(moss, moss_zone * 0.62)
+
+			# Wet dark limestone & moss along the wide river gorge banks
+			var dx_river: float = absf(vx - (-12.6))
+			if dx_river < 4.5:
+				var wet_t: float = clampf(1.0 - dx_river / 4.5, 0.0, 1.0)
+				col = col.lerp(wet_stone, wet_t * 0.78)
+			elif dx_river < 6.4:
+				col = col.lerp(moss, 0.45)
+
 			if vx > 14.0:
 				col = col.darkened(0.28)
 			colors.append(col)
@@ -132,7 +143,6 @@ func _build_ridge_terrain() -> void:
 			var i1: int = i0 + 1
 			var i2: int = i0 + stride
 			var i3: int = i2 + 1
-			# Clockwise winding viewed from +Y for upward-facing normals & collision
 			st.set_color(colors[i0]); st.add_vertex(verts[i0])
 			st.set_color(colors[i2]); st.add_vertex(verts[i2])
 			st.set_color(colors[i1]); st.add_vertex(verts[i1])
@@ -166,11 +176,12 @@ func _build_ridge_terrain() -> void:
 
 
 func _build_ridge_boundaries() -> void:
+	# Keep Avin safely on the walkable ledge & right up to the rocky bank of the rushing river
 	var bounds: Array[Dictionary] = [
-		{"pos": Vector3(13.8, 3.0, -3.0),  "size": Vector3(1.0, 10.0, 34.0)}, # East cliff edge safety wall
-		{"pos": Vector3(-14.5, 3.0, -3.0), "size": Vector3(1.0, 10.0, 34.0)}, # West scree wall
-		{"pos": Vector3(0.0, 3.0, -17.0),  "size": Vector3(32.0, 10.0, 1.0)}, # North rock ridge
-		{"pos": Vector3(0.0, 3.0, 11.5),   "size": Vector3(32.0, 10.0, 1.0)}, # South pass edge
+		{"pos": Vector3(13.6, 3.0, -3.0),  "size": Vector3(1.0, 10.0, 36.0)},
+		{"pos": Vector3(-9.2, 3.0, -3.0),  "size": Vector3(1.0, 10.0, 36.0)}, # River bank safety edge
+		{"pos": Vector3(0.0, 3.0, -17.0),  "size": Vector3(32.0, 10.0, 1.0)},
+		{"pos": Vector3(0.0, 3.0, 11.5),   "size": Vector3(32.0, 10.0, 1.0)},
 	]
 	for b in bounds:
 		var sb := StaticBody3D.new()
@@ -206,18 +217,16 @@ func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, sc: 
 
 
 func _build_camp_and_environment() -> void:
-	# --- Daye's Lean-to Shelter (South-West) ---
-	var shelter_pos := Vector3(-6.4, ridge_y(-6.4, 3.8), 3.8)
+	# --- Daye's Lean-to Shelter ---
+	var shelter_pos := Vector3(-5.6, ridge_y(-5.6, 3.8), 3.8)
 	_place_prop(SHELTER_SCENE, shelter_pos, -135.0, Vector3(1.05, 1.05, 1.05), Vector3(3.6, 2.2, 1.2))
-	# If Avin carried the rolled kelim from the Prologue, display it beside Daye under the shelter
 	if GameState.prologue_choice == "kelim":
-		_place_prop(KELIM_SCENE, Vector3(-5.5, ridge_y(-5.5, 4.3), 4.3), 38.0)
+		_place_prop(KELIM_SCENE, Vector3(-4.7, ridge_y(-4.7, 4.3), 4.3), 38.0)
 
 	# --- Central Stone Campfire Ring & Stacked Metal Caydan ---
-	var fire_pos := Vector3(1.6, ridge_y(1.6, 2.2), 2.2)
+	var fire_pos := Vector3(1.8, ridge_y(1.8, 2.2), 2.2)
 	_place_prop(CAMPFIRE_SCENE, fire_pos, -25.0, Vector3.ONE, Vector3(1.5, 0.7, 1.5))
 
-	# Dying ember light (faint orange-red pulse until firewood restores it)
 	_dying_ember_light = OmniLight3D.new()
 	_dying_ember_light.name = "DyingEmbers"
 	_dying_ember_light.light_color = Color("#C44B1E")
@@ -226,7 +235,6 @@ func _build_camp_and_environment() -> void:
 	_dying_ember_light.position = fire_pos + Vector3(0.0, 0.45, 0.0)
 	env_root.add_child(_dying_ember_light)
 
-	# Revived campfire emitter (hidden until Avin returns dry oak firewood)
 	_revived_fire = FIRE_SCENE.instantiate() as FireEmitter
 	_revived_fire.position = fire_pos + Vector3(0.0, 0.08, 0.0)
 	_revived_fire.base_energy = 5.4
@@ -237,25 +245,22 @@ func _build_camp_and_environment() -> void:
 	_revived_fire.set_process(false)
 	env_root.add_child(_revived_fire)
 
-	# --- Northern Beru Dwarf Oak Grove & Dry Firewood Bundle ---
+	# --- Northern Beru Dwarf Oak Grove & Far-Bank Oaks ---
 	var oak_spots: Array[Dictionary] = [
-		{"pos": Vector3(-3.8, ridge_y(-3.8, -12.8), -12.8), "rot": 15.0,  "sc": Vector3(1.15, 1.15, 1.15)},
-		{"pos": Vector3(1.8, ridge_y(1.8, -13.6), -13.6),   "rot": -42.0, "sc": Vector3(1.25, 1.2, 1.25)},
-		{"pos": Vector3(6.2, ridge_y(6.2, -11.4), -11.4),   "rot": 70.0,  "sc": Vector3(1.0, 1.05, 1.0)},
-		{"pos": Vector3(-11.5, ridge_y(-11.5, -11.8), -11.8), "rot": -20.0, "sc": Vector3(1.1, 1.1, 1.1)},
-		{"pos": Vector3(-12.2, ridge_y(-12.2, 6.5), 6.5),   "rot": 50.0,  "sc": Vector3(0.95, 0.95, 0.95)},
+		{"pos": Vector3(-3.8, ridge_y(-3.8, -12.8), -12.8),  "rot": 15.0,  "sc": Vector3(1.15, 1.15, 1.15), "blk": Vector3(0.9, 3.0, 0.9)},
+		{"pos": Vector3(1.8, ridge_y(1.8, -13.6), -13.6),    "rot": -42.0, "sc": Vector3(1.25, 1.2, 1.25),  "blk": Vector3(0.9, 3.0, 0.9)},
+		{"pos": Vector3(6.2, ridge_y(6.2, -11.4), -11.4),    "rot": 70.0,  "sc": Vector3(1.0, 1.05, 1.0),   "blk": Vector3(0.9, 3.0, 0.9)},
+		{"pos": Vector3(-18.2, ridge_y(-18.2, -9.5) + 1.4, -9.5), "rot": -25.0, "sc": Vector3(1.35, 1.3, 1.35), "blk": Vector3.ZERO},
+		{"pos": Vector3(-17.8, ridge_y(-17.8, 2.5) + 1.1, 2.5),   "rot": 48.0,  "sc": Vector3(1.25, 1.25, 1.25),"blk": Vector3.ZERO},
 	]
 	for op in oak_spots:
-		_place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"], Vector3(0.9, 3.0, 0.9))
+		_place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"], op["blk"])
 
-	# Collectible dry oak firewood bundle beneath the northern beru oaks
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
 	_firewood_prop = _place_prop(FIREWOOD_SCENE, wood_pos, 26.0, Vector3(1.15, 1.15, 1.15))
 
-	# --- Layered Zagros Limestone Cliffs & Windbreak Stones ---
+	# --- Stepped Limestone Rocks & Windbreak Wall ---
 	var rock_spots: Array[Dictionary] = [
-		{"pos": Vector3(-10.5, ridge_y(-10.5, 4.0), 4.0),   "rot": 25.0,  "sc": Vector3(1.8, 1.9, 1.6)},
-		{"pos": Vector3(-13.2, ridge_y(-13.2, -3.0), -3.0), "rot": -30.0, "sc": Vector3(1.9, 2.2, 1.7)},
 		{"pos": Vector3(-6.8, ridge_y(-6.8, -15.8), -15.8), "rot": 12.0,  "sc": Vector3(2.4, 2.3, 1.8)},
 		{"pos": Vector3(3.6, ridge_y(3.6, -15.5), -15.5),   "rot": -48.0, "sc": Vector3(2.2, 2.5, 1.9)},
 		{"pos": Vector3(10.8, ridge_y(10.8, -12.0), -12.0), "rot": 60.0,  "sc": Vector3(1.7, 1.6, 1.5)},
@@ -265,13 +270,12 @@ func _build_camp_and_environment() -> void:
 	for rp in rock_spots:
 		_place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"], Vector3(2.4, 2.0, 2.0))
 
-	# Low dry-stone windbreak wall behind the camp shelter
-	_place_prop(WALL_SCENE, Vector3(-8.4, ridge_y(-8.4, 1.8), 1.8), 75.0)
+	_place_prop(WALL_SCENE, Vector3(-7.4, ridge_y(-7.4, 1.6), 1.6), 75.0)
 
-	# Distant faint smoke plume rising far below in the valley (reminder of the village)
+	# Distant faint smoke plume rising far below in the valley
 	var valley_smoke := GPUParticles3D.new()
 	valley_smoke.name = "DistantValleySmoke"
-	valley_smoke.position = Vector3(26.0, -14.0, -6.0)
+	valley_smoke.position = Vector3(28.0, -16.0, -8.0)
 	valley_smoke.amount = 18
 	valley_smoke.lifetime = 9.0
 	valley_smoke.preprocess = 5.0
@@ -297,24 +301,130 @@ func _build_camp_and_environment() -> void:
 	env_root.add_child(valley_smoke)
 
 
-func _build_mountain_stream() -> void:
-	# Clear cold mountain brook flowing from the northern rocks past x = -10.2
-	_stream_mesh = MeshInstance3D.new()
-	_stream_mesh.name = "MountainStream"
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(1.9, 13.5)
-	plane.subdivide_width = 4
-	plane.subdivide_depth = 12
-	_stream_mesh.mesh = plane
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.36, 0.56, 0.68, 0.82)
-	mat.roughness = 0.14
-	mat.metallic = 0.08
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_stream_mesh.material_override = mat
-	_stream_mesh.position = Vector3(-10.2, ridge_y(-10.2, -7.2) + 0.08, -7.2)
-	_stream_mesh.rotation_degrees.x = 5.5
-	env_root.add_child(_stream_mesh)
+func _build_mountain_river() -> void:
+	# Wide, cascading snowmelt Zagros mountain river (6.4m wide x 44m long!)
+	var river_mat := ShaderMaterial.new()
+	river_mat.shader = RIVER_SHADER
+	river_mat.set_shader_parameter("flow_speed", 0.62)
+	river_mat.set_shader_parameter("foam_amount", 0.48)
+
+	# Build sloped river ribbon following the stepped terrain elevation from north (z=-25) to south (z=+17)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_cols: int = 16
+	var r_rows: int = 44
+	var half_w: float = 3.4
+	var z_start: float = 17.0
+	var z_end: float = -25.0
+	var river_x: float = -12.6
+
+	var rverts: Array[Vector3] = []
+	var ruvs: Array[Vector2] = []
+	for rr in range(r_rows + 1):
+		var v: float = float(rr) / float(r_rows)
+		var vz: float = lerpf(z_start, z_end, v)
+		# Gentle natural river curve & stepped cascade elevation
+		var bend_x: float = sin(vz * 0.14) * 0.75
+		var water_y: float = ridge_y(river_x, vz) + 0.58
+		for cc in range(r_cols + 1):
+			var u: float = float(cc) / float(r_cols)
+			var vx: float = river_x + bend_x + lerpf(-half_w, half_w, u)
+			rverts.append(Vector3(vx, water_y, vz))
+			ruvs.append(Vector2(u, v))
+
+	var stride: int = r_cols + 1
+	for rr in range(r_rows):
+		for cc in range(r_cols):
+			var i0: int = rr * stride + cc
+			var i1: int = i0 + 1
+			var i2: int = i0 + stride
+			var i3: int = i2 + 1
+			st.set_uv(ruvs[i0]); st.add_vertex(rverts[i0])
+			st.set_uv(ruvs[i2]); st.add_vertex(rverts[i2])
+			st.set_uv(ruvs[i1]); st.add_vertex(rverts[i1])
+			st.set_uv(ruvs[i1]); st.add_vertex(rverts[i1])
+			st.set_uv(ruvs[i2]); st.add_vertex(rverts[i2])
+			st.set_uv(ruvs[i3]); st.add_vertex(rverts[i3])
+
+	st.generate_normals()
+	var river_mesh: ArrayMesh = st.commit()
+	var river_inst := MeshInstance3D.new()
+	river_inst.name = "ZagrosMountainRiver"
+	river_inst.mesh = river_mesh
+	river_inst.material_override = river_mat
+	env_root.add_child(river_inst)
+
+	# Mossy Zagros limestone boulders protruding in the rapids & lining both rocky banks
+	var river_boulders: Array[Dictionary] = [
+		{"pos": Vector3(-11.2, ridge_y(-11.2, -13.5), -13.5), "rot": 18.0,  "sc": Vector3(1.1, 0.9, 1.0)},
+		{"pos": Vector3(-14.1, ridge_y(-14.1, -9.2), -9.2),   "rot": -40.0, "sc": Vector3(1.3, 1.0, 1.1)},
+		{"pos": Vector3(-11.8, ridge_y(-11.8, -4.5), -4.5),   "rot": 55.0,  "sc": Vector3(0.95, 0.8, 0.9)},
+		{"pos": Vector3(-13.6, ridge_y(-13.6, 1.5), 1.5),     "rot": -22.0, "sc": Vector3(1.25, 0.95, 1.1)},
+		{"pos": Vector3(-11.0, ridge_y(-11.0, 7.2), 7.2),     "rot": 32.0,  "sc": Vector3(1.15, 0.85, 1.0)},
+		# Bank framing ledges
+		{"pos": Vector3(-9.5,  ridge_y(-9.5, -11.0), -11.0),  "rot": 12.0,  "sc": Vector3(1.4, 1.1, 1.2)},
+		{"pos": Vector3(-9.4,  ridge_y(-9.4, -1.8), -1.8),    "rot": -35.0, "sc": Vector3(1.3, 1.0, 1.2)},
+		{"pos": Vector3(-16.2, ridge_y(-16.2, -6.0), -6.0),   "rot": 42.0,  "sc": Vector3(1.8, 1.6, 1.5)},
+		{"pos": Vector3(-16.4, ridge_y(-16.4, 4.0), 4.0),     "rot": -15.0, "sc": Vector3(1.7, 1.5, 1.4)},
+	]
+	for rb in river_boulders:
+		_place_prop(ROCK_SCENE, rb["pos"], rb["rot"], rb["sc"])
+
+	# Soft rushing waterfall spray/mist drifting above the rapids
+	var spray := GPUParticles3D.new()
+	spray.name = "RiverMistSpray"
+	spray.position = Vector3(-12.5, ridge_y(-12.5, -6.5) + 0.9, -6.5)
+	spray.amount = 28
+	spray.lifetime = 3.8
+	spray.preprocess = 2.0
+	var sproc := ParticleProcessMaterial.new()
+	sproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sproc.emission_box_extents = Vector3(2.4, 0.3, 10.0)
+	sproc.direction = Vector3(0.15, 1.0, 0.25)
+	sproc.spread = 25.0
+	sproc.initial_velocity_min = 0.45
+	sproc.initial_velocity_max = 1.1
+	sproc.gravity = Vector3(0.0, 0.08, 0.0)
+	sproc.scale_min = 0.8
+	sproc.scale_max = 2.1
+	var sgrad := Gradient.new()
+	sgrad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	sgrad.colors = PackedColorArray([Color("#DCE8EE", 0.0), Color("#D6E2E8", 0.22), Color("#9EAAB5", 0.0)])
+	var stex := GradientTexture1D.new()
+	stex.gradient = sgrad
+	sproc.color_ramp = stex
+	spray.process_material = sproc
+	var sm := SphereMesh.new()
+	sm.radius = 0.55
+	sm.height = 0.9
+	var smat := StandardMaterial3D.new()
+	smat.vertex_color_use_as_albedo = true
+	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smat.roughness = 1.0
+	sm.material = smat
+	spray.draw_pass_1 = sm
+	env_root.add_child(spray)
+
+
+func _build_zagros_mountains() -> void:
+	# Monumental layered Zagros limestone peaks & canyon cliffs rising into alpine mist!
+	var formations: Array[Dictionary] = [
+		# Steep cliff wall rising immediately west of the rushing river (matches Act I Concept Art!)
+		{"scene": CLIFF_WALL, "pos": Vector3(-34.0, 2.0, -14.0),  "rot": 84.0,   "sc": Vector3(1.9, 2.5, 1.7)},
+		{"scene": CLIFF_WALL, "pos": Vector3(-32.0, 0.0, 12.0),   "rot": 92.0,   "sc": Vector3(1.6, 2.0, 1.5)},
+		# Towering central & northern Zagros limestone massifs behind the camp
+		{"scene": MTN_PEAK,   "pos": Vector3(-16.0, 2.0, -68.0),  "rot": 14.0,   "sc": Vector3(2.3, 2.7, 2.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(18.0, 0.0, -76.0),   "rot": -18.0,  "sc": Vector3(2.6, 3.0, 2.2)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-56.0, 4.0, -56.0),  "rot": 44.0,   "sc": Vector3(2.4, 2.8, 2.1)},
+		# Distant far-horizon alpine giants receding into pale mist
+		{"scene": MTN_PEAK,   "pos": Vector3(-4.0, 4.0, -138.0),  "rot": -8.0,   "sc": Vector3(3.6, 4.0, 3.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(72.0, -6.0, -118.0), "rot": -32.0,  "sc": Vector3(3.2, 3.5, 2.6)},
+		# Opposite canyon cliff wall rising across the misty eastern valley beyond Mam Rostem
+		{"scene": CLIFF_WALL, "pos": Vector3(58.0, -16.0, -24.0), "rot": -88.0,  "sc": Vector3(2.4, 2.8, 2.0)},
+		{"scene": CLIFF_WALL, "pos": Vector3(62.0, -18.0, 10.0),  "rot": -96.0,  "sc": Vector3(2.2, 2.6, 1.9)},
+	]
+	for fm in formations:
+		_place_prop(fm["scene"], fm["pos"], fm["rot"], fm["sc"])
 
 
 func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: String, one_shot: bool, callback: Callable) -> InteractableZone:
@@ -337,7 +447,7 @@ func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: 
 
 func _build_npcs_and_interactables() -> void:
 	# 1. Daye seated under the shelter
-	var daye_pos := Vector3(-6.0, ridge_y(-6.0, 3.6), 3.6)
+	var daye_pos := Vector3(-5.2, ridge_y(-5.2, 3.6), 3.6)
 	var daye := DAYE_SCENE.instantiate() as Node3D
 	daye.name = "Daye"
 	daye.position = daye_pos
@@ -346,7 +456,7 @@ func _build_npcs_and_interactables() -> void:
 	_daye_zone = _add_interact_zone("DayeZone", daye_pos + Vector3(0.9, 0.9, -0.5), 2.3, "Speak with Dayê", false, _on_interact_daye)
 
 	# 2. Xaltika Sirin by the campfire ring & caydan
-	var sirin_pos := Vector3(2.8, ridge_y(2.8, 1.4), 1.4)
+	var sirin_pos := Vector3(3.0, ridge_y(3.0, 1.4), 1.4)
 	var sirin := SIRIN_SCENE.instantiate() as Node3D
 	sirin.name = "XaltikaSirin"
 	sirin.position = sirin_pos
@@ -354,32 +464,28 @@ func _build_npcs_and_interactables() -> void:
 	npcs_root.add_child(sirin)
 	_sirin_zone = _add_interact_zone("SirinZone", sirin_pos + Vector3(-0.6, 0.9, 0.5), 2.5, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
-	# 3. Mam Rostem standing watch at the eastern cliff edge
+	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the canyon
 	var rostem_pos := Vector3(11.6, ridge_y(11.6, -1.6), -1.6)
 	var rostem := ROSTEM_SCENE.instantiate() as Node3D
 	rostem.name = "MamRostem"
 	rostem.position = rostem_pos
-	rostem.rotation_degrees.y = -82.0 # Looking out over the valley road to the east
+	rostem.rotation_degrees.y = -82.0
 	npcs_root.add_child(rostem)
 	_rostem_zone = _add_interact_zone("RostemZone", rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
 
-	# 4. Dry beru oak firewood bundle (north grove)
+	# 4. Dry beru oak firewood bundle
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
 	_firewood_zone = _add_interact_zone("FirewoodZone", wood_pos + Vector3(0.0, 0.6, 0.0), 2.2, "Gather dry berû firewood", true, _on_gather_firewood)
 
-	# 5. Optional cold mountain stream interaction
-	var stream_pos := Vector3(-8.8, ridge_y(-8.8, -6.8), -6.8)
-	_stream_zone = _add_interact_zone("StreamZone", stream_pos + Vector3(0.0, 0.7, 0.0), 2.4, "Kneel by the mountain stream", true, _on_interact_stream)
+	# 5. Optional wide rushing mountain river bank interaction
+	var stream_pos := Vector3(-8.2, ridge_y(-8.2, -6.5), -6.5)
+	_stream_zone = _add_interact_zone("StreamZone", stream_pos + Vector3(0.0, 0.7, 0.0), 2.5, "Kneel by the mountain river", true, _on_interact_stream)
 
 
 func _process(delta: float) -> void:
-	_stream_time += delta
+	_ember_time += delta
 	if _dying_ember_light != null and _dying_ember_light.visible:
-		_dying_ember_light.light_energy = 0.65 + 0.25 * sin(_stream_time * 4.5)
-	if _stream_mesh != null:
-		var mat := _stream_mesh.material_override as StandardMaterial3D
-		if mat != null:
-			mat.albedo_color.a = 0.76 + 0.08 * sin(_stream_time * 2.4)
+		_dying_ember_light.light_energy = 0.65 + 0.25 * sin(_ember_time * 4.5)
 
 
 func _on_opening_card_finished() -> void:
@@ -468,7 +574,7 @@ func _ignite_campfire() -> void:
 	if _revived_fire != null:
 		_revived_fire.visible = true
 		_revived_fire.set_process(true)
-	AudioManager.set_chapter1_mix(0.85, 0.35)
+	AudioManager.set_chapter1_mix(0.85, 0.72)
 
 
 func _on_dialogue_finished(node_id: String) -> void:
@@ -495,4 +601,4 @@ func _on_resume_explore() -> void:
 
 
 func _on_replay_from_prologue() -> void:
-	get_tree().change_scene_to_file("res://scenes/prologue/Prologue.tscn")
+	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")

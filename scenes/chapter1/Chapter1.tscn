@@ -32,9 +32,9 @@ glow_bloom = 0.1
 fog_enabled = true
 fog_light_color = Color(0.619608, 0.666667, 0.709804, 1)
 fog_light_energy = 0.9
-fog_density = 0.015
+fog_density = 0.0068
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.014
+volumetric_fog_density = 0.0075
 volumetric_fog_albedo = Color(0.745098, 0.784314, 0.819608, 1)
 
 [node name="Chapter1" type="Node3D"]
@@ -67,7 +67,7 @@ look_offset = Vector3(0.0, 1.0, -1.5)
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 fov = 38.0
-far = 220.0
+far = 420.0
 
 [node name="DialogueBox" parent="." instance=ExtResource("4_dlg")]
 dialogue_file = "res://dialogue/chapter1.json"

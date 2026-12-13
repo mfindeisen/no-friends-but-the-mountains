@@ -21,6 +21,7 @@ var _dragging: bool = false
 var _last_mouse_pos: Vector2 = Vector2.ZERO
 var _auto_rotate: bool = true
 var _pitch_angle: float = 0.22
+var _sway_time: float = 0.0
 
 
 func _ready() -> void:
@@ -82,7 +83,11 @@ func _process(delta: float) -> void:
 	if not GameState.is_inventory_open:
 		return
 	if _auto_rotate and not _dragging:
-		_model_pivot.rotation.y += delta * 0.55
+		if _selected_id == "photograph":
+			_sway_time += delta
+			_model_pivot.rotation.y = sin(_sway_time * 0.75) * 0.28
+		else:
+			_model_pivot.rotation.y += delta * 0.55
 
 
 func _on_preview_gui_input(event: InputEvent) -> void:
@@ -170,8 +175,13 @@ func _show_item(item_id: String) -> void:
 
 	_clear_preview()
 	_auto_rotate = true
-	_pitch_angle = 0.22
-	_model_pivot.rotation = Vector3(_pitch_angle, 0.55, 0.0)
+	_sway_time = 0.0
+	if item_id == "photograph":
+		_pitch_angle = 0.04
+		_model_pivot.rotation = Vector3(_pitch_angle, 0.0, 0.0)
+	else:
+		_pitch_angle = 0.22
+		_model_pivot.rotation = Vector3(_pitch_angle, 0.55, 0.0)
 
 	var model_path: String = String(info.get("model", ""))
 	if model_path != "" and ResourceLoader.exists(model_path):

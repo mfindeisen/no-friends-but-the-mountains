@@ -1,8 +1,15 @@
 extends Node
 
-## Atmospheric audio manager for "no friends but the mountains".
-## Synthesizes distinct soundscapes for Act 0 (fire, night wind, helicopter rotor pulse)
-## and Act I (cold alpine wind, mountain stream babble, subdued duduk-like drone, campfire crackle).
+## Atmospheric audio & music manager for "no friends but the mountains".
+## Plays the generated Maqam Kurd theme (Duduk/Shimshal + Tanbur) in the Main Menu
+## and softly in Chapter I, layered with procedural wind, rushing mountain river,
+## fire crackle, helicopter rotor pulse, and gravel footsteps.
+
+const THEME_MUSIC_PATH: String = "res://assets/audio/theme_maqam_kurd.wav"
+
+var _music_player: AudioStreamPlayer
+var _music_target_db: float = -40.0
+var _music_active: bool = false
 
 var _ambient_player: AudioStreamPlayer
 var _ambient_playback: AudioStreamGeneratorPlayback
@@ -14,9 +21,10 @@ var _time: float = 0.0
 var _wind_lp: float = 0.0
 var _rumble_lp: float = 0.0
 var _stream_lp: float = 0.0
+var _river_bp: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
-var _mode: String = "prologue" # "prologue" or "chapter1"
+var _mode: String = "menu" # "menu", "prologue", "chapter1"
 var _fire_intensity: float = 0.55
 var _helicopter_intensity: float = 0.45
 var _stream_intensity: float = 0.0
@@ -31,6 +39,12 @@ var _chime_phase: float = 0.0
 
 func _ready() -> void:
 	_rng.randomize()
+
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "MaqamKurdMusic"
+	_music_player.volume_db = -36.0
+	_music_player.finished.connect(_on_music_finished)
+	add_child(_music_player)
 
 	_ambient_player = AudioStreamPlayer.new()
 	_ambient_player.name = "AmbientGenerator"
@@ -51,6 +65,22 @@ func _ready() -> void:
 	add_child(_sfx_player)
 
 
+func _ensure_music_loaded() -> bool:
+	if _music_player.stream != null:
+		return true
+	if ResourceLoader.exists(THEME_MUSIC_PATH):
+		var stream := load(THEME_MUSIC_PATH) as AudioStream
+		if stream != null:
+			_music_player.stream = stream
+			return true
+	return false
+
+
+func _on_music_finished() -> void:
+	if _music_active and _music_player.stream != null:
+		_music_player.play()
+
+
 func _ensure_players_running() -> void:
 	if not _ambient_player.playing:
 		_ambient_player.play()
@@ -60,12 +90,29 @@ func _ensure_players_running() -> void:
 		_sfx_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
 
 
+func start_menu_music() -> void:
+	_mode = "menu"
+	_target_ambient_gain = 0.25
+	_stream_intensity = 0.0
+	_fire_intensity = 0.0
+	_helicopter_intensity = 0.0
+	_ensure_players_running()
+	if _ensure_music_loaded():
+		_music_active = true
+		_music_target_db = -4.5
+		if not _music_player.playing:
+			_music_player.volume_db = -26.0
+			_music_player.play()
+
+
 func start_prologue_ambience() -> void:
 	_mode = "prologue"
 	_target_ambient_gain = 1.0
 	_fire_intensity = 0.55
 	_helicopter_intensity = 0.45
 	_stream_intensity = 0.0
+	_music_target_db = -38.0
+	_music_active = false
 	_ensure_players_running()
 
 
@@ -74,12 +121,21 @@ func start_chapter1_ambience() -> void:
 	_target_ambient_gain = 1.0
 	_fire_intensity = 0.08
 	_helicopter_intensity = 0.0
-	_stream_intensity = 0.45
+	_stream_intensity = 0.72
 	_ensure_players_running()
+	# Keep Maqam Kurd theme softly underscoring the high alpine dawn
+	if _ensure_music_loaded():
+		_music_active = true
+		_music_target_db = -15.5
+		if not _music_player.playing:
+			_music_player.volume_db = -30.0
+			_music_player.play()
 
 
 func stop_ambience() -> void:
 	_target_ambient_gain = 0.0
+	_music_target_db = -40.0
+	_music_active = false
 
 
 func set_prologue_mix(fire_level: float, helicopter_level: float) -> void:
@@ -103,6 +159,11 @@ func play_choice_chime() -> void:
 
 func _process(delta: float) -> void:
 	_master_ambient_gain = move_toward(_master_ambient_gain, _target_ambient_gain, delta * 0.55)
+	if _music_player.playing:
+		_music_player.volume_db = move_toward(_music_player.volume_db, _music_target_db, delta * 14.0)
+		if not _music_active and _music_player.volume_db <= -35.0:
+			_music_player.stop()
+
 	if _ambient_playback != null and _master_ambient_gain > 0.001:
 		_fill_ambient_buffer()
 	if _sfx_playback != null:
@@ -132,27 +193,27 @@ func _fill_ambient_buffer() -> void:
 				crackle = _rng.randf_range(-0.45, 0.45) * _fire_intensity
 
 			sample = (wind + heli + crackle) * _master_ambient_gain
+		elif _mode == "menu":
+			_wind_lp = lerpf(_wind_lp, white, 0.015)
+			var swell: float = 0.4 + 0.6 * sin(_time * 0.22)
+			sample = _wind_lp * swell * 0.24 * _master_ambient_gain
 		else:
-			# Cold alpine dawn wind across Zagros limestone
+			# High alpine Zagros wind + wide rushing snowmelt mountain river + campfire crackle
 			_wind_lp = lerpf(_wind_lp, white, 0.018)
 			var alpine_swell: float = 0.45 + 0.55 * sin(_time * 0.28)
-			var wind: float = _wind_lp * alpine_swell * 0.30
+			var wind: float = _wind_lp * alpine_swell * 0.26
 
-			# Mountain stream gentle babble
-			_stream_lp = lerpf(_stream_lp, white, 0.11)
-			var babble_mod: float = 0.65 + 0.35 * sin(_time * 2.1 + sin(_time * 0.7))
-			var stream: float = (_stream_lp - _wind_lp) * babble_mod * 0.22 * _stream_intensity
+			# Fuller cascading mountain river (low rumble + frothy mid-band rush)
+			_stream_lp = lerpf(_stream_lp, white, 0.14)
+			_river_bp = lerpf(_river_bp, white, 0.032)
+			var rush_mod: float = 0.72 + 0.28 * sin(_time * 1.45 + sin(_time * 0.55))
+			var river: float = ((_stream_lp - _wind_lp) * 0.30 + _river_bp * 0.22) * rush_mod * _stream_intensity
 
-			# Very quiet subdued duduk-like fifth drone (D3 146.83 Hz + A3 220 Hz)
-			var drone_swell: float = 0.5 + 0.5 * sin(_time * 0.16)
-			var drone: float = (sin(_time * TAU * 146.83) * 0.045 + sin(_time * TAU * 220.0) * 0.022) * drone_swell
-
-			# Campfire crackle (grows warm when fire is restored)
 			var crackle: float = 0.0
-			if _rng.randf() < 0.0018 * _fire_intensity:
-				crackle = _rng.randf_range(-0.42, 0.42) * _fire_intensity
+			if _rng.randf() < 0.0020 * _fire_intensity:
+				crackle = _rng.randf_range(-0.44, 0.44) * _fire_intensity
 
-			sample = (wind + stream + drone + crackle) * _master_ambient_gain
+			sample = (wind + river + crackle) * _master_ambient_gain
 
 		sample = clampf(sample, -0.85, 0.85)
 		_ambient_playback.push_frame(Vector2(sample, sample))
