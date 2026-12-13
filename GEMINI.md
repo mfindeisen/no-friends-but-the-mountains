@@ -1,0 +1,119 @@
+# GEMINI.md — Project Context: *no friends but the mountains*
+
+This file defines the narrative, visual, cultural, and technical rules for **no friends but the mountains**. Always read and respect these guidelines before creating scenes, scripts, assets, or dialogue.
+
+---
+
+## 1. Project Overview
+
+* **Title:** `no friends but the mountains`
+* **Genre:** Story-driven, atmospheric 3D narrative adventure
+* **Engine:** Godot 4 (Forward+ / Vulkan renderer, GDScript)
+* **Language:** All in-game text, UI, dialogue, and code identifiers/comments must be in **English**, incorporating authentic **Kurdish (Kurmanji/Sorani)** cultural terms naturally where appropriate.
+* **Setting:** Iraqi Kurdistan — terraced Zagros mountain villages and high limestone ridges during the **1988 Anfal campaign**.
+* **Core Design Pillar:** Atmosphere and human storytelling take precedence over complex mechanics. Keep interactions simple, grounded, and emotionally resonant.
+
+---
+
+## 2. Narrative Tone & Cultural Authenticity
+
+* **Grounded & Dignified:** Avoid melodrama, sensationalism, or voyeuristic violence. Convey tragedy through absence, smoke, cold, exhaustion, and quiet human resilience.
+* **No Generic "Middle East / Desert" Clichés:** Kurdistan's Zagros region is rugged, rocky, terraced, and alpine—NOT a yellow-filtered sand desert.
+* **Meaningful Tasks, Not Fetch Quests:** Simple survival tasks (asking for flatbread, gathering firewood, fetching water) are vehicles for quiet conversations, grief, and solidarity—never gamified checklists.
+* **Authentic Kurdish Glossary (use consistently):**
+  * `Dayê` — Mother
+  * `Xaltîk` / `Xaltîka Şîrîn` — Auntie (respectful address for an older woman)
+  * `Mam` / `Mam Rostem` — Uncle (respectful address for an older man)
+  * `kiras û fîstan` — Traditional long Kurdish women's dress
+  * `êlek` — Embroidered vest worn over the dress
+  * `serpoş` — Draped headscarf
+  * `şal û şapik` — Traditional Kurdish men's baggy trousers and jacket
+  * `piştên` — Wide woven waist sash
+  * `cemedanî` — Checkered traditional turban/headwrap
+  * `kelîm` — Hand-woven geometric wool rug
+  * `nanê tîrî` — Thin traditional Kurdish flatbread
+  * `çaydan` — Stacked metal teapot
+  * `tanûr` — Clay bread oven
+  * `dar` — Protruding dark timber roof beams
+  * `berû` — Zagros dwarf oak tree
+
+---
+
+## 3. Story Structure (Vertical Slice)
+
+### Act 0 — Prologue: *The Village (1988)*
+* **Format:** Short, linear, tightly directed 3–5 minute escape corridor leading uphill from the family courtyard to a rocky mountain pass.
+* **Atmosphere:** Dusk/night, burning terraced mudbrick roofs, rising smoke and glowing embers, distant rumble/helicopter pulse, sweeping searchlight in the haze, fleeing villagers.
+* **Key Choice:** At the family doorstep, Avîn can choose to grab the heavy rolled **`kelîm`** (briefly slows movement), take her father's **`family photograph`**, or **leave everything and run**. This choice is stored in `GameState` and alters Dayê's dialogue and visuals in Chapter I.
+
+### Act I — Chapter I: *The Ridge*
+* **Format:** Small, explorable mountain ledge hub the next morning.
+* **Atmosphere:** Stark contrast to the Prologue—cold alpine dawn/overcast sky, pale mist drifting across limestone cliffs, silence broken only by wind, a mountain stream, and a dying campfire.
+* **Core Narrative Loop:**
+  1. Speak with **Dayê** under the makeshift shelter (she reacts to Avîn's Prologue choice).
+  2. Speak with **Xaltîka Şîrîn** by the nearly dead campfire; she has dough for `nanê tîrî` and her `çaydan`, but needs dry firewood.
+  3. Gather dry oak firewood beneath the `berû` trees to the north.
+  4. Optional moments: kneel by the cold **mountain stream** (inner monologue + collect cold water) and speak with **Mam Rostem** overlooking the valley road.
+  5. Return firewood to Xaltîka Şîrîn to revive the fire and receive warm `nanê tîrî`, then bring it back to Dayê.
+
+---
+
+## 4. Cast of Characters
+
+Characters must be clearly recognizable as Kurdish through silhouettes, garments, and dialogue portraits:
+
+* **Avîn (Protagonist):** Young Kurdish woman. Deep teal-blue `kiras û fîstan`, burgundy embroidered `êlek` with gold trim, pale `serpoş`. Quiet, observant, protective of her mother.
+* **Dayê (Mother):** Older woman seated at the shelter. Muted plum/maroon `kiras û fîstan`, dark vest, warm cream `serpoş`. Exhausted, steady, deeply loving.
+* **Xaltîka Şîrîn (Neighbor):** Practical, resilient village woman tending the fire. Moss-green dress, ochre/saffron `êlek`, light headscarf.
+* **Mam Rostem (Elder):** Standing watch at the cliff edge. Earthy olive/grey `şal û şapik`, patterned `piştên`, black-and-white checkered `cemedanî` turban, grey mustache.
+
+---
+
+## 5. Visual Direction & Color Palettes (Godot 4 Forward+)
+
+* **Rendering Style:** Atmospheric stylized 3D (clean sculpted low-to-mid-poly geometry, tactile PBR textures for limestone/mudbrick/woven wool, ACES Filmic tonemapping, `PCFSoft` shadows, volumetric fog/mist).
+* **Camera:** Elevated 3/4 cinematic perspective camera (`FOV ~36–40°`) with smooth damping following Avîn.
+* **Visual Hierarchy:** Keep environments desaturated so that human clothing and firelight naturally draw the player's eye.
+
+### Color Palette Contrast
+| Layer | Prologue: The Village (Fire & Panic) | Chapter I: The Ridge (Cold & Clarity) |
+| :--- | :--- | :--- |
+| **Base Environment** | Deep Night Blue `#161B26`, Soot Grey `#2A2B2E`, Dark Clay `#4A3B32` | Limestone Grey `#7B7F82`, Cool Ochre `#A89578`, Dry Moss `#4D5945` |
+| **Accents** | Fire Orange `#E85D22`, Ember Gold `#F2A93B`, Dark Crimson `#7A1F1F` | Faded Indigo `#354C6B`, Muted Wine `#7D3338`, Cloud White `#D6DCE0` |
+| **Lighting & Fog** | Flickering point lights, hard shadows, dense warm-grey smoke | Cool diffuse overcast sky light, soft shadows, pale blue-grey fog `#9EAAB5` |
+
+### Key Environmental Motifs
+* **Village (Prologue):** Terraced houses built into the slope, flat earthen roofs with protruding dark `dar` beams, small recessed windows with faded turquoise shutters (`#4F7B82`), low dry-stone walls, clay `tanûr`, hanging `kelîm` rugs, overturned wooden cart.
+* **Mountains (Chapter I):** Stepped/layered Zagros limestone ledges, loose scree paths, gnarled `berû` dwarf oaks, stone campfire ring with `çaydan`, tarp/blanket lean-to shelters, clear mountain brook.
+
+---
+
+## 6. Technical & Godot 4 Architecture Rules
+
+### Folder Structure
+```text
+res://
+├── GEMINI.md
+├── scenes/
+│   ├── prologue/        # Village escape scene & props
+│   ├── chapter1/        # Mountain ridge camp scene & props
+│   ├── characters/      # Player (Avin) & NPC scenes
+│   └── ui/              # DialogueBox, HUD, ChapterTransition
+├── scripts/
+│   ├── autoload/        # GameState.gd, AudioManager.gd
+│   ├── player/          # Movement, click-to-move, interaction ray/area
+│   └── dialogue/        # Dialogue controller
+├── assets/
+│   ├── models/          # .blend / .glb files
+│   ├── textures/        # PBR maps (limestone, mudbrick, kelim, fabric)
+│   └── audio/           # Wind, fire crackle, gravel footsteps, stream, duduk drone
+└── dialogue/            # Data-driven JSON or Dialogue Manager files
+```
+
+### Coding & Scene Standards
+1. **Typed GDScript:** Always use static typing (`var move_speed: float = 4.0`, `func interact() -> void:`) for clarity and fewer runtime bugs.
+2. **State Management:** Store all narrative flags (`prologue_choice`, `talked_to_daye`, `has_wood`, `has_water`, `has_bread`, `fire_restored`) in a single Autoload singleton (`GameState.gd`).
+3. **Data-Driven Dialogue:** Keep dialogue text and branching conditions in `res://dialogue/` rather than hardcoding long strings inside character scripts.
+4. **Controls:** Support both **WASD / Arrow keys** and **Click-to-Move** (`NavigationRegion3D` or ground raycast), plus **`E` / `Space`** for contextual interaction and **`1–3`** for dialogue choices.
+5. **Modular Scenes:** Build reusable sub-scenes for props (terraced house modules, fire emitters, dwarf oaks, interactable markers) so scenes stay clean and easy to iterate via Godot MCP.
+6. **MCP & Git Discipline:** Before making large structural changes, keep edits focused and verifiable by running the scene and checking Godot debug output via the Godot MCP server.

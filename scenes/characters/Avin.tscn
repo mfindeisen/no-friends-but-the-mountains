@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/avin_controller.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://assets/models/avin.glb" id="2_avin_glb"]
+[ext_resource type="PackedScene" path="res://assets/models/kelim_rolled.glb" id="3_kelim_glb"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_avin"]
+radius = 0.34
+height = 1.68
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_interact"]
+radius = 2.35
+
+[node name="Avin" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 5
+floor_max_angle = 0.85
+script = ExtResource("1_ctrl")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.84, 0)
+shape = SubResource("CapsuleShape3D_avin")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="AvinModel" parent="VisualRoot" instance=ExtResource("2_avin_glb")]
+
+[node name="CarriedKelim" parent="VisualRoot" instance=ExtResource("3_kelim_glb")]
+visible = false
+transform = Transform3D(0.18, 0.28, 0.78, -0.35, 0.76, -0.22, -0.74, -0.26, 0.28, 0.22, 1.28, 0.14)
+
+[node name="InteractArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 8
+monitorable = false
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("SphereShape3D_interact")

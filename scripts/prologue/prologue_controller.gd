@@ -1,0 +1,487 @@
+extends Node3D
+class_name PrologueController
+
+## Act 0 — Prologue: The Village (1988)
+## Builds the uphill terraced Zagros village escape corridor from Blender .glb assets,
+## wires the Doorstep Choice (kelim / photograph / nothing), running narrative beats,
+## fleeing villagers, fires, sweeping searchlight, and mountain pass exit transition.
+
+const HOUSE_SCENE: PackedScene = preload("res://assets/models/kurdish_house.glb")
+const WALL_SCENE: PackedScene = preload("res://assets/models/dry_stone_wall.glb")
+const TANUR_SCENE: PackedScene = preload("res://assets/models/tanur_oven.glb")
+const CART_SCENE: PackedScene = preload("res://assets/models/wooden_cart.glb")
+const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
+const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
+const KELIM_SCENE: PackedScene = preload("res://assets/models/kelim_rolled.glb")
+const PHOTO_SCENE: PackedScene = preload("res://assets/models/family_photo.glb")
+
+const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
+const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVillager.tscn")
+const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
+const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
+
+@onready var avin: AvinController = $Avin
+@onready var camera_rig: CameraRig = $CameraRig
+@onready var dialogue_box: DialogueController = $DialogueBox
+@onready var hud: GameHUD = $HUD
+@onready var chapter_transition: ChapterTransition = $ChapterTransition
+@onready var env_root: Node3D = $EnvironmentRoot
+@onready var fires_root: Node3D = $FiresRoot
+@onready var villagers_root: Node3D = $VillagersRoot
+@onready var triggers_root: Node3D = $TriggersRoot
+
+var _doorstep_kelim_node: Node3D = null
+var _doorstep_photo_node: Node3D = null
+var _doorstep_light: OmniLight3D = null
+var _doorstep_zone: InteractableZone = null
+var _dialogue_data: Dictionary = {}
+var _pass_reached: bool = false
+var _doorstep_passed_without_choice: bool = false
+
+
+func _ready() -> void:
+	GameState.reset_prologue()
+	_load_dialogue_cache()
+	_build_terrain()
+	_build_corridor_boundaries()
+	_build_village_props()
+	_build_fires()
+	_build_searchlight()
+	_build_fleeing_villagers()
+	_build_story_triggers()
+
+	avin.global_position = Vector3(0.0, slope_y(8.0) + 0.15, 8.0)
+	avin.set_camera(camera_rig.camera)
+	camera_rig.set_target(avin)
+
+	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
+	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
+	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
+	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
+	chapter_transition.continue_requested.connect(_on_continue_to_chapter1)
+	chapter_transition.replay_requested.connect(_on_replay_requested)
+
+	AudioManager.start_prologue_ambience()
+	AudioManager.set_prologue_mix(0.6, 0.4)
+	chapter_transition.play_opening_card()
+
+
+## Continuous elevation profile for the Zagros village terrace & uphill path.
+static func slope_y(z: float) -> float:
+	if z >= 2.0:
+		return 0.0
+	if z <= -54.0:
+		return (2.0 - (-54.0)) * 0.175
+	return (2.0 - z) * 0.175
+
+
+func _load_dialogue_cache() -> void:
+	var path: String = "res://dialogue/prologue.json"
+	if FileAccess.file_exists(path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed is Dictionary:
+			_dialogue_data = parsed
+
+
+func _build_terrain() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var x_min: float = -28.0
+	var x_max: float = 28.0
+	var z_min: float = -72.0
+	var z_max: float = 18.0
+	var cols: int = 28
+	var rows: int = 45
+
+	var verts: Array[Vector3] = []
+	var colors: Array[Color] = []
+
+	for r in range(rows + 1):
+		var vz: float = lerpf(z_max, z_min, float(r) / float(rows))
+		var base_y: float = slope_y(vz)
+		for c in range(cols + 1):
+			var vx: float = lerpf(x_min, x_max, float(c) / float(cols))
+			var dist_from_road: float = absf(vx)
+			# Subtle mountain slope rise on outer edges, flat walkable path in center
+			var edge_rise: float = maxf(0.0, dist_from_road - 4.8) * 0.22
+			var rocky_noise: float = sin(vx * 0.55 + vz * 0.4) * 0.12 * clampf((dist_from_road - 3.5) / 6.0, 0.0, 1.0)
+			var vy: float = base_y + edge_rise + rocky_noise
+			verts.append(Vector3(vx, vy, vz))
+
+			# Vertex colors following GEMINI.md Prologue palette (dark clay, soot grey, limestone near pass)
+			var pass_t: float = clampf((-vz - 36.0) / 22.0, 0.0, 1.0)
+			var road_col: Color = Color("#3D342E").lerp(Color("#5C6166"), pass_t)
+			var verge_col: Color = Color("#2A2B2E").lerp(Color("#4A4F54"), pass_t)
+			var col_mix: float = clampf((dist_from_road - 2.6) / 4.0, 0.0, 1.0)
+			colors.append(road_col.lerp(verge_col, col_mix))
+
+	var stride: int = cols + 1
+	for r in range(rows):
+		for c in range(cols):
+			var i0: int = r * stride + c
+			var i1: int = i0 + 1
+			var i2: int = i0 + stride
+			var i3: int = i2 + 1
+			# Clockwise winding viewed from +Y so normals & trimesh collision face upward
+			st.set_color(colors[i0]); st.add_vertex(verts[i0])
+			st.set_color(colors[i2]); st.add_vertex(verts[i2])
+			st.set_color(colors[i1]); st.add_vertex(verts[i1])
+
+			st.set_color(colors[i1]); st.add_vertex(verts[i1])
+			st.set_color(colors[i2]); st.add_vertex(verts[i2])
+			st.set_color(colors[i3]); st.add_vertex(verts[i3])
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.94
+	mesh.surface_set_material(0, mat)
+
+	var ground_inst := MeshInstance3D.new()
+	ground_inst.name = "ZagrosTerrain"
+	ground_inst.mesh = mesh
+	env_root.add_child(ground_inst)
+
+	# StaticBody3D on Layer 1 for both Avin physics & Click-to-Move ground raycast
+	var body := StaticBody3D.new()
+	body.name = "TerrainCollider"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var col_shape := CollisionShape3D.new()
+	var tri_shape: ConcavePolygonShape3D = mesh.create_trimesh_shape()
+	tri_shape.backface_collision = true
+	col_shape.shape = tri_shape
+	body.add_child(col_shape)
+	ground_inst.add_child(body)
+
+
+func _build_corridor_boundaries() -> void:
+	# Subtle invisible corridor walls on Layer 3 so Avin stays on the escape path
+	var walls: Array[Dictionary] = [
+		{"pos": Vector3(-5.2, 5.5, -24.0), "size": Vector3(1.0, 14.0, 86.0)},
+		{"pos": Vector3(5.2, 5.5, -24.0),  "size": Vector3(1.0, 14.0, 86.0)},
+		{"pos": Vector3(0.0, 2.0, 11.2),   "size": Vector3(14.0, 6.0, 1.0)},
+		{"pos": Vector3(0.0, 12.0, -64.5), "size": Vector3(14.0, 8.0, 1.0)},
+	]
+	for w in walls:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 4 # Layer 3 (obstacles)
+		sb.collision_mask = 0
+		sb.position = w["pos"]
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = w["size"]
+		cs.shape = box
+		sb.add_child(cs)
+		env_root.add_child(sb)
+
+
+func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, scale_vec: Vector3 = Vector3.ONE, add_blocker: Vector3 = Vector3.ZERO) -> Node3D:
+	var inst := packed.instantiate() as Node3D
+	inst.position = pos
+	inst.rotation_degrees.y = rot_deg_y
+	inst.scale = scale_vec
+	env_root.add_child(inst)
+	if add_blocker != Vector3.ZERO:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 4
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = add_blocker
+		cs.shape = box
+		cs.position = Vector3(0.0, add_blocker.y * 0.5, 0.0)
+		sb.add_child(cs)
+		inst.add_child(sb)
+	return inst
+
+
+func _build_village_props() -> void:
+	# --- Beat 1: Family Courtyard (z = 10 to 2) ---
+	# Family house on the left, facing the courtyard (+X)
+	_place_prop(HOUSE_SCENE, Vector3(-6.4, slope_y(4.5), 4.5), -90.0, Vector3.ONE, Vector3(6.0, 4.0, 4.6))
+	# Neighbor house behind-right framing the courtyard
+	_place_prop(HOUSE_SCENE, Vector3(7.0, slope_y(6.8), 6.8), 105.0, Vector3(0.95, 0.95, 0.95), Vector3(5.8, 3.8, 4.4))
+	# Clay tanur bread oven in courtyard corner
+	_place_prop(TANUR_SCENE, Vector3(3.6, slope_y(6.0), 6.0), -25.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
+	# Courtyard dry-stone walls
+	_place_prop(WALL_SCENE, Vector3(4.2, slope_y(9.2), 9.2), 18.0)
+	_place_prop(WALL_SCENE, Vector3(-3.8, slope_y(9.6), 9.6), -12.0)
+	_place_prop(WALL_SCENE, Vector3(4.5, slope_y(2.5), 2.5), 88.0)
+
+	# Doorstep Choice objects right in front of the family threshold
+	_doorstep_kelim_node = _place_prop(KELIM_SCENE, Vector3(-3.2, slope_y(4.9), 4.9), 22.0)
+	_doorstep_photo_node = _place_prop(PHOTO_SCENE, Vector3(-3.2, slope_y(3.7), 3.7), -78.0)
+
+	# Warm threshold lantern glow drawing the player's eye to the choice
+	_doorstep_light = OmniLight3D.new()
+	_doorstep_light.name = "DoorstepGlow"
+	_doorstep_light.light_color = Color("#F2A93B")
+	_doorstep_light.light_energy = 2.6
+	_doorstep_light.omni_range = 6.5
+	_doorstep_light.position = Vector3(-2.9, slope_y(4.3) + 1.4, 4.3)
+	env_root.add_child(_doorstep_light)
+
+	# Doorstep InteractableZone (Layer 4 = 8)
+	_doorstep_zone = INTERACTABLE_SCRIPT.new() as InteractableZone
+	_doorstep_zone.name = "DoorstepChoiceZone"
+	_doorstep_zone.prompt_text = "Pause at the family doorstep"
+	_doorstep_zone.one_shot = true
+	_doorstep_zone.collision_layer = 8
+	_doorstep_zone.collision_mask = 0
+	_doorstep_zone.position = Vector3(-2.6, slope_y(4.3) + 0.9, 4.3)
+	var dz_shape := CollisionShape3D.new()
+	var dz_sphere := SphereShape3D.new()
+	dz_sphere.radius = 2.1
+	dz_shape.shape = dz_sphere
+	_doorstep_zone.add_child(dz_shape)
+	_doorstep_zone.interacted.connect(_on_doorstep_interacted)
+	triggers_root.add_child(_doorstep_zone)
+
+	# --- Beat 2: Burning Terraced Village Alley (z = -2 to -24) ---
+	var house_placements: Array[Dictionary] = [
+		{"pos": Vector3(-7.2, slope_y(-4.5), -4.5),   "rot": -84.0, "sc": Vector3(1.0, 1.05, 1.0)},
+		{"pos": Vector3(7.4, slope_y(-3.0), -3.0),    "rot": 92.0,  "sc": Vector3(0.96, 1.0, 0.96)},
+		{"pos": Vector3(-7.6, slope_y(-13.5), -13.5), "rot": -96.0, "sc": Vector3(1.05, 1.12, 1.05)},
+		{"pos": Vector3(7.2, slope_y(-12.0), -12.0),  "rot": 85.0,  "sc": Vector3(1.0, 0.95, 1.0)},
+		{"pos": Vector3(-7.4, slope_y(-22.5), -22.5), "rot": -88.0, "sc": Vector3(0.98, 1.08, 0.98)},
+		{"pos": Vector3(7.6, slope_y(-21.0), -21.0),  "rot": 96.0,  "sc": Vector3(1.02, 1.02, 1.02)},
+		# Distant upper terrace background houses for Zagros stepped silhouette
+		{"pos": Vector3(-13.8, slope_y(-9.0) + 2.4, -9.0),  "rot": -75.0, "sc": Vector3(1.0, 1.1, 1.0)},
+		{"pos": Vector3(14.0, slope_y(-16.0) + 2.6, -16.0), "rot": 100.0, "sc": Vector3(1.0, 1.15, 1.0)},
+	]
+	for hp in house_placements:
+		_place_prop(HOUSE_SCENE, hp["pos"], hp["rot"], hp["sc"], Vector3(6.0, 4.0, 4.6))
+
+	# Low dry-stone terrace walls lining the alley
+	for z_wall in [-0.5, -8.5, -17.5, -25.0, -33.0]:
+		_place_prop(WALL_SCENE, Vector3(-4.5, slope_y(z_wall), z_wall), 90.0)
+		_place_prop(WALL_SCENE, Vector3(4.5, slope_y(z_wall + 1.4), z_wall + 1.4), 90.0)
+
+	# --- Beat 3: Overturned Cart Bottleneck (z = -27) ---
+	_place_prop(CART_SCENE, Vector3(-1.35, slope_y(-27.0), -27.0), 28.0, Vector3.ONE, Vector3(2.2, 1.6, 2.8))
+	_place_prop(TANUR_SCENE, Vector3(3.4, slope_y(-29.5), -29.5), 40.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
+
+	# --- Beat 4 & 5: Searchlight Ridge & Rocky Limestone Pass (z = -35 to -64) ---
+	var rock_placements: Array[Dictionary] = [
+		{"pos": Vector3(-5.8, slope_y(-37.0), -37.0), "rot": 15.0,  "sc": Vector3(1.3, 1.2, 1.3)},
+		{"pos": Vector3(5.6, slope_y(-39.5), -39.5),  "rot": -35.0, "sc": Vector3(1.4, 1.3, 1.2)},
+		{"pos": Vector3(-6.2, slope_y(-47.0), -47.0), "rot": 60.0,  "sc": Vector3(1.7, 1.6, 1.5)},
+		{"pos": Vector3(6.0, slope_y(-49.0), -49.0),  "rot": -20.0, "sc": Vector3(1.6, 1.8, 1.5)},
+		{"pos": Vector3(-5.2, slope_y(-56.5), -56.5), "rot": 40.0,  "sc": Vector3(2.0, 2.2, 1.8)},
+		{"pos": Vector3(5.4, slope_y(-57.5), -57.5),  "rot": -55.0, "sc": Vector3(2.1, 2.3, 1.9)},
+		{"pos": Vector3(-1.8, slope_y(-63.0), -63.0), "rot": 10.0,  "sc": Vector3(2.4, 1.6, 2.0)},
+		{"pos": Vector3(2.6, slope_y(-63.5), -63.5),  "rot": -30.0, "sc": Vector3(2.2, 1.8, 2.0)},
+	]
+	for rp in rock_placements:
+		_place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"])
+
+	# Gnarled Zagros dwarf beru oaks marking the transition to the high ridge
+	var oak_placements: Array[Dictionary] = [
+		{"pos": Vector3(-5.6, slope_y(-42.5), -42.5), "rot": 20.0,  "sc": Vector3(1.05, 1.05, 1.05)},
+		{"pos": Vector3(5.8, slope_y(-45.5), -45.5),  "rot": -45.0, "sc": Vector3(1.15, 1.1, 1.15)},
+		{"pos": Vector3(-4.4, slope_y(-53.5), -53.5), "rot": 85.0,  "sc": Vector3(1.2, 1.2, 1.2)},
+		{"pos": Vector3(4.8, slope_y(-55.0), -55.0),  "rot": -15.0, "sc": Vector3(1.0, 1.0, 1.0)},
+	]
+	for op in oak_placements:
+		_place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"])
+
+	# Cool alpine moonlight beacon at the mountain pass exit
+	var pass_light := OmniLight3D.new()
+	pass_light.name = "MountainPassGlow"
+	pass_light.light_color = Color("#9EAAB5")
+	pass_light.light_energy = 3.2
+	pass_light.omni_range = 14.0
+	pass_light.position = Vector3(0.0, slope_y(-58.0) + 3.2, -58.0)
+	env_root.add_child(pass_light)
+
+
+func _build_fires() -> void:
+	# Roof fires & glowing embers along the burning village terraces
+	var fire_specs: Array[Dictionary] = [
+		{"pos": Vector3(6.8, slope_y(6.8) + 3.8, 6.8),     "energy": 7.5, "range": 18.0, "scale": 1.1, "shadow": false},
+		{"pos": Vector3(-7.0, slope_y(-4.5) + 3.9, -4.5),  "energy": 8.5, "range": 20.0, "scale": 1.2, "shadow": true},
+		{"pos": Vector3(7.2, slope_y(-12.0) + 3.8, -12.0), "energy": 9.0, "range": 22.0, "scale": 1.35, "shadow": true},
+		{"pos": Vector3(-7.4, slope_y(-22.5) + 4.0, -22.5),"energy": 8.0, "range": 20.0, "scale": 1.25, "shadow": false},
+		{"pos": Vector3(3.6, slope_y(6.0) + 1.0, 6.0),     "energy": 2.4, "range": 7.5,  "scale": 0.4, "shadow": false},
+		{"pos": Vector3(-2.6, slope_y(-28.0) + 0.5, -28.0),"energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
+	]
+	for spec in fire_specs:
+		var f := FIRE_SCENE.instantiate() as FireEmitter
+		f.position = spec["pos"]
+		f.base_energy = spec["energy"]
+		f.light_range = spec["range"]
+		f.fire_scale = spec["scale"]
+		f.cast_shadows = spec["shadow"]
+		fires_root.add_child(f)
+
+
+func _build_searchlight() -> void:
+	var sl := SEARCHLIGHT_SCRIPT.new() as SearchlightSweep
+	sl.name = "HelicopterSearchlight"
+	sl.position = Vector3(-16.0, slope_y(-45.0) + 18.0, -40.0)
+	sl.sweep_center = Vector3(0.0, slope_y(-46.0), -46.0)
+	sl.sweep_span_x = 8.5
+	sl.sweep_span_z = 6.0
+	env_root.add_child(sl)
+
+
+func _build_fleeing_villagers() -> void:
+	var paths: Array[Dictionary] = [
+		{
+			"speed": 2.9,
+			"pts": PackedVector3Array([
+				Vector3(1.6, slope_y(-3.0), -3.0),
+				Vector3(1.2, slope_y(-18.0), -18.0),
+				Vector3(2.2, slope_y(-30.0), -30.0),
+				Vector3(0.8, slope_y(-48.0), -48.0),
+				Vector3(0.2, slope_y(-60.0), -60.0),
+			])
+		},
+		{
+			"speed": 2.5,
+			"pts": PackedVector3Array([
+				Vector3(-1.4, slope_y(-14.0), -14.0),
+				Vector3(1.9, slope_y(-27.0), -27.0),
+				Vector3(-0.6, slope_y(-44.0), -44.0),
+				Vector3(-0.4, slope_y(-59.0), -59.0),
+			])
+		},
+		{
+			"speed": 3.1,
+			"pts": PackedVector3Array([
+				Vector3(0.5, slope_y(-32.0), -32.0),
+				Vector3(-1.2, slope_y(-46.0), -46.0),
+				Vector3(0.0, slope_y(-61.0), -61.0),
+			])
+		},
+	]
+	for p in paths:
+		var v := VILLAGER_SCENE.instantiate() as FleeingVillager
+		v.move_speed = p["speed"]
+		v.waypoints = p["pts"]
+		v.loop_run = true
+		villagers_root.add_child(v)
+
+
+func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, callback: Callable) -> void:
+	var area := Area3D.new()
+	area.name = trigger_name
+	area.collision_layer = 0
+	area.collision_mask = 2 # Avin body layer
+	area.position = Vector3(0.0, slope_y(z_pos) + 1.5, z_pos)
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(width, 4.0, 2.0)
+	cs.shape = box
+	area.add_child(cs)
+	var triggered: Array[bool] = [false]
+	area.body_entered.connect(func(body: Node3D) -> void:
+		if body == avin and not triggered[0]:
+			triggered[0] = true
+			callback.call()
+	)
+	triggers_root.add_child(area)
+
+
+func _build_story_triggers() -> void:
+	# If Avin runs uphill past the courtyard without pausing at the doorstep, record "nothing"
+	_add_corridor_trigger("DoorstepSkipTrigger", -2.5, 11.0, func() -> void:
+		if GameState.prologue_choice == "":
+			_doorstep_passed_without_choice = true
+			_doorstep_zone.available = false
+			GameState.set_prologue_choice("nothing")
+			GameState.set_objective("Follow the uphill stone path toward the mountain pass.")
+	)
+
+	# Beat 2: Burning roofs & dar beams whisper
+	_add_corridor_trigger("AlleyFireTrigger", -11.5, 11.0, func() -> void:
+		AudioManager.set_prologue_mix(0.95, 0.55)
+		_trigger_whisper("alley_fire")
+	)
+
+	# Beat 3: Overturned cart & villager warning whisper
+	_add_corridor_trigger("CartBottleneckTrigger", -25.0, 11.0, func() -> void:
+		AudioManager.set_prologue_mix(0.75, 0.72)
+		_trigger_whisper("cart_bottleneck")
+	)
+
+	# Beat 4: Searchlight ridge & beru oaks whisper
+	_add_corridor_trigger("SearchlightRidgeTrigger", -40.0, 11.0, func() -> void:
+		AudioManager.set_prologue_mix(0.35, 1.0)
+		_trigger_whisper("searchlight_ridge")
+		GameState.set_objective("Cross the limestone pass past the berû oaks.")
+	)
+
+	# Beat 5: Mountain Pass arrival -> closing dialogue & end of Prologue
+	_add_corridor_trigger("MountainPassExitTrigger", -56.5, 12.0, func() -> void:
+		if _pass_reached:
+			return
+		_pass_reached = true
+		AudioManager.set_prologue_mix(0.15, 0.35)
+		dialogue_box.start_dialogue("mountain_pass")
+	)
+
+
+func _trigger_whisper(node_id: String) -> void:
+	if not _dialogue_data.has(node_id):
+		return
+	var entry: Dictionary = _dialogue_data[node_id]
+	var lines: Array = entry.get("lines", [])
+	if lines.is_empty():
+		return
+	var line: Dictionary = lines[0]
+	hud.show_whisper(
+		String(line.get("speaker", "")),
+		String(line.get("accent", "#C98D38")),
+		String(line.get("text", "")),
+		5.5
+	)
+
+
+func _on_opening_card_finished() -> void:
+	dialogue_box.start_dialogue("opening")
+
+
+func _on_doorstep_interacted() -> void:
+	hud.hide_interact_prompt()
+	dialogue_box.start_dialogue("doorstep_choice")
+
+
+func _on_nearest_interactable_changed(interactable: Node) -> void:
+	if interactable != null and interactable.has_method("get_prompt_text"):
+		hud.show_interact_prompt(String(interactable.call("get_prompt_text")))
+	else:
+		hud.hide_interact_prompt()
+
+
+func _on_dialogue_choice_selected(choice_id: String) -> void:
+	GameState.set_prologue_choice(choice_id)
+	if choice_id == "kelim" and _doorstep_kelim_node != null:
+		_doorstep_kelim_node.visible = false
+	elif choice_id == "photograph" and _doorstep_photo_node != null:
+		_doorstep_photo_node.visible = false
+	if _doorstep_light != null:
+		var tw := create_tween()
+		tw.tween_property(_doorstep_light, "light_energy", 0.7, 0.8)
+
+
+func _on_dialogue_finished(node_id: String) -> void:
+	match node_id:
+		"opening":
+			GameState.set_objective("Pause at the family doorstep — or flee uphill.")
+		"choice_kelim", "choice_photograph", "choice_nothing":
+			GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+		"mountain_pass":
+			chapter_transition.play_prologue_ending(GameState.prologue_choice)
+
+
+func _on_continue_to_chapter1() -> void:
+	get_tree().change_scene_to_file("res://scenes/chapter1/Chapter1.tscn")
+
+
+func _on_replay_requested() -> void:
+	get_tree().reload_current_scene()

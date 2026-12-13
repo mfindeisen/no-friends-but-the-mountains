@@ -1,0 +1,110 @@
+{
+  "opening": {
+    "lines": [
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Avîn—up the stone path! Do not wait for the courtyard gate. Meet me above the ridge where the oaks begin!"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Smoke is already spilling across the lower roofs. I have seconds at our doorstep before the alley closes behind us."
+      }
+    ]
+  },
+  "doorstep_choice": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Our threshold is still standing. Mother's hand-woven kelîm rests rolled beside the doorway, and Father's framed photograph sits on the wooden stool."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The rotor blades are turning back over the valley. I can only carry one—or nothing at all."
+      }
+    ],
+    "choices": [
+      {
+        "id": "kelim",
+        "label": "Hoist the rolled kelîm onto your shoulder (heavy, slows your step)",
+        "next": "choice_kelim"
+      },
+      {
+        "id": "photograph",
+        "label": "Slip Father's family photograph inside your êlek",
+        "next": "choice_photograph"
+      },
+      {
+        "id": "nothing",
+        "label": "Leave everything behind and run uphill",
+        "next": "choice_nothing"
+      }
+    ]
+  },
+  "choice_kelim": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The wool is heavy and smells of cedar smoke and winter rain. Dayê spent two winters at the loom—it will keep the cold off her on the ridge."
+      }
+    ]
+  },
+  "choice_photograph": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The wooden frame presses sharp against my ribs beneath my êlek. At least his face will not turn to ash tonight."
+      }
+    ]
+  },
+  "choice_nothing": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "My hands are empty. Only breath, only the uphill stone—stay alive, reach Dayê."
+      }
+    ]
+  },
+  "alley_fire": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The dar beams on Mam Rostem's roof have caught. Embers drift like snow—keep moving uphill."
+      }
+    ]
+  },
+  "cart_bottleneck": {
+    "lines": [
+      {
+        "speaker": "Fleeing Villager",
+        "accent": "#8F9485",
+        "text": "Do not look back at the tanûr yard, daughter! Stay low along the limestone wall—their searchlight sweeps the upper terrace!"
+      }
+    ]
+  },
+  "searchlight_ridge": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Just past the dwarf berû oaks is the high limestone pass. Once the ridge hides us, the mountain takes us in."
+      }
+    ]
+  },
+  "mountain_pass": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The village is only orange glow and dark smoke below us now. The cold air of the Zagros cuts my lungs—but we made it to the ridge."
+      }
+    ]
+  }
+}

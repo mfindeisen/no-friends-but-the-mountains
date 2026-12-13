@@ -1,0 +1,80 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/prologue/prologue_controller.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://scenes/characters/Avin.tscn" id="2_avin"]
+[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="3_cam"]
+[ext_resource type="PackedScene" path="res://scenes/ui/DialogueBox.tscn" id="4_dlg"]
+[ext_resource type="PackedScene" path="res://scenes/ui/HUD.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/ChapterTransition.tscn" id="6_trans"]
+[ext_resource type="PackedScene" path="res://scenes/ui/InventoryOverlay.tscn" id="7_inv"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_night"]
+sky_top_color = Color(0.0588235, 0.0784314, 0.12549, 1)
+sky_horizon_color = Color(0.180392, 0.133333, 0.141176, 1)
+ground_bottom_color = Color(0.0705882, 0.0784314, 0.105882, 1)
+ground_horizon_color = Color(0.160784, 0.121569, 0.129412, 1)
+sun_angle_max = 12.0
+
+[sub_resource type="Sky" id="Sky_night"]
+sky_material = SubResource("ProceduralSkyMaterial_night")
+
+[sub_resource type="Environment" id="Environment_prologue"]
+background_mode = 2
+sky = SubResource("Sky_night")
+ambient_light_source = 2
+ambient_light_color = Color(0.133333, 0.160784, 0.223529, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 3
+tonemap_exposure = 1.05
+glow_enabled = true
+glow_intensity = 0.45
+glow_bloom = 0.18
+fog_enabled = true
+fog_light_color = Color(0.172549, 0.164706, 0.188235, 1)
+fog_light_energy = 0.75
+fog_density = 0.018
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.022
+volumetric_fog_albedo = Color(0.247059, 0.235294, 0.258824, 1)
+volumetric_fog_emission = Color(0.101961, 0.0431373, 0.027451, 1)
+volumetric_fog_emission_energy = 0.22
+
+[node name="Prologue" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_prologue")
+
+[node name="MoonLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.848048, -0.340415, 0.406081, 0, 0.766044, 0.642788, -0.529919, -0.544915, 0.649642, 0, 22, 0)
+light_color = Color(0.454902, 0.54902, 0.729412, 1)
+light_energy = 0.48
+shadow_enabled = true
+shadow_blur = 1.8
+
+[node name="EnvironmentRoot" type="Node3D" parent="."]
+
+[node name="FiresRoot" type="Node3D" parent="."]
+
+[node name="VillagersRoot" type="Node3D" parent="."]
+
+[node name="TriggersRoot" type="Node3D" parent="."]
+
+[node name="Avin" parent="." instance=ExtResource("2_avin")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 8)
+
+[node name="CameraRig" type="Node3D" parent="."]
+script = ExtResource("3_cam")
+target_path = NodePath("../Avin")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+fov = 38.0
+far = 180.0
+
+[node name="DialogueBox" parent="." instance=ExtResource("4_dlg")]
+
+[node name="HUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="InventoryOverlay" parent="." instance=ExtResource("7_inv")]
+
+[node name="ChapterTransition" parent="." instance=ExtResource("6_trans")]

@@ -1,0 +1,232 @@
+{
+  "ridge_opening": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Dawn came without sun—only pale mist drifting over the limestone. Dayê is resting under the tarp shelter, and Xaltîka Şîrîn is kneeling by the cold ash ring."
+      }
+    ]
+  },
+  "daye_first_kelim": {
+    "lines": [
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "You carried the kelîm all the way up that scree, my girl... My shoulders are still stiff from the night, yet this wool remembers our hearth."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Stay under the tarp, Dayê. Your hands are freezing. Let me check if Xaltîka Şîrîn still has embers left for tea and bread."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Go carefully, Avîn. And keep out of the wind along the cliff edge."
+      }
+    ]
+  },
+  "daye_first_photograph": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Look, Dayê—I grabbed Father's photograph from the doorstep stool before the alley closed."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Oh, Avîn... His eyes, standing by our stone wall. Keep it tucked safely in your êlek. The mist here is cold, but we have not lost everything."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Will you check on Xaltîka Şîrîn by the fire ring? Her hands were shaking when she set the çaydan down."
+      }
+    ]
+  },
+  "daye_first_nothing": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I left everything behind on the doorstep, Dayê. The kelîm, Father's picture—I only ran."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Hush, daughter. Give me your cold hands. You brought yourself up this mountain alive—that is everything I prayed for."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Go see Xaltîka Şîrîn by the stones. Perhaps together we can wake a little warmth before the cloud settles lower."
+      }
+    ]
+  },
+  "daye_waiting": {
+    "lines": [
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "I am fine under the blanket, Avîn. Help Xaltîka Şîrîn get the fire going—warm tea and nanê tîrî will steady all of us."
+      }
+    ]
+  },
+  "sirin_need_wood": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Good morning, Avîn. I carried a cloth of dough and my çaydan up from the village, but these last coals are nearly dead."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "If you can bring me dry oak branches from beneath the berû trees up north, I can bake fresh nanê tîrî for you and your Dayê."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I will gather what dry wood I can find under the oaks, Xaltîk."
+      }
+    ]
+  },
+  "sirin_waiting_wood": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Look under the gnarled berû oaks on the northern rise, daughter. Even one dry bundle will wake these coals."
+      }
+    ]
+  },
+  "gather_wood": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Dry dwarf oak branches, sheltered beneath the rock overhang. Light enough to carry back to Xaltîka Şîrîn's fire ring."
+      }
+    ]
+  },
+  "stream_kneel": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Snowmelt from the high Zagros ridges. It burns with cold against my palms, washing away the grey soot from last night."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I filled a small copper jug with clear cold water—Dayê's throat was raw from the smoke."
+      }
+    ]
+  },
+  "mam_rostem_first": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Stand back a step from the limestone drop, Avîn. From here you can trace the valley road all the way past the bend."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "No trucks moving since first light. Only thin grey smoke lingering above the orchards."
+      }
+    ],
+    "choices": [
+      {
+        "id": "rostem_village",
+        "label": "Will anything still be standing when we return?",
+        "next": "mam_rostem_village_reply"
+      },
+      {
+        "id": "rostem_mountains",
+        "label": "How long can we shelter up on this ridge?",
+        "next": "mam_rostem_mountains_reply"
+      }
+    ]
+  },
+  "mam_rostem_village_reply": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Stone remembers its foundations long after timber burns. What matters today is keeping the women, the elders, and the children warm until we know the road is clear."
+      }
+    ]
+  },
+  "mam_rostem_mountains_reply": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "My grandfather used to say it whenever the valleys grew cruel: we have no friends but the mountains. These ledges have hidden our people for generations."
+      }
+    ]
+  },
+  "mam_rostem_repeat": {
+    "lines": [
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "The road stays quiet, Avîn. Tend to your Dayê—I will keep watch over the bend."
+      }
+    ]
+  },
+  "sirin_fire_restored": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Bless your hands, Avîn—dry berû wood catches clean and steady! Listen to it wake up."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Here—take these warm sheets of nanê tîrî wrapped in linen before the mountain wind steals their heat. Bring them straight to Dayê."
+      }
+    ]
+  },
+  "sirin_after_bread": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "The çaydan will be singing soon. Take the warm nanê tîrî to your Dayê first, daughter."
+      }
+    ]
+  },
+  "daye_bring_bread": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Warm nanê tîrî, Dayê—Xaltîka Şîrîn got the embers burning again."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Sit beside me for a moment, Avîn. Break it in two. The smoke is behind us, the mist is quiet, and we are still here together."
+      }
+    ]
+  },
+  "daye_bring_bread_and_water": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I brought warm nanê tîrî from Xaltîka Şîrîn's fire—and cold spring water from the brook up above."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Cold Zagros water and warm bread... You think of everything, Avîn. Sit beside me beneath the tarp. For this morning, the mountain keeps us."
+      }
+    ]
+  }
+}

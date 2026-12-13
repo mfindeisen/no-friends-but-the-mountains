@@ -1,0 +1,82 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/dialogue/dialogue_controller.gd" id="1_ctrl"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 24.0
+content_margin_top = 18.0
+content_margin_right = 24.0
+content_margin_bottom = 18.0
+bg_color = Color(0.0862745, 0.105882, 0.14902, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.788235, 0.552941, 0.219608, 0.45)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="DialogueBox" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_ctrl")
+
+[node name="Margin" type="MarginContainer" parent="."]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -270.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_left = 120
+theme_override_constants/margin_right = 120
+theme_override_constants/margin_bottom = 32
+
+[node name="Panel" type="PanelContainer" parent="Margin"]
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Content" type="VBoxContainer" parent="Margin/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="Margin/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AccentBar" type="ColorRect" parent="Margin/Panel/Content/HeaderRow"]
+custom_minimum_size = Vector2(5, 22)
+layout_mode = 2
+color = Color(0.180392, 0.454902, 0.521569, 1)
+
+[node name="SpeakerLabel" type="Label" parent="Margin/Panel/Content/HeaderRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94902, 0.662745, 0.231373, 1)
+theme_override_font_sizes/font_size = 19
+text = "Avîn"
+
+[node name="BodyLabel" type="RichTextLabel" parent="Margin/Panel/Content"]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+theme_override_colors/default_color = Color(0.898039, 0.882353, 0.847059, 1)
+theme_override_font_sizes/normal_font_size = 18
+bbcode_enabled = false
+fit_content = true
+scroll_active = false
+text = ""
+
+[node name="ChoicesBox" type="VBoxContainer" parent="Margin/Panel/Content"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ContinueHint" type="Label" parent="Margin/Panel/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.85)
+theme_override_font_sizes/font_size = 13
+text = "[E / Space / Click] Continue"
+horizontal_alignment = 2
