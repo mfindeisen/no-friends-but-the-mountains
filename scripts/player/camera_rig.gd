@@ -1,7 +1,8 @@
 extends Node3D
 class_name CameraRig
 
-## Elevated 3/4 cinematic camera (FOV ~38 deg) with smooth damped follow.
+## Elevated 3/4 cinematic camera (FOV ~38 deg) with smooth damped follow
+## and optional sweeping upward cinematic pan at the mountain pass.
 
 @export var target_path: NodePath
 @export var follow_offset: Vector3 = Vector3(8.5, 10.5, 11.5)
@@ -11,6 +12,10 @@ class_name CameraRig
 @onready var camera: Camera3D = $Camera3D
 
 var _target: Node3D = null
+var _cinematic_pan: bool = false
+var _pan_offset_target: Vector3 = Vector3(6.5, 13.8, 15.5)
+var _pan_look_target: Vector3 = Vector3(0.0, 6.2, -16.0)
+var _current_look: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -18,19 +23,32 @@ func _ready() -> void:
 		_target = get_node_or_null(target_path) as Node3D
 	if _target != null:
 		global_position = _target.global_position + follow_offset
-		camera.look_at(_target.global_position + look_offset, Vector3.UP)
+		_current_look = _target.global_position + look_offset
+		camera.look_at(_current_look, Vector3.UP)
 
 
 func set_target(node: Node3D) -> void:
 	_target = node
+	_cinematic_pan = false
 	if _target != null:
 		global_position = _target.global_position + follow_offset
-		camera.look_at(_target.global_position + look_offset, Vector3.UP)
+		_current_look = _target.global_position + look_offset
+		camera.look_at(_current_look, Vector3.UP)
+
+
+func begin_pass_cinematic_pan() -> void:
+	_cinematic_pan = true
 
 
 func _process(delta: float) -> void:
 	if _target == null:
 		return
-	var desired_pos: Vector3 = _target.global_position + follow_offset
-	global_position = global_position.lerp(desired_pos, 1.0 - exp(-follow_damping * delta))
-	camera.look_at(_target.global_position + look_offset, Vector3.UP)
+	var offset: Vector3 = _pan_offset_target if _cinematic_pan else follow_offset
+	var look_off: Vector3 = _pan_look_target if _cinematic_pan else look_offset
+	var damp: float = 1.15 if _cinematic_pan else follow_damping
+
+	var desired_pos: Vector3 = _target.global_position + offset
+	var desired_look: Vector3 = _target.global_position + look_off
+	global_position = global_position.lerp(desired_pos, 1.0 - exp(-damp * delta))
+	_current_look = _current_look.lerp(desired_look, 1.0 - exp(-damp * 1.4 * delta))
+	camera.look_at(_current_look, Vector3.UP)

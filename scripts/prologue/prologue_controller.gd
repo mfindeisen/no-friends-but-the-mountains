@@ -29,10 +29,13 @@ const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVill
 const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
 
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var moon_light: DirectionalLight3D = $MoonLight
 @onready var avin: AvinController = $Avin
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var dialogue_box: DialogueController = $DialogueBox
 @onready var hud: GameHUD = $HUD
+@onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
 @onready var chapter_transition: ChapterTransition = $ChapterTransition
 @onready var env_root: Node3D = $EnvironmentRoot
 @onready var fires_root: Node3D = $FiresRoot
@@ -45,35 +48,84 @@ var _doorstep_light: OmniLight3D = null
 var _doorstep_zone: InteractableZone = null
 var _dialogue_data: Dictionary = {}
 var _pass_reached: bool = false
+var _sway_nodes: Array[Node3D] = []
+var _env_time: float = 0.0
 
 
 func _ready() -> void:
-	GameState.reset_prologue()
+	var is_loading: bool = GameState.has_pending_load()
+	if not is_loading:
+		GameState.reset_prologue()
+
 	_load_dialogue_cache()
 	_build_terrain()
 	_build_corridor_boundaries()
 	_build_village_props()
 	_build_cozy_village_details()
+	_build_cobblestone_path()
+	_build_global_embers()
 	_build_zagros_backdrop_mountains()
 	_build_fires()
 	_build_searchlight()
 	_build_fleeing_villagers()
 	_build_story_triggers()
 
-	avin.global_position = Vector3(0.0, slope_y(8.0) + 0.15, 8.0)
 	avin.set_camera(camera_rig.camera)
 	camera_rig.set_target(avin)
 
 	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
+	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter1)
 	chapter_transition.replay_requested.connect(_on_replay_requested)
 
 	AudioManager.start_prologue_ambience()
 	AudioManager.set_prologue_mix(0.6, 0.4)
-	chapter_transition.play_opening_card()
+
+	if is_loading:
+		var saved: Dictionary = GameState.consume_pending_load()
+		_restore_loaded_state(saved)
+	else:
+		avin.global_position = Vector3(0.0, slope_y(8.0) + 0.15, 8.0)
+		chapter_transition.play_opening_card()
+
+
+func _restore_loaded_state(saved: Dictionary) -> void:
+	var pos_arr: Variant = saved.get("player_pos", [])
+	if pos_arr is Array and pos_arr.size() >= 3:
+		var px: float = float(pos_arr[0])
+		var pz: float = float(pos_arr[2])
+		var py: float = maxf(float(pos_arr[1]), slope_y(pz) + 0.15)
+		avin.global_position = Vector3(px, py, pz)
+	else:
+		avin.global_position = Vector3(0.0, slope_y(8.0) + 0.15, 8.0)
+	avin.visual_root.rotation.y = float(saved.get("player_yaw", 0.0))
+
+	if GameState.prologue_choice == "kelim":
+		if _doorstep_kelim_node != null:
+			_doorstep_kelim_node.visible = false
+		if _doorstep_zone != null:
+			_doorstep_zone.available = false
+		avin.set_carrying_kelim(true)
+	elif GameState.prologue_choice == "photograph":
+		if _doorstep_photo_node != null:
+			_doorstep_photo_node.visible = false
+		if _doorstep_zone != null:
+			_doorstep_zone.available = false
+		avin.set_carrying_kelim(false)
+	else:
+		avin.set_carrying_kelim(false)
+
+	if GameState.current_objective != "":
+		GameState.set_objective(GameState.current_objective)
+	else:
+		GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+
+
+func _on_save_requested() -> void:
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
 
 
 static func slope_y(z: float) -> float:
@@ -232,13 +284,14 @@ func _build_village_props() -> void:
 	_doorstep_zone = INTERACTABLE_SCRIPT.new() as InteractableZone
 	_doorstep_zone.name = "DoorstepChoiceZone"
 	_doorstep_zone.prompt_text = "Pause at the family doorstep"
-	_doorstep_zone.one_shot = true
+	# Keep available if player walks past and returns, or chooses nothing and changes mind!
+	_doorstep_zone.one_shot = false
 	_doorstep_zone.collision_layer = 8
 	_doorstep_zone.collision_mask = 0
 	_doorstep_zone.position = Vector3(-2.6, slope_y(4.3) + 0.9, 4.3)
 	var dz_shape := CollisionShape3D.new()
 	var dz_sphere := SphereShape3D.new()
-	dz_sphere.radius = 2.1
+	dz_sphere.radius = 2.65
 	dz_shape.shape = dz_sphere
 	_doorstep_zone.add_child(dz_shape)
 	_doorstep_zone.interacted.connect(_on_doorstep_interacted)
@@ -296,7 +349,8 @@ func _build_village_props() -> void:
 		{"pos": Vector3(4.8, slope_y(-55.0), -55.0),  "rot": -15.0, "sc": Vector3(1.0, 1.0, 1.0)},
 	]
 	for op in oak_placements:
-		_place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"])
+		var oak_inst: Node3D = _place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"])
+		_sway_nodes.append(oak_inst)
 
 	var pass_light := OmniLight3D.new()
 	pass_light.name = "MountainPassGlow"
@@ -334,7 +388,8 @@ func _build_cozy_village_details() -> void:
 	for i in range(tuft_coords.size()):
 		var c: Vector2 = tuft_coords[i]
 		var sc: float = 0.85 + float(i % 3) * 0.22
-		_place_prop(TUFT_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
+		var t_inst: Node3D = _place_prop(TUFT_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
+		_sway_nodes.append(t_inst)
 
 	var flower_coords: Array[Vector2] = [
 		Vector2(-3.4, 7.6), Vector2(3.3, 4.6), Vector2(-4.2, -36.0),
@@ -342,7 +397,65 @@ func _build_cozy_village_details() -> void:
 	]
 	for i in range(flower_coords.size()):
 		var c: Vector2 = flower_coords[i]
-		_place_prop(FLOWER_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 63), Vector3(1.1, 1.1, 1.1))
+		var f_inst: Node3D = _place_prop(FLOWER_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 63), Vector3(1.1, 1.1, 1.1))
+		_sway_nodes.append(f_inst)
+
+
+func _build_cobblestone_path() -> void:
+	# Handcrafted weathered Zagros limestone stepping slabs guiding the eye uphill
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color("#5A5652")
+	stone_mat.roughness = 0.92
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1988
+	var z: float = 9.2
+	while z > -57.0:
+		var count: int = 2 if z > -32.0 else 1
+		for _k in range(count):
+			var sx: float = rng.randf_range(-2.2, 2.2)
+			var sz: float = z + rng.randf_range(-0.55, 0.55)
+			var slab := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(rng.randf_range(0.65, 1.25), 0.08, rng.randf_range(0.55, 1.05))
+			slab.mesh = bm
+			slab.material_override = stone_mat
+			slab.position = Vector3(sx, slope_y(sz) + 0.015, sz)
+			slab.rotation_degrees = Vector3(rng.randf_range(-2.0, 2.0) - (9.8 if sz < 2.0 and sz > -54.0 else 0.0), rng.randf_range(-22.0, 22.0), rng.randf_range(-2.0, 2.0))
+			env_root.add_child(slab)
+		z -= rng.randf_range(1.65, 2.35)
+
+
+func _build_global_embers() -> void:
+	# Drifting warm embers & fine ash floating gently across the entire village night air
+	var embers := GPUParticles3D.new()
+	embers.name = "GlobalVillageEmbers"
+	embers.position = Vector3(0.0, 6.0, -18.0)
+	embers.amount = 90
+	embers.lifetime = 6.0
+	embers.preprocess = 4.0
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(14.0, 5.0, 32.0)
+	proc.direction = Vector3(0.45, 0.65, -0.35)
+	proc.spread = 35.0
+	proc.initial_velocity_min = 0.65
+	proc.initial_velocity_max = 1.65
+	proc.gravity = Vector3(0.25, 0.15, -0.15)
+	proc.scale_min = 0.04
+	proc.scale_max = 0.10
+	proc.color = Color("#FFAE42")
+	embers.process_material = proc
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.45, 0.45, 0.45)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("#FFC15E")
+	mat.emission_enabled = true
+	mat.emission = Color("#E85D22")
+	mat.emission_energy_multiplier = 2.4
+	mesh.material = mat
+	embers.draw_pass_1 = mesh
+	env_root.add_child(embers)
 
 
 func _build_zagros_backdrop_mountains() -> void:
@@ -449,14 +562,10 @@ func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, cal
 
 
 func _build_story_triggers() -> void:
-	_add_corridor_trigger("DoorstepSkipTrigger", -2.5, 11.0, func() -> void:
-		if GameState.prologue_choice == "":
-			_doorstep_zone.available = false
-			GameState.set_prologue_choice("nothing")
-			GameState.set_objective("Follow the uphill stone path toward the mountain pass.")
-	)
+	# Note: No DoorstepSkipTrigger — player can always walk back down to collect the kelim or photograph!
 	_add_corridor_trigger("AlleyFireTrigger", -11.5, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.95, 0.55)
+		AudioManager.set_prologue_music_swell(-11.5)
 		_trigger_whisper("alley_fire")
 	)
 	_add_corridor_trigger("CartBottleneckTrigger", -25.0, 11.0, func() -> void:
@@ -464,17 +573,40 @@ func _build_story_triggers() -> void:
 		_trigger_whisper("cart_bottleneck")
 	)
 	_add_corridor_trigger("SearchlightRidgeTrigger", -40.0, 11.0, func() -> void:
-		AudioManager.set_prologue_mix(0.35, 1.0)
+		AudioManager.set_prologue_mix(0.35, 0.95)
+		AudioManager.set_prologue_music_swell(-10.0)
 		_trigger_whisper("searchlight_ridge")
 		GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	)
-	_add_corridor_trigger("MountainPassExitTrigger", -56.5, 12.0, func() -> void:
+	_add_corridor_trigger("MountainPassExitTrigger", -56.0, 12.0, func() -> void:
 		if _pass_reached:
 			return
 		_pass_reached = true
-		AudioManager.set_prologue_mix(0.15, 0.35)
+		if GameState.prologue_choice == "":
+			GameState.set_prologue_choice("nothing")
+		AudioManager.set_prologue_mix(0.10, 0.22)
+		AudioManager.set_prologue_music_swell(-8.5)
 		dialogue_box.start_dialogue("mountain_pass")
 	)
+
+
+func _process(delta: float) -> void:
+	_env_time += delta
+	# Gentle mountain wind swaying oaks, tufts & wildflowers
+	for i in range(_sway_nodes.size()):
+		var n: Node3D = _sway_nodes[i]
+		if is_instance_valid(n):
+			n.rotation.z = sin(_env_time * 1.45 + float(i) * 0.7) * 0.025
+
+	# Smoothly shift night fog & moonlight toward cool pre-dawn alpine mist near the pass
+	if avin != null and world_env != null and world_env.environment != null:
+		var pass_t: float = clampf((-avin.global_position.z - 34.0) / 24.0, 0.0, 1.0)
+		var env: Environment = world_env.environment
+		env.fog_light_color = Color(0.18, 0.17, 0.21).lerp(Color(0.34, 0.42, 0.52), pass_t)
+		env.volumetric_fog_albedo = Color(0.26, 0.25, 0.29).lerp(Color(0.46, 0.54, 0.62), pass_t)
+		env.volumetric_fog_emission_energy = lerpf(0.22, 0.03, pass_t)
+		if moon_light != null:
+			moon_light.light_energy = lerpf(0.55, 0.85, pass_t)
 
 
 func _trigger_whisper(node_id: String) -> void:
@@ -499,6 +631,7 @@ func _on_opening_card_finished() -> void:
 
 func _on_doorstep_interacted() -> void:
 	hud.hide_interact_prompt()
+	avin.play_interaction("inspect_low", Vector3(-3.2, slope_y(4.4), 4.4), true, false)
 	dialogue_box.start_dialogue("doorstep_choice")
 
 
@@ -511,23 +644,61 @@ func _on_nearest_interactable_changed(interactable: Node) -> void:
 
 func _on_dialogue_choice_selected(choice_id: String) -> void:
 	GameState.set_prologue_choice(choice_id)
-	if choice_id == "kelim" and _doorstep_kelim_node != null:
-		_doorstep_kelim_node.visible = false
-	elif choice_id == "photograph" and _doorstep_photo_node != null:
-		_doorstep_photo_node.visible = false
-	if _doorstep_light != null:
+	if choice_id == "kelim":
+		_doorstep_zone.available = false
+		# Keep kelim visible on doorstep until Avin's hands reach down at midpoint of pickup_heavy
+		avin.set_carrying_kelim(false)
+		avin.play_interaction(
+			"pickup_heavy",
+			Vector3(-3.2, slope_y(4.9), 4.9),
+			false,
+			false,
+			func() -> void:
+				if _doorstep_kelim_node != null:
+					_doorstep_kelim_node.visible = false
+				avin.set_carrying_kelim(true)
+		)
+	elif choice_id == "photograph":
+		_doorstep_zone.available = false
+		avin.play_interaction(
+			"pickup_gentle",
+			Vector3(-3.15, slope_y(3.85), 3.85),
+			false,
+			false,
+			func() -> void:
+				if _doorstep_photo_node != null:
+					_doorstep_photo_node.visible = false
+		)
+	else:
+		# If choice_id == "nothing", rise back up and keep _doorstep_zone available!
+		avin.release_interaction_hold()
+	if _doorstep_light != null and choice_id != "nothing":
 		var tw := create_tween()
 		tw.tween_property(_doorstep_light, "light_energy", 0.7, 0.8)
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
 func _on_dialogue_finished(node_id: String) -> void:
+	avin.release_interaction_hold()
 	match node_id:
 		"opening":
 			GameState.set_objective("Pause at the family doorstep — or flee uphill.")
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"choice_kelim", "choice_photograph", "choice_nothing":
 			GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"mountain_pass":
-			chapter_transition.play_prologue_ending(GameState.prologue_choice)
+			_begin_cinematic_pass_exit()
+
+
+func _begin_cinematic_pass_exit() -> void:
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+	# Avin walks calmly forward into the alpine mist while camera rises toward the Zagros peaks
+	avin.start_cinematic_walk(Vector3(0.0, slope_y(-63.0), -63.0), 2.15)
+	camera_rig.begin_pass_cinematic_pan()
+	await get_tree().create_timer(2.0).timeout
+	chapter_transition.play_prologue_ending(GameState.prologue_choice)
 
 
 func _on_continue_to_chapter1() -> void:

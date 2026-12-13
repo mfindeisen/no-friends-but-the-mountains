@@ -30,6 +30,7 @@ const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var dialogue_box: DialogueController = $DialogueBox
 @onready var hud: GameHUD = $HUD
+@onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
 @onready var chapter_transition: ChapterTransition = $ChapterTransition
 @onready var env_root: Node3D = $EnvironmentRoot
 @onready var npcs_root: Node3D = $NPCsRoot
@@ -45,11 +46,21 @@ var _daye_zone: InteractableZone = null
 var _sirin_zone: InteractableZone = null
 var _rostem_zone: InteractableZone = null
 var _npc_animators: Array[HumanoidAnimator] = []
+var _daye_animator: HumanoidAnimator = null
+var _sirin_animator: HumanoidAnimator = null
+var _rostem_animator: HumanoidAnimator = null
+var _daye_pos: Vector3 = Vector3.ZERO
+var _sirin_pos: Vector3 = Vector3.ZERO
+var _rostem_pos: Vector3 = Vector3.ZERO
+var _sway_nodes: Array[Node3D] = []
 var _ember_time: float = 0.0
 
 
 func _ready() -> void:
-	GameState.start_chapter1_state()
+	var is_loading: bool = GameState.has_pending_load()
+	if not is_loading:
+		GameState.start_chapter1_state()
+
 	_build_ridge_terrain()
 	_build_ridge_boundaries()
 	_build_camp_and_environment()
@@ -58,20 +69,60 @@ func _ready() -> void:
 	_build_zagros_mountains()
 	_build_npcs_and_interactables()
 
-	avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
 	avin.set_carrying_kelim(false)
 	avin.set_camera(camera_rig.camera)
 	camera_rig.set_target(avin)
 
 	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
+	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.replay_requested.connect(_on_replay_from_prologue)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
 	AudioManager.start_chapter1_ambience()
-	AudioManager.set_chapter1_mix(0.08, 0.75)
-	chapter_transition.play_opening_card("ACT I — CHAPTER I", "THE RIDGE", "High Zagros Ledge — The Next Morning")
+
+	if is_loading:
+		var saved: Dictionary = GameState.consume_pending_load()
+		_restore_loaded_state(saved)
+	else:
+		avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
+		AudioManager.set_chapter1_mix(0.08, 0.75)
+		# Match the exact pre-dawn misty slate veil color from Prologue's ending!
+		chapter_transition.play_opening_card("ACT I — CHAPTER I", "THE RIDGE", "High Zagros Ledge — The Next Morning", Color(0.145, 0.19, 0.245, 1.0))
+
+
+func _restore_loaded_state(saved: Dictionary) -> void:
+	var pos_arr: Variant = saved.get("player_pos", [])
+	if pos_arr is Array and pos_arr.size() >= 3:
+		var px: float = float(pos_arr[0])
+		var pz: float = float(pos_arr[2])
+		var py: float = maxf(float(pos_arr[1]), ridge_y(px, pz) + 0.15)
+		avin.global_position = Vector3(px, py, pz)
+	else:
+		avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
+	avin.visual_root.rotation.y = float(saved.get("player_yaw", 0.0))
+
+	if GameState.has_wood or GameState.fire_restored:
+		if _firewood_prop != null:
+			_firewood_prop.visible = false
+		if _firewood_zone != null:
+			_firewood_zone.available = false
+	if GameState.has_water and _stream_zone != null:
+		_stream_zone.available = false
+	if GameState.fire_restored:
+		_ignite_campfire()
+	else:
+		AudioManager.set_chapter1_mix(0.08, 0.75)
+
+	if GameState.current_objective != "":
+		GameState.set_objective(GameState.current_objective)
+	else:
+		GameState.set_objective("Speak with Dayê under the makeshift shelter.")
+
+
+func _on_save_requested() -> void:
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
 
 
 ## Stepped Zagros limestone ridge height profile with a wide carved western river gorge.
@@ -295,7 +346,8 @@ func _build_camp_and_environment() -> void:
 		{"pos": Vector3(-17.8, ridge_y(-17.8, 2.5) + 1.1, 2.5),   "rot": 48.0,  "sc": Vector3(1.25, 1.25, 1.25),"blk": Vector3.ZERO},
 	]
 	for op in oak_spots:
-		_place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"], op["blk"])
+		var oak_inst: Node3D = _place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"], op["blk"])
+		_sway_nodes.append(oak_inst)
 
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
 	_firewood_prop = _place_prop(FIREWOOD_SCENE, wood_pos, 26.0, Vector3(1.15, 1.15, 1.15))
@@ -372,7 +424,8 @@ func _build_cozy_ridge_details() -> void:
 	for i in range(tuft_pts.size()):
 		var pt: Vector2 = tuft_pts[i]
 		var s: float = 0.85 + float(i % 4) * 0.18
-		_place_prop(TUFT_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
+		var t_inst: Node3D = _place_prop(TUFT_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
+		_sway_nodes.append(t_inst)
 
 	# Colorful Zagros mountain wildflowers (saffron, wild poppy, alpine blue, cream)
 	var flower_pts: Array[Vector2] = [
@@ -384,7 +437,69 @@ func _build_cozy_ridge_details() -> void:
 	for i in range(flower_pts.size()):
 		var pt: Vector2 = flower_pts[i]
 		var s: float = 0.95 + float(i % 3) * 0.18
-		_place_prop(FLOWER_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 59), Vector3(s, s, s))
+		var f_inst: Node3D = _place_prop(FLOWER_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 59), Vector3(s, s, s))
+		_sway_nodes.append(f_inst)
+
+	# Handcrafted limestone stepping stones connecting the camp landmarks
+	var step_mat := StandardMaterial3D.new()
+	step_mat.albedo_color = Color("#8E918F")
+	step_mat.roughness = 0.90
+	var paths: Array[Array] = [
+		[Vector2(-0.6, 7.2), Vector2(-2.2, 5.5), Vector2(-3.8, 4.2)], # Entry -> Daye shelter
+		[Vector2(-3.0, 3.6), Vector2(-1.2, 3.0), Vector2(0.4, 2.5)],  # Shelter -> Campfire
+		[Vector2(2.8, 1.0), Vector2(5.4, 0.2), Vector2(8.2, -0.8), Vector2(10.2, -1.4)], # Fire -> Mam Rostem
+		[Vector2(1.4, -0.2), Vector2(1.2, -3.4), Vector2(1.0, -6.8), Vector2(0.9, -9.6)], # Fire -> Beru oaks
+		[Vector2(-2.4, 2.0), Vector2(-5.2, 1.8), Vector2(-7.6, 1.6)], # Camp -> Footbridge
+		[Vector2(-5.0, -1.5), Vector2(-6.6, -4.0), Vector2(-7.6, -6.0)], # Camp -> River kneeling bank
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	for p_list in paths:
+		for pt_v in p_list:
+			var pv: Vector2 = pt_v
+			var slab := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(rng.randf_range(0.65, 1.05), 0.07, rng.randf_range(0.55, 0.92))
+			slab.mesh = bm
+			slab.material_override = step_mat
+			slab.position = Vector3(pv.x, ridge_y(pv.x, pv.y) + 0.015, pv.y)
+			slab.rotation_degrees.y = rng.randf_range(-28.0, 28.0)
+			env_root.add_child(slab)
+
+	# Drifting misty alpine clouds floating lazily through the deep eastern canyon below Mam Rostem
+	var canyon_mist := GPUParticles3D.new()
+	canyon_mist.name = "CanyonCloudWisps"
+	canyon_mist.position = Vector3(26.0, -7.5, -8.0)
+	canyon_mist.amount = 22
+	canyon_mist.lifetime = 14.0
+	canyon_mist.preprocess = 9.0
+	var cp := ParticleProcessMaterial.new()
+	cp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	cp.emission_box_extents = Vector3(12.0, 2.5, 22.0)
+	cp.direction = Vector3(0.15, 0.05, 1.0)
+	cp.spread = 15.0
+	cp.initial_velocity_min = 0.65
+	cp.initial_velocity_max = 1.35
+	cp.gravity = Vector3(0.0, 0.02, 0.0)
+	cp.scale_min = 4.5
+	cp.scale_max = 9.5
+	var cgrad := Gradient.new()
+	cgrad.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
+	cgrad.colors = PackedColorArray([Color("#C8D4DE", 0.0), Color("#C4D0DA", 0.24), Color("#B0BECB", 0.18), Color("#9EAAB5", 0.0)])
+	var ctex := GradientTexture1D.new()
+	ctex.gradient = cgrad
+	cp.color_ramp = ctex
+	canyon_mist.process_material = cp
+	var cm := SphereMesh.new()
+	cm.radius = 1.0
+	cm.height = 0.95
+	var cmat := StandardMaterial3D.new()
+	cmat.vertex_color_use_as_albedo = true
+	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cmat.roughness = 1.0
+	cm.material = cmat
+	canyon_mist.draw_pass_1 = cm
+	env_root.add_child(canyon_mist)
 
 	# Gentle warm drifting mountain fireflies / sunlit pollen motes across the camp & river
 	var motes := GPUParticles3D.new()
@@ -563,7 +678,7 @@ func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: 
 	return zone
 
 
-func _attach_npc_animator(npc_node: Node3D, style: String) -> void:
+func _attach_npc_animator(npc_node: Node3D, style: String) -> HumanoidAnimator:
 	var anim := HumanoidAnimator.new()
 	anim.name = "NpcAnimator"
 	anim.npc_idle_style = style
@@ -571,38 +686,39 @@ func _attach_npc_animator(npc_node: Node3D, style: String) -> void:
 	anim.bind_to_model(npc_node)
 	anim.set_look_target(avin)
 	_npc_animators.append(anim)
+	return anim
 
 
 func _build_npcs_and_interactables() -> void:
 	# 1. Daye seated under the shelter
-	var daye_pos := Vector3(-5.2, ridge_y(-5.2, 3.6), 3.6)
+	_daye_pos = Vector3(-5.2, ridge_y(-5.2, 3.6), 3.6)
 	var daye := DAYE_SCENE.instantiate() as Node3D
 	daye.name = "Daye"
-	daye.position = daye_pos
+	daye.position = _daye_pos
 	daye.rotation_degrees.y = -132.0
 	npcs_root.add_child(daye)
-	_attach_npc_animator(daye, "daye")
-	_daye_zone = _add_interact_zone("DayeZone", daye_pos + Vector3(0.9, 0.9, -0.5), 2.3, "Speak with Dayê", false, _on_interact_daye)
+	_daye_animator = _attach_npc_animator(daye, "daye")
+	_daye_zone = _add_interact_zone("DayeZone", _daye_pos + Vector3(0.9, 0.9, -0.5), 2.3, "Speak with Dayê", false, _on_interact_daye)
 
 	# 2. Xaltika Sirin by the campfire ring & caydan
-	var sirin_pos := Vector3(3.0, ridge_y(3.0, 1.4), 1.4)
+	_sirin_pos = Vector3(3.0, ridge_y(3.0, 1.4), 1.4)
 	var sirin := SIRIN_SCENE.instantiate() as Node3D
 	sirin.name = "XaltikaSirin"
-	sirin.position = sirin_pos
+	sirin.position = _sirin_pos
 	sirin.rotation_degrees.y = 48.0
 	npcs_root.add_child(sirin)
-	_attach_npc_animator(sirin, "sirin")
-	_sirin_zone = _add_interact_zone("SirinZone", sirin_pos + Vector3(-0.6, 0.9, 0.5), 2.5, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
+	_sirin_animator = _attach_npc_animator(sirin, "sirin")
+	_sirin_zone = _add_interact_zone("SirinZone", _sirin_pos + Vector3(-0.6, 0.9, 0.5), 2.5, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
 	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the canyon
-	var rostem_pos := Vector3(11.6, ridge_y(11.6, -1.6), -1.6)
+	_rostem_pos = Vector3(11.6, ridge_y(11.6, -1.6), -1.6)
 	var rostem := ROSTEM_SCENE.instantiate() as Node3D
 	rostem.name = "MamRostem"
-	rostem.position = rostem_pos
+	rostem.position = _rostem_pos
 	rostem.rotation_degrees.y = -82.0
 	npcs_root.add_child(rostem)
-	_attach_npc_animator(rostem, "rostem")
-	_rostem_zone = _add_interact_zone("RostemZone", rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
+	_rostem_animator = _attach_npc_animator(rostem, "rostem")
+	_rostem_zone = _add_interact_zone("RostemZone", _rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
 
 	# 4. Dry beru oak firewood bundle
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
@@ -619,6 +735,11 @@ func _process(delta: float) -> void:
 		_dying_ember_light.light_energy = 0.65 + 0.25 * sin(_ember_time * 4.5)
 	for anim in _npc_animators:
 		anim.update_npc_idle(delta)
+	# Gentle alpine breeze swaying beru oaks, tufts, and wildflowers
+	for i in range(_sway_nodes.size()):
+		var n: Node3D = _sway_nodes[i]
+		if is_instance_valid(n):
+			n.rotation.z = sin(_ember_time * 1.35 + float(i) * 0.65) * 0.022
 
 
 func _on_opening_card_finished() -> void:
@@ -634,8 +755,12 @@ func _on_nearest_interactable_changed(interactable: Node) -> void:
 
 func _on_interact_daye() -> void:
 	hud.hide_interact_prompt()
+	if _daye_animator != null:
+		_daye_animator.trigger_npc_acknowledge(1.4)
+
 	if not GameState.talked_to_daye:
 		GameState.talked_to_daye = true
+		avin.play_interaction("kneel_listen", _daye_pos, true, false)
 		match GameState.prologue_choice:
 			"kelim":
 				dialogue_box.start_dialogue("daye_first_kelim")
@@ -644,29 +769,46 @@ func _on_interact_daye() -> void:
 			_:
 				dialogue_box.start_dialogue("daye_first_nothing")
 	elif GameState.has_bread and not GameState.chapter1_completed:
+		avin.play_interaction("offer_warmth", _daye_pos, true, false)
 		if GameState.has_water:
 			dialogue_box.start_dialogue("daye_bring_bread_and_water")
 		else:
 			dialogue_box.start_dialogue("daye_bring_bread")
 	else:
+		avin.play_interaction("kneel_listen", _daye_pos, true, false)
 		dialogue_box.start_dialogue("daye_waiting")
 
 
 func _on_interact_sirin() -> void:
 	hud.hide_interact_prompt()
+	if _sirin_animator != null:
+		_sirin_animator.trigger_npc_acknowledge(1.4)
+
 	if GameState.fire_restored:
+		avin.play_interaction("greet_talk", _sirin_pos, false, false)
 		dialogue_box.start_dialogue("sirin_after_bread")
 		return
 	if GameState.has_wood:
-		_ignite_campfire()
-		GameState.fire_restored = true
-		GameState.has_wood = false
-		GameState.remove_item("firewood")
-		GameState.has_bread = true
-		GameState.add_item("nane_tiri")
-		AudioManager.play_choice_chime()
-		dialogue_box.start_dialogue("sirin_fire_restored")
+		var fire_ring_pos := Vector3(1.8, ridge_y(1.8, 2.2), 2.2)
+		avin.play_interaction(
+			"tend_fire",
+			fire_ring_pos,
+			false,
+			true,
+			func() -> void:
+				_ignite_campfire()
+				GameState.fire_restored = true
+				GameState.has_wood = false
+				GameState.remove_item("firewood")
+				GameState.has_bread = true
+				GameState.add_item("nane_tiri")
+				AudioManager.play_choice_chime()
+				GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
+			func() -> void:
+				dialogue_box.start_dialogue("sirin_fire_restored")
+		)
 		return
+	avin.play_interaction("greet_talk", _sirin_pos, false, false)
 	if not GameState.talked_to_sirin:
 		GameState.talked_to_sirin = true
 		dialogue_box.start_dialogue("sirin_need_wood")
@@ -676,6 +818,9 @@ func _on_interact_sirin() -> void:
 
 func _on_interact_rostem() -> void:
 	hud.hide_interact_prompt()
+	if _rostem_animator != null:
+		_rostem_animator.trigger_npc_acknowledge(1.3)
+	avin.play_interaction("greet_talk", _rostem_pos, false, false)
 	if not GameState.talked_to_rostem:
 		GameState.talked_to_rostem = true
 		dialogue_box.start_dialogue("mam_rostem_first")
@@ -685,20 +830,80 @@ func _on_interact_rostem() -> void:
 
 func _on_gather_firewood() -> void:
 	hud.hide_interact_prompt()
-	GameState.has_wood = true
-	GameState.add_item("firewood")
-	AudioManager.play_choice_chime()
-	if _firewood_prop != null:
-		_firewood_prop.visible = false
-	dialogue_box.start_dialogue("gather_wood")
+	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
+	avin.play_interaction(
+		"pickup_heavy",
+		wood_pos,
+		false,
+		true,
+		func() -> void:
+			GameState.has_wood = true
+			GameState.add_item("firewood")
+			AudioManager.play_choice_chime()
+			if _firewood_prop != null:
+				_firewood_prop.visible = false
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
+		func() -> void:
+			dialogue_box.start_dialogue("gather_wood")
+	)
 
 
 func _on_interact_stream() -> void:
 	hud.hide_interact_prompt()
-	GameState.has_water = true
-	GameState.add_item("cold_water")
-	AudioManager.play_choice_chime()
-	dialogue_box.start_dialogue("stream_kneel")
+	var river_look := Vector3(-12.2, ridge_y(-12.2, -6.5), -6.5)
+	avin.play_interaction(
+		"kneel_water",
+		river_look,
+		true,
+		true,
+		func() -> void:
+			_spawn_water_splash_burst(avin.global_position + Vector3(-0.55, 0.35, 0.0))
+			GameState.has_water = true
+			GameState.add_item("cold_water")
+			AudioManager.play_choice_chime()
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+			dialogue_box.start_dialogue("stream_kneel")
+	)
+
+
+func _spawn_water_splash_burst(world_pos: Vector3) -> void:
+	var burst := GPUParticles3D.new()
+	burst.position = world_pos
+	burst.one_shot = true
+	burst.explosiveness = 0.82
+	burst.amount = 18
+	burst.lifetime = 0.85
+	var pmat := ParticleProcessMaterial.new()
+	pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pmat.emission_sphere_radius = 0.22
+	pmat.direction = Vector3(0.15, 1.0, 0.0)
+	pmat.spread = 48.0
+	pmat.initial_velocity_min = 0.9
+	pmat.initial_velocity_max = 1.9
+	pmat.gravity = Vector3(0.0, -3.4, 0.0)
+	pmat.scale_min = 0.03
+	pmat.scale_max = 0.065
+	burst.process_material = pmat
+
+	var drop := SphereMesh.new()
+	drop.radius = 0.5
+	drop.height = 1.0
+	drop.radial_segments = 6
+	drop.rings = 4
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.86, 0.96, 1.0, 0.88)
+	dmat.emission_enabled = true
+	dmat.emission = Color(0.75, 0.92, 1.0)
+	dmat.emission_energy_multiplier = 0.5
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	drop.material = dmat
+	burst.draw_pass_1 = drop
+	env_root.add_child(burst)
+	burst.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(func() -> void:
+		if is_instance_valid(burst):
+			burst.queue_free()
+	)
 
 
 func _ignite_campfire() -> void:
@@ -713,9 +918,11 @@ func _ignite_campfire() -> void:
 
 
 func _on_dialogue_finished(node_id: String) -> void:
+	avin.release_interaction_hold()
 	match node_id:
 		"ridge_opening":
 			GameState.set_objective("Speak with Dayê under the makeshift shelter.")
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"daye_first_kelim", "daye_first_photograph", "daye_first_nothing":
 			if GameState.has_wood:
 				GameState.set_objective("Bring the dry firewood to Xaltîka Şîrîn at the fire ring.")

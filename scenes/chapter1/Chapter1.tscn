@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/chapter1/chapter1_controller.gd" id="1_ch1"]
 [ext_resource type="PackedScene" path="res://scenes/characters/Avin.tscn" id="2_avin"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/InventoryOverlay.tscn" id="6_inv"]
 [ext_resource type="PackedScene" path="res://scenes/ui/ChapterTransition.tscn" id="7_trans"]
 [ext_resource type="PackedScene" path="res://scenes/ui/CozyStyleOverlay.tscn" id="8_cozy"]
+[ext_resource type="PackedScene" path="res://scenes/ui/SettingsPauseMenu.tscn" id="9_pause"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_dawn"]
 sky_top_color = Color(0.494118, 0.560784, 0.623529, 1)
@@ -78,5 +79,7 @@ dialogue_file = "res://dialogue/chapter1.json"
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
 
 [node name="InventoryOverlay" parent="." instance=ExtResource("6_inv")]
+
+[node name="SettingsPauseMenu" parent="." instance=ExtResource("9_pause")]
 
 [node name="ChapterTransition" parent="." instance=ExtResource("7_trans")]

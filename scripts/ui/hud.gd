@@ -1,12 +1,14 @@
 extends CanvasLayer
 class_name GameHUD
 
-## Minimalist atmospheric HUD: quiet objective line, clickable Keepsakes badge,
-## pickup toast, non-blocking running whispers, interaction prompt, and control hints.
+## Minimalist atmospheric HUD: quiet objective line, clickable Keepsakes & Pause/Settings badges,
+## pickup/save toast, non-blocking running whispers, interaction prompt, and control hints.
 
 @onready var _objective_label: Label = $TopLeft/VBox/ObjectiveLabel
 @onready var _toast_label: Label = $TopLeft/VBox/ToastLabel
-@onready var _inventory_btn: Button = $TopRight/InventoryButton
+@onready var _top_right_row: HBoxContainer = $TopRight/Row
+@onready var _inventory_btn: Button = $TopRight/Row/InventoryButton
+@onready var _menu_btn: Button = $TopRight/Row/MenuButton
 @onready var _whisper_panel: PanelContainer = $BottomWhisper/WhisperPanel
 @onready var _whisper_speaker: Label = $BottomWhisper/WhisperPanel/VBox/WhisperSpeaker
 @onready var _whisper_text: Label = $BottomWhisper/WhisperPanel/VBox/WhisperText
@@ -27,13 +29,19 @@ func _ready() -> void:
 		if not GameState.is_dialogue_active and not GameState.is_transitioning:
 			GameState.set_inventory_open(not GameState.is_inventory_open)
 	)
+	_menu_btn.pressed.connect(func() -> void:
+		if not GameState.is_dialogue_active and not GameState.is_transitioning:
+			GameState.set_pause_open(not GameState.is_pause_open)
+	)
 
 	GameState.objective_changed.connect(_on_objective_changed)
 	GameState.inventory_changed.connect(_on_inventory_changed)
 	GameState.item_collected.connect(_on_item_collected)
 	GameState.pixel_style_changed.connect(_on_pixel_style_changed)
+	GameState.game_saved.connect(_show_toast)
 	GameState.dialogue_state_changed.connect(_on_ui_state_changed)
 	GameState.inventory_toggled.connect(_on_ui_state_changed)
+	GameState.pause_toggled.connect(_on_ui_state_changed)
 
 	_on_inventory_changed(GameState.inventory)
 	if GameState.current_objective != "":
@@ -41,7 +49,7 @@ func _ready() -> void:
 
 
 func show_interact_prompt(label_text: String) -> void:
-	if GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_transitioning:
+	if GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open or GameState.is_transitioning:
 		_prompt_panel.visible = false
 		return
 	_prompt_label.text = "[E / Space]  " + label_text
@@ -53,7 +61,7 @@ func hide_interact_prompt() -> void:
 
 
 func show_whisper(speaker: String, accent_hex: String, text: String, duration: float = 5.5) -> void:
-	if GameState.is_dialogue_active or GameState.is_inventory_open:
+	if GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open:
 		return
 	if _whisper_tween != null and _whisper_tween.is_valid():
 		_whisper_tween.kill()
@@ -105,9 +113,9 @@ func _show_toast(msg: String) -> void:
 
 
 func _on_ui_state_changed(_active: bool) -> void:
-	var blocked: bool = GameState.is_dialogue_active or GameState.is_inventory_open
+	var blocked: bool = GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open
 	if blocked:
 		_prompt_panel.visible = false
 		_whisper_panel.visible = false
 	_controls_label.visible = not blocked
-	_inventory_btn.visible = not GameState.is_dialogue_active
+	_top_right_row.visible = not GameState.is_dialogue_active and not GameState.is_pause_open

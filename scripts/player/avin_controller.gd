@@ -29,6 +29,14 @@ var _click_marker: MeshInstance3D = null
 
 var _nearby_interactables: Array[Node] = []
 var _current_interactable: Node = null
+var _cinematic_walk_active: bool = false
+var _cinematic_target: Vector3 = Vector3.ZERO
+var _cinematic_speed: float = 2.2
+var _action_lock_movement: bool = false
+var _face_target_active: bool = false
+var _face_target_yaw: float = 0.0
+var _on_midpoint_cb: Callable = Callable()
+var _on_finished_cb: Callable = Callable()
 
 
 func _ready() -> void:
@@ -39,6 +47,8 @@ func _ready() -> void:
 	add_child(_animator)
 	_animator.bind_to_model(avin_model)
 	_animator.footstep_triggered.connect(_on_footstep_triggered)
+	_animator.action_midpoint.connect(_on_action_midpoint)
+	_animator.action_finished.connect(_on_action_finished)
 
 	var holding_kelim: bool = (GameState.prologue_choice == "kelim")
 	carried_kelim.visible = holding_kelim
@@ -47,6 +57,7 @@ func _ready() -> void:
 	GameState.prologue_choice_made.connect(_on_prologue_choice_made)
 	GameState.dialogue_state_changed.connect(_on_dialogue_state_changed)
 	GameState.inventory_toggled.connect(_on_dialogue_state_changed)
+	GameState.pause_toggled.connect(_on_dialogue_state_changed)
 	interact_area.area_entered.connect(_on_interact_area_entered)
 	interact_area.area_exited.connect(_on_interact_area_exited)
 	_create_click_marker()
@@ -60,6 +71,66 @@ func set_carrying_kelim(carrying: bool) -> void:
 	carried_kelim.visible = carrying
 	if _animator != null:
 		_animator.carrying_right_shoulder = carrying
+
+
+func start_cinematic_walk(target_pos: Vector3, spd: float = 2.2) -> void:
+	_clear_click_target()
+	_cinematic_target = target_pos
+	_cinematic_speed = spd
+	_cinematic_walk_active = true
+
+
+func stop_cinematic_walk() -> void:
+	_cinematic_walk_active = false
+
+
+func play_interaction(
+	action_name: String,
+	look_at_world_pos: Vector3,
+	hold_peak: bool = false,
+	lock_movement: bool = true,
+	on_midpoint: Callable = Callable(),
+	on_finished: Callable = Callable()
+) -> void:
+	_clear_click_target()
+	velocity = Vector3.ZERO
+	_on_midpoint_cb = on_midpoint
+	_on_finished_cb = on_finished
+	_action_lock_movement = lock_movement
+
+	var to_target: Vector3 = look_at_world_pos - global_position
+	to_target.y = 0.0
+	if to_target.length_squared() > 0.002:
+		_face_target_yaw = atan2(-to_target.x, -to_target.z)
+		_face_target_active = true
+
+	if _animator != null:
+		_animator.play_action(action_name, hold_peak)
+
+
+func release_interaction_hold() -> void:
+	_action_lock_movement = false
+	_face_target_active = false
+	if _animator != null:
+		_animator.release_held_action()
+
+
+func _on_action_midpoint(_action_name: String) -> void:
+	if _animator != null and _animator.is_action_holding():
+		_action_lock_movement = false
+	if _on_midpoint_cb.is_valid():
+		var cb: Callable = _on_midpoint_cb
+		_on_midpoint_cb = Callable()
+		cb.call()
+
+
+func _on_action_finished(_action_name: String) -> void:
+	_action_lock_movement = false
+	_face_target_active = false
+	if _on_finished_cb.is_valid():
+		var cb: Callable = _on_finished_cb
+		_on_finished_cb = Callable()
+		cb.call()
 
 
 func _on_footstep_triggered() -> void:
@@ -104,7 +175,7 @@ func _clear_click_target() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not GameState.can_player_move():
+	if not GameState.can_player_move() or _action_lock_movement:
 		return
 
 	if event.is_action_pressed("interact") and _current_interactable != null:
@@ -153,7 +224,12 @@ func _physics_process(delta: float) -> void:
 	var move_dir: Vector3 = Vector3.ZERO
 	var wants_run: bool = false
 
-	if GameState.can_player_move():
+	if _cinematic_walk_active:
+		var to_cin: Vector3 = _cinematic_target - global_position
+		to_cin.y = 0.0
+		if to_cin.length() > 0.25:
+			move_dir = to_cin.normalized()
+	elif GameState.can_player_move() and not _action_lock_movement:
 		var input_vec: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		if input_vec.length() > 0.05:
 			_clear_click_target()
@@ -167,11 +243,10 @@ func _physics_process(delta: float) -> void:
 				_clear_click_target()
 			else:
 				move_dir = to_target / dist_left
-				# Decelerate naturally from run to walk in the final 1.4 meters
 				wants_run = _click_wants_run and dist_left > 1.4
 
-	var target_base: float = run_speed if wants_run else walk_speed
-	var speed: float = target_base * GameState.player_speed_multiplier
+	var target_base: float = _cinematic_speed if _cinematic_walk_active else (run_speed if wants_run else walk_speed)
+	var speed: float = target_base * (1.0 if _cinematic_walk_active else GameState.player_speed_multiplier)
 	var accel: float = 10.5 if move_dir.length() > 0.05 else 12.0
 	velocity.x = lerpf(velocity.x, move_dir.x * speed, clampf(delta * accel, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, move_dir.z * speed, clampf(delta * accel, 0.0, 1.0))
@@ -180,8 +255,11 @@ func _physics_process(delta: float) -> void:
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
 	if horiz_speed > 0.12:
+		_face_target_active = false
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(delta * rotation_speed, 0.0, 1.0))
+	elif _face_target_active:
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, _face_target_yaw, clampf(delta * 11.0, 0.0, 1.0))
 
 	if _animator != null:
 		_animator.update_locomotion(delta, horiz_speed, wants_run)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/prologue/prologue_controller.gd" id="1_ctrl"]
 [ext_resource type="PackedScene" path="res://scenes/characters/Avin.tscn" id="2_avin"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/ChapterTransition.tscn" id="6_trans"]
 [ext_resource type="PackedScene" path="res://scenes/ui/InventoryOverlay.tscn" id="7_inv"]
 [ext_resource type="PackedScene" path="res://scenes/ui/CozyStyleOverlay.tscn" id="8_cozy"]
+[ext_resource type="PackedScene" path="res://scenes/ui/SettingsPauseMenu.tscn" id="9_pause"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_night"]
 sky_top_color = Color(0.0588235, 0.0784314, 0.12549, 1)
@@ -23,8 +24,8 @@ sky_material = SubResource("ProceduralSkyMaterial_night")
 background_mode = 2
 sky = SubResource("Sky_night")
 ambient_light_source = 2
-ambient_light_color = Color(0.133333, 0.160784, 0.223529, 1)
-ambient_light_energy = 0.55
+ambient_light_color = Color(0.168627, 0.203922, 0.286275, 1)
+ambient_light_energy = 0.68
 tonemap_mode = 3
 tonemap_exposure = 1.05
 glow_enabled = true
@@ -79,5 +80,7 @@ far = 380.0
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
 
 [node name="InventoryOverlay" parent="." instance=ExtResource("7_inv")]
+
+[node name="SettingsPauseMenu" parent="." instance=ExtResource("9_pause")]
 
 [node name="ChapterTransition" parent="." instance=ExtResource("6_trans")]

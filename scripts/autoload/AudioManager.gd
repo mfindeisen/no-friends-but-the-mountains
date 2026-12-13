@@ -1,15 +1,20 @@
 extends Node
 
 ## Atmospheric audio & music manager for "no friends but the mountains".
-## Plays the generated Maqam Kurd theme (Duduk/Shimshal + Tanbur) in the Main Menu
-## and softly in Chapter I, layered with procedural wind, rushing mountain river,
-## fire crackle, helicopter rotor pulse, and gravel footsteps.
+## Respects live Master, Music, and Ambience/SFX volume sliders from GameState.
 
-const THEME_MUSIC_PATH: String = "res://assets/audio/theme_maqam_kurd.wav"
+const THEME_MENU_PATH: String = "res://assets/audio/theme_maqam_kurd.wav"
+const THEME_PROLOGUE_PATH: String = "res://assets/audio/theme_prologue_village.wav"
 
-var _music_player: AudioStreamPlayer
-var _music_target_db: float = -40.0
-var _music_active: bool = false
+var _menu_music: AudioStreamPlayer
+var _menu_base_db: float = -42.0
+var _menu_target_base_db: float = -42.0
+var _menu_active: bool = false
+
+var _prologue_music: AudioStreamPlayer
+var _prologue_base_db: float = -42.0
+var _prologue_target_base_db: float = -42.0
+var _prologue_active: bool = false
 
 var _ambient_player: AudioStreamPlayer
 var _ambient_playback: AudioStreamGeneratorPlayback
@@ -24,7 +29,7 @@ var _stream_lp: float = 0.0
 var _river_bp: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
-var _mode: String = "menu" # "menu", "prologue", "chapter1"
+var _mode: String = "menu"
 var _fire_intensity: float = 0.55
 var _helicopter_intensity: float = 0.45
 var _stream_intensity: float = 0.0
@@ -40,11 +45,23 @@ var _chime_phase: float = 0.0
 func _ready() -> void:
 	_rng.randomize()
 
-	_music_player = AudioStreamPlayer.new()
-	_music_player.name = "MaqamKurdMusic"
-	_music_player.volume_db = -36.0
-	_music_player.finished.connect(_on_music_finished)
-	add_child(_music_player)
+	_menu_music = AudioStreamPlayer.new()
+	_menu_music.name = "MaqamKurdMusic"
+	_menu_music.volume_db = -42.0
+	_menu_music.finished.connect(func() -> void:
+		if _menu_active and _menu_music.stream != null:
+			_menu_music.play()
+	)
+	add_child(_menu_music)
+
+	_prologue_music = AudioStreamPlayer.new()
+	_prologue_music.name = "PrologueLamentMusic"
+	_prologue_music.volume_db = -42.0
+	_prologue_music.finished.connect(func() -> void:
+		if _prologue_active and _prologue_music.stream != null:
+			_prologue_music.play()
+	)
+	add_child(_prologue_music)
 
 	_ambient_player = AudioStreamPlayer.new()
 	_ambient_player.name = "AmbientGenerator"
@@ -64,21 +81,46 @@ func _ready() -> void:
 	_sfx_player.volume_db = -10.0
 	add_child(_sfx_player)
 
+	GameState.audio_settings_changed.connect(_apply_volume_offsets)
+	_apply_volume_offsets()
 
-func _ensure_music_loaded() -> bool:
-	if _music_player.stream != null:
+
+func _gain_to_db(linear_gain: float) -> float:
+	if linear_gain <= 0.01:
+		return -80.0
+	return linear_to_db(linear_gain)
+
+
+func _music_offset_db() -> float:
+	return _gain_to_db(GameState.master_volume * GameState.music_volume)
+
+
+func _ambience_offset_db() -> float:
+	return _gain_to_db(GameState.master_volume * GameState.ambience_volume)
+
+
+func _apply_volume_offsets() -> void:
+	var amb_off: float = _ambience_offset_db()
+	if _ambient_player != null:
+		_ambient_player.volume_db = -8.0 + amb_off
+	if _sfx_player != null:
+		_sfx_player.volume_db = -10.0 + amb_off
+	var mus_off: float = _music_offset_db()
+	if _menu_music != null:
+		_menu_music.volume_db = _menu_base_db + mus_off
+	if _prologue_music != null:
+		_prologue_music.volume_db = _prologue_base_db + mus_off
+
+
+func _ensure_stream(player: AudioStreamPlayer, path: String) -> bool:
+	if player.stream != null:
 		return true
-	if ResourceLoader.exists(THEME_MUSIC_PATH):
-		var stream := load(THEME_MUSIC_PATH) as AudioStream
-		if stream != null:
-			_music_player.stream = stream
+	if ResourceLoader.exists(path):
+		var s := load(path) as AudioStream
+		if s != null:
+			player.stream = s
 			return true
 	return false
-
-
-func _on_music_finished() -> void:
-	if _music_active and _music_player.stream != null:
-		_music_player.play()
 
 
 func _ensure_players_running() -> void:
@@ -92,28 +134,45 @@ func _ensure_players_running() -> void:
 
 func start_menu_music() -> void:
 	_mode = "menu"
-	_target_ambient_gain = 0.25
+	_target_ambient_gain = 0.24
 	_stream_intensity = 0.0
 	_fire_intensity = 0.0
 	_helicopter_intensity = 0.0
 	_ensure_players_running()
-	if _ensure_music_loaded():
-		_music_active = true
-		_music_target_db = -4.5
-		if not _music_player.playing:
-			_music_player.volume_db = -26.0
-			_music_player.play()
+
+	_prologue_active = false
+	_prologue_target_base_db = -42.0
+	if _ensure_stream(_menu_music, THEME_MENU_PATH):
+		_menu_active = true
+		_menu_target_base_db = -5.0
+		if not _menu_music.playing:
+			_menu_base_db = -28.0
+			_menu_music.volume_db = _menu_base_db + _music_offset_db()
+			_menu_music.play()
 
 
 func start_prologue_ambience() -> void:
 	_mode = "prologue"
-	_target_ambient_gain = 1.0
+	_target_ambient_gain = 0.92
 	_fire_intensity = 0.55
-	_helicopter_intensity = 0.45
+	_helicopter_intensity = 0.40
 	_stream_intensity = 0.0
-	_music_target_db = -38.0
-	_music_active = false
 	_ensure_players_running()
+
+	_menu_active = false
+	_menu_target_base_db = -42.0
+	if _ensure_stream(_prologue_music, THEME_PROLOGUE_PATH):
+		_prologue_active = true
+		_prologue_target_base_db = -13.5
+		if not _prologue_music.playing:
+			_prologue_base_db = -32.0
+			_prologue_music.volume_db = _prologue_base_db + _music_offset_db()
+			_prologue_music.play()
+
+
+func set_prologue_music_swell(db_level: float) -> void:
+	if _prologue_active:
+		_prologue_target_base_db = clampf(db_level, -24.0, -7.5)
 
 
 func start_chapter1_ambience() -> void:
@@ -123,19 +182,24 @@ func start_chapter1_ambience() -> void:
 	_helicopter_intensity = 0.0
 	_stream_intensity = 0.72
 	_ensure_players_running()
-	# Keep Maqam Kurd theme softly underscoring the high alpine dawn
-	if _ensure_music_loaded():
-		_music_active = true
-		_music_target_db = -15.5
-		if not _music_player.playing:
-			_music_player.volume_db = -30.0
-			_music_player.play()
+
+	_prologue_active = false
+	_prologue_target_base_db = -42.0
+	if _ensure_stream(_menu_music, THEME_MENU_PATH):
+		_menu_active = true
+		_menu_target_base_db = -15.5
+		if not _menu_music.playing:
+			_menu_base_db = -32.0
+			_menu_music.volume_db = _menu_base_db + _music_offset_db()
+			_menu_music.play()
 
 
 func stop_ambience() -> void:
 	_target_ambient_gain = 0.0
-	_music_target_db = -40.0
-	_music_active = false
+	_menu_active = false
+	_menu_target_base_db = -42.0
+	_prologue_active = false
+	_prologue_target_base_db = -42.0
 
 
 func set_prologue_mix(fire_level: float, helicopter_level: float) -> void:
@@ -158,11 +222,20 @@ func play_choice_chime() -> void:
 
 
 func _process(delta: float) -> void:
-	_master_ambient_gain = move_toward(_master_ambient_gain, _target_ambient_gain, delta * 0.55)
-	if _music_player.playing:
-		_music_player.volume_db = move_toward(_music_player.volume_db, _music_target_db, delta * 14.0)
-		if not _music_active and _music_player.volume_db <= -35.0:
-			_music_player.stop()
+	_master_ambient_gain = move_toward(_master_ambient_gain, _target_ambient_gain, delta * 0.45)
+	var mus_off: float = _music_offset_db()
+
+	if _menu_music.playing:
+		_menu_base_db = move_toward(_menu_base_db, _menu_target_base_db, delta * 10.0)
+		_menu_music.volume_db = _menu_base_db + mus_off
+		if not _menu_active and _menu_base_db <= -38.0:
+			_menu_music.stop()
+
+	if _prologue_music.playing:
+		_prologue_base_db = move_toward(_prologue_base_db, _prologue_target_base_db, delta * 10.0)
+		_prologue_music.volume_db = _prologue_base_db + mus_off
+		if not _prologue_active and _prologue_base_db <= -38.0:
+			_prologue_music.stop()
 
 	if _ambient_playback != null and _master_ambient_gain > 0.001:
 		_fill_ambient_buffer()
@@ -181,29 +254,27 @@ func _fill_ambient_buffer() -> void:
 		if _mode == "prologue":
 			_wind_lp = lerpf(_wind_lp, white, 0.025)
 			var wind_swell: float = 0.55 + 0.45 * sin(_time * 0.42)
-			var wind: float = _wind_lp * wind_swell * 0.35
+			var wind: float = _wind_lp * wind_swell * 0.32
 
 			var rotor_env: float = pow(0.5 + 0.5 * sin(_time * TAU * 6.4), 2.5)
 			var heli_tone: float = sin(_time * TAU * 46.0) * 0.65 + sin(_time * TAU * 92.0) * 0.25
 			_rumble_lp = lerpf(_rumble_lp, white, 0.008)
-			var heli: float = (heli_tone * rotor_env * 0.24 + _rumble_lp * 0.32) * _helicopter_intensity
+			var heli: float = (heli_tone * rotor_env * 0.22 + _rumble_lp * 0.28) * _helicopter_intensity
 
 			var crackle: float = 0.0
 			if _rng.randf() < 0.0022 * _fire_intensity:
-				crackle = _rng.randf_range(-0.45, 0.45) * _fire_intensity
+				crackle = _rng.randf_range(-0.42, 0.42) * _fire_intensity
 
 			sample = (wind + heli + crackle) * _master_ambient_gain
 		elif _mode == "menu":
 			_wind_lp = lerpf(_wind_lp, white, 0.015)
 			var swell: float = 0.4 + 0.6 * sin(_time * 0.22)
-			sample = _wind_lp * swell * 0.24 * _master_ambient_gain
+			sample = _wind_lp * swell * 0.22 * _master_ambient_gain
 		else:
-			# High alpine Zagros wind + wide rushing snowmelt mountain river + campfire crackle
 			_wind_lp = lerpf(_wind_lp, white, 0.018)
 			var alpine_swell: float = 0.45 + 0.55 * sin(_time * 0.28)
 			var wind: float = _wind_lp * alpine_swell * 0.26
 
-			# Fuller cascading mountain river (low rumble + frothy mid-band rush)
 			_stream_lp = lerpf(_stream_lp, white, 0.14)
 			_river_bp = lerpf(_river_bp, white, 0.032)
 			var rush_mod: float = 0.72 + 0.28 * sin(_time * 1.45 + sin(_time * 0.55))

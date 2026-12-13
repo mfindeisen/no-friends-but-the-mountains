@@ -1,6 +1,6 @@
 extends Node
 
-## Central narrative, inventory, and game-flow state for "no friends but the mountains".
+## Central narrative, inventory, settings, and Save/Load state for "no friends but the mountains".
 
 signal prologue_choice_made(choice: String)
 signal objective_changed(text: String)
@@ -9,7 +9,13 @@ signal movement_weight_changed(speed_multiplier: float)
 signal inventory_changed(items: Array[String])
 signal item_collected(item_id: String)
 signal inventory_toggled(open: bool)
+signal pause_toggled(open: bool)
 signal pixel_style_changed(mode: int)
+signal audio_settings_changed
+signal game_saved(message: String)
+
+const SETTINGS_PATH: String = "user://settings.cfg"
+const SAVE_PATH: String = "user://savegame.json"
 
 const ITEM_CATALOG: Dictionary = {
 	"kelim": {
@@ -42,7 +48,7 @@ const ITEM_CATALOG: Dictionary = {
 		"model": "res://assets/models/water_vessel.glb",
 		"cam_dist": 0.95,
 		"description": "Clear snowmelt drawn from the limestone brook. Cold enough to numb your fingers and wash the ash from your throat.",
-		"story_note": "Drawn at the clear mountain stream above the camp."
+		"story_note": "Drawn at the clear mountain river above the camp."
 	},
 	"nane_tiri": {
 		"name": "Warm nanê tîrî",
@@ -55,6 +61,7 @@ const ITEM_CATALOG: Dictionary = {
 }
 
 # Narrative flags defined in GEMINI.md
+var current_chapter: String = "prologue"
 var prologue_choice: String = "" # "kelim", "photograph", or "nothing"
 var prologue_completed: bool = false
 var talked_to_daye: bool = false
@@ -72,14 +79,26 @@ var inventory: Array[String] = []
 # Runtime UI / control state
 var is_dialogue_active: bool = false
 var is_inventory_open: bool = false
+var is_pause_open: bool = false
 var is_transitioning: bool = false
 var current_objective: String = ""
 var player_speed_multiplier: float = 1.0
+
+# Persistent User Settings (saved to user://settings.cfg)
+var master_volume: float = 0.85
+var music_volume: float = 0.80
+var ambience_volume: float = 0.85
 var pixel_style_mode: int = 0 # 0 = Cozy Pixel 360p, 1 = Retro 270p, 2 = Soft Miniature HD
+var fullscreen_enabled: bool = false
+var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
+
+# Save/Load transfer payload
+var _pending_load_data: Dictionary = {}
 
 
 func _ready() -> void:
 	_ensure_input_actions()
+	load_settings()
 
 
 func _ensure_input_actions() -> void:
@@ -112,7 +131,216 @@ func _ensure_input_actions() -> void:
 				InputMap.action_add_event(action_name, ev_log)
 
 
+# ------------------------------------------------------------------
+# PERSISTENT SETTINGS (Audio, Display, Style, Text Speed)
+# ------------------------------------------------------------------
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	master_volume = clampf(float(cfg.get_value("audio", "master", 0.85)), 0.0, 1.0)
+	music_volume = clampf(float(cfg.get_value("audio", "music", 0.80)), 0.0, 1.0)
+	ambience_volume = clampf(float(cfg.get_value("audio", "ambience", 0.85)), 0.0, 1.0)
+	pixel_style_mode = clampi(int(cfg.get_value("video", "pixel_style_mode", 0)), 0, 2)
+	fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", false))
+	text_speed_mode = clampi(int(cfg.get_value("gameplay", "text_speed_mode", 1)), 0, 2)
+	_apply_window_mode()
+	audio_settings_changed.emit()
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("audio", "master", master_volume)
+	cfg.set_value("audio", "music", music_volume)
+	cfg.set_value("audio", "ambience", ambience_volume)
+	cfg.set_value("video", "pixel_style_mode", pixel_style_mode)
+	cfg.set_value("video", "fullscreen", fullscreen_enabled)
+	cfg.set_value("gameplay", "text_speed_mode", text_speed_mode)
+	cfg.save(SETTINGS_PATH)
+
+
+func set_audio_volumes(master: float, music: float, ambience: float) -> void:
+	master_volume = clampf(master, 0.0, 1.0)
+	music_volume = clampf(music, 0.0, 1.0)
+	ambience_volume = clampf(ambience, 0.0, 1.0)
+	audio_settings_changed.emit()
+	save_settings()
+
+
+func set_fullscreen(enabled: bool) -> void:
+	fullscreen_enabled = enabled
+	_apply_window_mode()
+	save_settings()
+
+
+func _apply_window_mode() -> void:
+	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
+
+
+func cycle_text_speed() -> void:
+	text_speed_mode = (text_speed_mode + 1) % 3
+	save_settings()
+
+
+func get_text_speed_cps() -> float:
+	match text_speed_mode:
+		0:
+			return 30.0
+		2:
+			return 86.0
+		_:
+			return 48.0
+
+
+func get_text_speed_name() -> String:
+	match text_speed_mode:
+		0:
+			return "Gentle"
+		2:
+			return "Fast"
+		_:
+			return "Normal"
+
+
+func cycle_pixel_style() -> void:
+	pixel_style_mode = (pixel_style_mode + 1) % 3
+	pixel_style_changed.emit(pixel_style_mode)
+	save_settings()
+
+
+func get_pixel_style_name() -> String:
+	match pixel_style_mode:
+		0:
+			return "Cozy Pixel"
+		1:
+			return "Retro Pixel"
+		_:
+			return "Soft Miniature"
+
+
+# ------------------------------------------------------------------
+# SAVE & LOAD GAME (user://savegame.json)
+# ------------------------------------------------------------------
+func has_save_game() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func get_save_summary() -> Dictionary:
+	if not has_save_game():
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not (parsed is Dictionary):
+		return {}
+	var d: Dictionary = parsed
+	var chap: String = String(d.get("chapter", "prologue"))
+	var label: String = "Act I — The Ridge" if chap == "chapter1" else "Prologue — The Village"
+	return {
+		"chapter": chap,
+		"label": label,
+		"timestamp": String(d.get("timestamp", "")),
+	}
+
+
+func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = false) -> bool:
+	var dt: Dictionary = Time.get_datetime_dict_from_system()
+	var stamp: String = "%04d-%02d-%02d %02d:%02d" % [
+		int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1)),
+		int(dt.get("hour", 0)), int(dt.get("minute", 0))
+	]
+	var payload: Dictionary = {
+		"version": 1,
+		"chapter": current_chapter,
+		"timestamp": stamp,
+		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
+		"player_yaw": player_yaw,
+		"prologue_choice": prologue_choice,
+		"prologue_completed": prologue_completed,
+		"talked_to_daye": talked_to_daye,
+		"talked_to_sirin": talked_to_sirin,
+		"talked_to_rostem": talked_to_rostem,
+		"has_wood": has_wood,
+		"has_water": has_water,
+		"has_bread": has_bread,
+		"fire_restored": fire_restored,
+		"chapter1_completed": chapter1_completed,
+		"inventory": inventory.duplicate(),
+		"current_objective": current_objective,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		push_error("Failed to open save file for writing: " + SAVE_PATH)
+		return false
+	f.store_string(JSON.stringify(payload, "  "))
+	f.close()
+	if not silent:
+		game_saved.emit("Game saved  (%s)" % stamp)
+	return true
+
+
+func load_saved_game() -> bool:
+	if not has_save_game():
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not (parsed is Dictionary):
+		return false
+	var d: Dictionary = parsed
+
+	current_chapter = String(d.get("chapter", "prologue"))
+	prologue_choice = String(d.get("prologue_choice", ""))
+	prologue_completed = bool(d.get("prologue_completed", false))
+	talked_to_daye = bool(d.get("talked_to_daye", false))
+	talked_to_sirin = bool(d.get("talked_to_sirin", false))
+	talked_to_rostem = bool(d.get("talked_to_rostem", false))
+	has_wood = bool(d.get("has_wood", false))
+	has_water = bool(d.get("has_water", false))
+	has_bread = bool(d.get("has_bread", false))
+	fire_restored = bool(d.get("fire_restored", false))
+	chapter1_completed = bool(d.get("chapter1_completed", false))
+	current_objective = String(d.get("current_objective", ""))
+
+	inventory.clear()
+	var saved_inv: Variant = d.get("inventory", [])
+	if saved_inv is Array:
+		for item in saved_inv:
+			var s_id: String = String(item)
+			if ITEM_CATALOG.has(s_id) and not inventory.has(s_id):
+				inventory.append(s_id)
+
+	is_dialogue_active = false
+	is_inventory_open = false
+	is_pause_open = false
+	is_transitioning = false
+	if current_chapter == "prologue" and prologue_choice == "kelim":
+		player_speed_multiplier = 0.76
+	else:
+		player_speed_multiplier = 1.0
+
+	_pending_load_data = d
+	inventory_changed.emit(inventory)
+
+	var target_scene: String = "res://scenes/chapter1/Chapter1.tscn" if current_chapter == "chapter1" else "res://scenes/prologue/Prologue.tscn"
+	get_tree().change_scene_to_file(target_scene)
+	return true
+
+
+func has_pending_load() -> bool:
+	return not _pending_load_data.is_empty()
+
+
+func consume_pending_load() -> Dictionary:
+	var copy: Dictionary = _pending_load_data.duplicate(true)
+	_pending_load_data.clear()
+	return copy
+
+
+# ------------------------------------------------------------------
+# CHAPTER STATE & INVENTORY
+# ------------------------------------------------------------------
 func reset_prologue() -> void:
+	current_chapter = "prologue"
+	_pending_load_data.clear()
 	prologue_choice = ""
 	prologue_completed = false
 	talked_to_daye = false
@@ -126,6 +354,7 @@ func reset_prologue() -> void:
 	inventory.clear()
 	is_dialogue_active = false
 	is_inventory_open = false
+	is_pause_open = false
 	is_transitioning = false
 	player_speed_multiplier = 1.0
 	inventory_changed.emit(inventory)
@@ -133,6 +362,7 @@ func reset_prologue() -> void:
 
 
 func start_chapter1_state() -> void:
+	current_chapter = "chapter1"
 	talked_to_daye = false
 	talked_to_sirin = false
 	talked_to_rostem = false
@@ -143,8 +373,8 @@ func start_chapter1_state() -> void:
 	chapter1_completed = false
 	is_dialogue_active = false
 	is_inventory_open = false
+	is_pause_open = false
 	is_transitioning = false
-	# Weight from carrying the kelim eases once Avin reaches the camp and sets it down
 	set_movement_weight(1.0)
 	if prologue_choice == "kelim" and not has_item("kelim"):
 		add_item("kelim")
@@ -199,8 +429,11 @@ func set_dialogue_active(active: bool) -> void:
 	if is_dialogue_active == active:
 		return
 	is_dialogue_active = active
-	if active and is_inventory_open:
-		set_inventory_open(false)
+	if active:
+		if is_inventory_open:
+			set_inventory_open(false)
+		if is_pause_open:
+			set_pause_open(false)
 	dialogue_state_changed.emit(active)
 
 
@@ -208,7 +441,18 @@ func set_inventory_open(open: bool) -> void:
 	if is_inventory_open == open:
 		return
 	is_inventory_open = open
+	if open and is_pause_open:
+		set_pause_open(false)
 	inventory_toggled.emit(open)
+
+
+func set_pause_open(open: bool) -> void:
+	if is_pause_open == open:
+		return
+	is_pause_open = open
+	if open and is_inventory_open:
+		set_inventory_open(false)
+	pause_toggled.emit(open)
 
 
 func set_objective(text: String) -> void:
@@ -217,19 +461,4 @@ func set_objective(text: String) -> void:
 
 
 func can_player_move() -> bool:
-	return not is_dialogue_active and not is_inventory_open and not is_transitioning
-
-
-func cycle_pixel_style() -> void:
-	pixel_style_mode = (pixel_style_mode + 1) % 3
-	pixel_style_changed.emit(pixel_style_mode)
-
-
-func get_pixel_style_name() -> String:
-	match pixel_style_mode:
-		0:
-			return "Cozy Pixel"
-		1:
-			return "Retro Pixel"
-		_:
-			return "Soft Miniature"
+	return not is_dialogue_active and not is_inventory_open and not is_pause_open and not is_transitioning

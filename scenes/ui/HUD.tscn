@@ -103,14 +103,20 @@ text = ""
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -240.0
+offset_left = -380.0
 offset_bottom = 68.0
 grow_horizontal = 0
 mouse_filter = 2
 theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 24
 
-[node name="InventoryButton" type="Button" parent="TopRight"]
+[node name="Row" type="HBoxContainer" parent="TopRight"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+theme_override_constants/separation = 10
+
+[node name="InventoryButton" type="Button" parent="TopRight/Row"]
 layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
@@ -122,6 +128,19 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_invbtn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_invbtn_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_invbtn_hover")
 text = "[I]  Keepsakes (0)"
+
+[node name="MenuButton" type="Button" parent="TopRight/Row"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.92549, 0.898039, 0.839216, 1)
+theme_override_colors/font_hover_color = Color(0.94902, 0.662745, 0.231373, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_invbtn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_invbtn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_invbtn_hover")
+text = "[Esc]  Menu"
 
 [node name="BottomWhisper" type="MarginContainer" parent="."]
 anchors_preset = 7
@@ -195,7 +214,7 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -560.0
+offset_left = -680.0
 offset_top = -42.0
 grow_horizontal = 0
 grow_vertical = 0
@@ -207,5 +226,5 @@ theme_override_constants/margin_bottom = 14
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.72)
 theme_override_font_sizes/font_size = 13
-text = "WASD / Click Move   •   Shift Run   •   E Interact   •   I Keepsakes   •   P Style"
+text = "WASD / Click Move   •   Shift Run   •   E Interact   •   I Keepsakes   •   P Style   •   Esc Menu"
 horizontal_alignment = 2
