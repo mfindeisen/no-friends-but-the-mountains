@@ -19,8 +19,20 @@ const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.
 const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
 const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
-const LANTERN_SCENE: PackedScene = preload("res://assets/models/hanging_lantern.glb")
 const BRIDGE_SCENE: PackedScene = preload("res://assets/models/wooden_footbridge.glb")
+const BREAD_STATION_SCENE: PackedScene = preload("res://assets/models/kurdish_bread_station.glb")
+const TEA_TRAY_SCENE: PackedScene = preload("res://assets/models/kurdish_tea_tray.glb")
+const DAYE_BEDDING_SCENE: PackedScene = preload("res://assets/models/daye_bedding_cushions.glb")
+const DAYE_SIMPLE_BLANKET_SCENE: PackedScene = preload("res://assets/models/daye_simple_blanket.glb")
+const HANGING_KELIM_SCENE: PackedScene = preload("res://assets/models/hanging_kelim_rug.glb")
+const CIRA_LAMP_SCENE: PackedScene = preload("res://assets/models/kurdish_cira_lamp.glb")
+const TORCH_MESALE_SCENE: PackedScene = preload("res://assets/models/kurdish_torch_mesale.glb")
+const KUZE_JUGS_SCENE: PackedScene = preload("res://assets/models/copper_kuze_jugs.glb")
+const FLEEING_BUNDLES_SCENE: PackedScene = preload("res://assets/models/fleeing_bundles_suitcase.glb")
+const CAMP_TARP_SCENE: PackedScene = preload("res://assets/models/camp_tarp_shelter.glb")
+const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
+const SHRUB_THYME_SCENE: PackedScene = preload("res://assets/models/zagros_shrub_thyme.glb")
+const STONE_RUIN_SCENE: PackedScene = preload("res://assets/models/stone_ruin_arch.glb")
 
 const RIVER_SHADER: Shader = preload("res://assets/shaders/alpine_river.gdshader")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
@@ -39,6 +51,7 @@ const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable
 var _dying_ember_light: OmniLight3D = null
 var _revived_fire: FireEmitter = null
 var _caydan_steam: GPUParticles3D = null
+var _tea_tray_node: Node3D = null
 var _firewood_prop: Node3D = null
 var _firewood_zone: InteractableZone = null
 var _stream_zone: InteractableZone = null
@@ -337,16 +350,16 @@ func _build_camp_and_environment() -> void:
 	_caydan_steam.emitting = false
 	env_root.add_child(_caydan_steam)
 
-	# --- Northern Beru Dwarf Oak Grove & Far-Bank Oaks ---
+	# --- Northern Beru Dwarf Oak Grove & Far-Bank Oaks (mixed standard & windswept gnarled variants!) ---
 	var oak_spots: Array[Dictionary] = [
-		{"pos": Vector3(-3.8, ridge_y(-3.8, -12.8), -12.8),  "rot": 15.0,  "sc": Vector3(1.15, 1.15, 1.15), "blk": Vector3(0.9, 3.0, 0.9)},
-		{"pos": Vector3(1.8, ridge_y(1.8, -13.6), -13.6),    "rot": -42.0, "sc": Vector3(1.25, 1.2, 1.25),  "blk": Vector3(0.9, 3.0, 0.9)},
-		{"pos": Vector3(6.2, ridge_y(6.2, -11.4), -11.4),    "rot": 70.0,  "sc": Vector3(1.0, 1.05, 1.0),   "blk": Vector3(0.9, 3.0, 0.9)},
-		{"pos": Vector3(-18.2, ridge_y(-18.2, -9.5) + 1.4, -9.5), "rot": -25.0, "sc": Vector3(1.35, 1.3, 1.35), "blk": Vector3.ZERO},
-		{"pos": Vector3(-17.8, ridge_y(-17.8, 2.5) + 1.1, 2.5),   "rot": 48.0,  "sc": Vector3(1.25, 1.25, 1.25),"blk": Vector3.ZERO},
+		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(-3.8, ridge_y(-3.8, -12.8), -12.8),  "rot": 15.0,  "sc": Vector3(1.12, 1.12, 1.12), "blk": Vector3(0.9, 3.0, 0.9)},
+		{"scene": OAK_SCENE,         "pos": Vector3(1.8, ridge_y(1.8, -13.6), -13.6),    "rot": -42.0, "sc": Vector3(1.25, 1.2, 1.25),  "blk": Vector3(0.9, 3.0, 0.9)},
+		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(6.2, ridge_y(6.2, -11.4), -11.4),    "rot": 70.0,  "sc": Vector3(1.05, 1.08, 1.05), "blk": Vector3(0.9, 3.0, 0.9)},
+		{"scene": OAK_SCENE,         "pos": Vector3(-18.2, ridge_y(-18.2, -9.5) + 1.4, -9.5), "rot": -25.0, "sc": Vector3(1.35, 1.3, 1.35), "blk": Vector3.ZERO},
+		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(-17.8, ridge_y(-17.8, 2.5) + 1.1, 2.5),   "rot": 48.0,  "sc": Vector3(1.25, 1.25, 1.25),"blk": Vector3.ZERO},
 	]
 	for op in oak_spots:
-		var oak_inst: Node3D = _place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"], op["blk"])
+		var oak_inst: Node3D = _place_prop(op["scene"], op["pos"], op["rot"], op["sc"], op["blk"])
 		_sway_nodes.append(oak_inst)
 
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
@@ -395,48 +408,101 @@ func _build_camp_and_environment() -> void:
 
 
 func _build_cozy_ridge_details() -> void:
-	# Arched wooden storybook footbridge spanning the rushing Zagros mountain river!
+	# Rustic shepherd timber footbridge spanning the rushing Zagros snowmelt river
 	_place_prop(BRIDGE_SCENE, Vector3(-12.6, ridge_y(-12.6, 1.5) + 0.35, 1.5), 4.0, Vector3(1.05, 1.05, 1.05))
 
-	# Warm cozy hanging lanterns beside Daye's shelter & near the river bridge
-	var lanterns: Array[Dictionary] = [
-		{"pos": Vector3(-3.8, ridge_y(-3.8, 5.2), 5.2),  "rot": -45.0, "energy": 2.4},
-		{"pos": Vector3(-8.4, ridge_y(-8.4, 2.8), 2.8),  "rot": 180.0, "energy": 2.0},
-		{"pos": Vector3(8.8, ridge_y(8.8, -0.5), -0.5),  "rot": -90.0, "energy": 1.6},
-	]
-	for ls in lanterns:
-		_place_prop(LANTERN_SCENE, ls["pos"], ls["rot"])
-		var lt := OmniLight3D.new()
-		lt.light_color = Color("#FFBE5C")
-		lt.light_energy = ls["energy"]
-		lt.omni_range = 7.5
-		lt.position = ls["pos"] + Vector3(0.0, 1.65, 0.0)
-		env_root.add_child(lt)
+	# === ISLAND 1 OF "ZERBRECHLICHE WÄRME": Dayê's Makeshift Sanctuary (1988 Plausible!) ===
+	# Reflects Avin's actual Prologue choice: ornate kelîm bedding ONLY if Avin carried the kelîm uphill;
+	# otherwise a humble weathered wool refugee blanket (and no tembûr carried up during flight).
+	var bedding_scene: PackedScene = DAYE_BEDDING_SCENE if GameState.prologue_choice == "kelim" else DAYE_SIMPLE_BLANKET_SCENE
+	_place_prop(bedding_scene, Vector3(-5.15, ridge_y(-5.15, 3.85), 3.85), -132.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(-6.45, ridge_y(-6.45, 3.05), 3.05), -68.0, Vector3(1.0, 1.0, 1.0))
+	# Traditional brass & glass çira kerosene lamp set on the stone beside Dayê's lean-to
+	_place_prop(CIRA_LAMP_SCENE, Vector3(-4.15, ridge_y(-4.15, 4.35), 4.35), 25.0, Vector3(1.1, 1.1, 1.1))
+	var daye_lamp_lt := OmniLight3D.new()
+	daye_lamp_lt.name = "DayeCiraWarmth"
+	daye_lamp_lt.light_color = Color("#FFAA4A")
+	daye_lamp_lt.light_energy = 1.65
+	daye_lamp_lt.omni_range = 5.8
+	daye_lamp_lt.position = Vector3(-4.15, ridge_y(-4.15, 4.35) + 0.52, 4.35)
+	env_root.add_child(daye_lamp_lt)
 
-	# Lush stylized grass & herb tufts tucked beside rocks, shelter, oaks, and riverbanks
-	var tuft_pts: Array[Vector2] = [
+	# === ISLAND 2 OF "ZERBRECHLICHE WÄRME": Xaltîka Şîrîn's Campfire Hearth ===
+	# Unlit iron sêl & wooden kneading board with raw dough; tea tray appears once the fire is restored!
+	_place_prop(BREAD_STATION_SCENE, Vector3(2.85, ridge_y(2.85, 2.55), 2.55), -145.0, Vector3(1.08, 1.08, 1.08))
+	_tea_tray_node = _place_prop(TEA_TRAY_SCENE, Vector3(1.92, ridge_y(1.92, 3.28), 3.28), 22.0, Vector3(1.12, 1.12, 1.12))
+	_tea_tray_node.visible = GameState.fire_restored
+	# Copper & earthen kûze water jugs beside the hearth & river bank
+	_place_prop(KUZE_JUGS_SCENE, Vector3(3.75, ridge_y(3.75, 1.85), 1.85), -45.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(KUZE_JUGS_SCENE, Vector3(-7.45, ridge_y(-7.45, -5.85), -5.85), 55.0, Vector3(0.95, 0.95, 0.95))
+	# Traditional brass çira oil lamp resting beside the campfire stones
+	_place_prop(CIRA_LAMP_SCENE, Vector3(0.92, ridge_y(0.92, 2.68), 2.68), -18.0, Vector3(1.05, 1.05, 1.05))
+	var hearth_cira_lt := OmniLight3D.new()
+	hearth_cira_lt.light_color = Color("#FFAE4E")
+	hearth_cira_lt.light_energy = 1.25
+	hearth_cira_lt.omni_range = 4.6
+	hearth_cira_lt.position = Vector3(0.92, ridge_y(0.92, 2.68) + 0.50, 2.68)
+	env_root.add_child(hearth_cira_lt)
+
+	# === QUIET SOLIDARITY IN EXILE: Neighboring Refugee Shelter & Hardy High-Alpine Zagros Terrain ===
+	_place_prop(CAMP_TARP_SCENE, Vector3(7.1, ridge_y(7.1, -7.8), -7.8), -32.0, Vector3(1.0, 1.0, 1.0), Vector3(3.0, 1.9, 2.0))
+	_place_prop(HANGING_KELIM_SCENE, Vector3(8.55, ridge_y(8.55, -7.3), -7.3), -122.0, Vector3(1.0, 1.0, 1.0))
+	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(6.2, ridge_y(6.2, -6.2), -6.2), 38.0, Vector3(1.0, 1.0, 1.0))
+	# Old weathered shepherd stone walls & hardy windswept berû oak (no valley pomegranate trees or village fountains up here!)
+	_place_prop(STONE_RUIN_SCENE, Vector3(10.0, ridge_y(10.0, -5.8), -5.8), -108.0, Vector3(1.08, 1.08, 1.08), Vector3(1.8, 1.2, 1.2))
+	_place_prop(STONE_RUIN_SCENE, Vector3(7.4, ridge_y(7.4, 8.2), 8.2), 28.0, Vector3(1.05, 1.0, 1.05), Vector3(1.8, 1.2, 1.2))
+	_place_prop(ROCK_SCENE, Vector3(-8.4, ridge_y(-8.4, 5.2), 5.2), 34.0, Vector3(1.15, 1.05, 1.10), Vector3(1.4, 1.4, 1.4))
+	var south_oak: Node3D = _place_prop(GNARLED_OAK_SCENE, Vector3(-5.2, ridge_y(-5.2, 9.4), 9.4), 45.0, Vector3(0.92, 0.92, 0.92))
+	_sway_nodes.append(south_oak)
+
+	# === AUTHENTIC 1988 RIDGE LIGHTING: Hand-Wrapped Kurdish Torches (meşale) & Oil Lamps (çira) — ZERO Street Lanterns! ===
+	var torch_spots: Array[Dictionary] = [
+		{"pos": Vector3(-8.55, ridge_y(-8.55, 2.75), 2.75), "rot": 24.0,  "energy": 2.1},
+		{"pos": Vector3(5.35, ridge_y(5.35, -6.35), -6.35), "rot": -38.0, "energy": 1.85},
+	]
+	for ts in torch_spots:
+		_place_prop(TORCH_MESALE_SCENE, ts["pos"], ts["rot"])
+		var tf := FIRE_SCENE.instantiate() as FireEmitter
+		tf.position = ts["pos"] + Vector3(0.0, 1.48, 0.0)
+		tf.base_energy = ts["energy"]
+		tf.light_range = 6.2
+		tf.fire_scale = 0.17
+		tf.cast_shadows = false
+		env_root.add_child(tf)
+
+	# Additional portable brass çira oil lamp resting on a stone near Mam Rostem's cliff lookout
+	var rostem_cira_pos := Vector3(9.45, ridge_y(9.45, -0.75), -0.75)
+	_place_prop(CIRA_LAMP_SCENE, rostem_cira_pos, -40.0, Vector3(1.05, 1.05, 1.05))
+	var rostem_cira_lt := OmniLight3D.new()
+	rostem_cira_lt.light_color = Color("#FFAA4A")
+	rostem_cira_lt.light_energy = 1.15
+	rostem_cira_lt.omni_range = 4.5
+	rostem_cira_lt.position = rostem_cira_pos + Vector3(0.0, 0.48, 0.0)
+	env_root.add_child(rostem_cira_lt)
+
+	# Grounded Zagros highland thyme shrubs & weathered mountain grass tufts (dignified alpine flora)
+	var flora_pts: Array[Vector2] = [
 		Vector2(-7.8, 4.8), Vector2(-6.5, 6.4), Vector2(-3.2, 6.2), Vector2(3.4, 5.8),
 		Vector2(6.5, 3.8), Vector2(9.2, 2.4), Vector2(10.5, -5.2), Vector2(6.8, -8.5),
 		Vector2(2.4, -10.5), Vector2(-2.5, -11.2), Vector2(-5.5, -9.8), Vector2(-8.0, -8.5),
 		Vector2(-8.2, -3.5), Vector2(-8.3, 0.2), Vector2(-8.1, 6.8), Vector2(0.5, -6.2),
 		Vector2(-4.2, -2.8), Vector2(5.2, -2.5),
 	]
-	for i in range(tuft_pts.size()):
-		var pt: Vector2 = tuft_pts[i]
-		var s: float = 0.85 + float(i % 4) * 0.18
-		var t_inst: Node3D = _place_prop(TUFT_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
+	for i in range(flora_pts.size()):
+		var pt: Vector2 = flora_pts[i]
+		var s: float = 0.82 + float(i % 4) * 0.16
+		var f_scene: PackedScene = SHRUB_THYME_SCENE if (i % 2 == 0) else TUFT_SCENE
+		var t_inst: Node3D = _place_prop(f_scene, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
 		_sway_nodes.append(t_inst)
 
-	# Colorful Zagros mountain wildflowers (saffron, wild poppy, alpine blue, cream)
+	# Sparse resilient mountain wildflowers tucked near water & rocks (delicate contrast, never loud)
 	var flower_pts: Array[Vector2] = [
-		Vector2(-7.2, 5.5), Vector2(-3.6, 4.4), Vector2(4.2, 4.8), Vector2(8.2, 1.2),
-		Vector2(9.8, -3.8), Vector2(4.8, -9.2), Vector2(-1.2, -10.4), Vector2(-4.8, -11.6),
-		Vector2(-7.8, -5.2), Vector2(-8.0, -1.2), Vector2(-7.6, 3.6), Vector2(-1.8, 7.2),
-		Vector2(2.6, 7.6), Vector2(-5.2, -5.5),
+		Vector2(-7.2, 5.5), Vector2(4.2, 4.8), Vector2(-1.2, -10.4),
+		Vector2(-7.8, -5.2), Vector2(-7.6, 3.6), Vector2(2.6, 7.6),
 	]
 	for i in range(flower_pts.size()):
 		var pt: Vector2 = flower_pts[i]
-		var s: float = 0.95 + float(i % 3) * 0.18
+		var s: float = 0.88 + float(i % 3) * 0.14
 		var f_inst: Node3D = _place_prop(FLOWER_SCENE, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 59), Vector3(s, s, s))
 		_sway_nodes.append(f_inst)
 
@@ -914,6 +980,8 @@ func _ignite_campfire() -> void:
 		_revived_fire.set_process(true)
 	if _caydan_steam != null:
 		_caydan_steam.emitting = true
+	if _tea_tray_node != null:
+		_tea_tray_node.visible = true
 	AudioManager.set_chapter1_mix(0.85, 0.72)
 
 

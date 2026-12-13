@@ -22,7 +22,19 @@ const KELIM_SCENE: PackedScene = preload("res://assets/models/kelim_rolled.glb")
 const PHOTO_SCENE: PackedScene = preload("res://assets/models/family_photo.glb")
 const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
 const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
-const LANTERN_SCENE: PackedScene = preload("res://assets/models/hanging_lantern.glb")
+const TORCH_MESALE_SCENE: PackedScene = preload("res://assets/models/kurdish_torch_mesale.glb")
+const HANGING_KELIM_SCENE: PackedScene = preload("res://assets/models/hanging_kelim_rug.glb")
+const CIRA_LAMP_SCENE: PackedScene = preload("res://assets/models/kurdish_cira_lamp.glb")
+const TEMBUR_SCENE: PackedScene = preload("res://assets/models/kurdish_tembur.glb")
+const KUZE_JUGS_SCENE: PackedScene = preload("res://assets/models/copper_kuze_jugs.glb")
+const STONE_KANI_SCENE: PackedScene = preload("res://assets/models/stone_kani_fountain.glb")
+const WOODEN_LADDER_SCENE: PackedScene = preload("res://assets/models/kurdish_wooden_ladder.glb")
+const DRIED_POM_SCENE: PackedScene = preload("res://assets/models/dried_pomegranates_peppers.glb")
+const FLEEING_BUNDLES_SCENE: PackedScene = preload("res://assets/models/fleeing_bundles_suitcase.glb")
+const POM_TREE_SCENE: PackedScene = preload("res://assets/models/zagros_pomegranate_tree.glb")
+const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
+const SHRUB_THYME_SCENE: PackedScene = preload("res://assets/models/zagros_shrub_thyme.glb")
+const STONE_RUIN_SCENE: PackedScene = preload("res://assets/models/stone_ruin_arch.glb")
 
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVillager.tscn")
@@ -362,42 +374,99 @@ func _build_village_props() -> void:
 
 
 func _build_cozy_village_details() -> void:
-	# Warm glowing porch/trail lanterns lending handcrafted miniature heart
-	var lantern_spots: Array[Dictionary] = [
-		{"pos": Vector3(-3.3, slope_y(6.1), 6.1),   "rot": 12.0,  "energy": 2.4},
-		{"pos": Vector3(3.8, slope_y(-5.0), -5.0),  "rot": 185.0, "energy": 2.2},
-		{"pos": Vector3(-3.8, slope_y(-18.0), -18.0),"rot": 10.0, "energy": 2.0},
-		{"pos": Vector3(3.6, slope_y(-38.5), -38.5),"rot": 190.0, "energy": 1.8},
+	# --- Authentic Kurdish Village Life ("Zerbrechliche Wärme": deeply lived-in home interrupted in 1988) ---
+	# 1. Family Courtyard: glowing çira oil lamp beside doorstep keepsakes, leaning tembûr, hanging kelîm, dried pomegranates & courtyard pomegranate tree
+	_place_prop(CIRA_LAMP_SCENE, Vector3(-3.45, slope_y(4.35), 4.35), 25.0, Vector3(1.15, 1.15, 1.15))
+	_place_prop(TEMBUR_SCENE, Vector3(-4.15, slope_y(5.55), 5.55), 78.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(KUZE_JUGS_SCENE, Vector3(2.95, slope_y(6.75), 6.75), -35.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(DRIED_POM_SCENE, Vector3(-3.85, slope_y(3.35) + 0.65, 3.35), 90.0, Vector3(0.95, 0.95, 0.95))
+	_place_prop(DRIED_POM_SCENE, Vector3(4.35, slope_y(6.15) + 0.45, 6.15), -82.0, Vector3(0.95, 0.95, 0.95))
+	var pom_courtyard: Node3D = _place_prop(POM_TREE_SCENE, Vector3(4.2, slope_y(8.0), 8.0), 32.0, Vector3(1.05, 1.05, 1.05))
+	_sway_nodes.append(pom_courtyard)
+
+	# 2. Hanging woven Kurdish kelîm rugs draped over village balconies & walls
+	_place_prop(HANGING_KELIM_SCENE, Vector3(-3.92, slope_y(4.5) + 1.55, 4.5), 90.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(HANGING_KELIM_SCENE, Vector3(4.45, slope_y(-2.8) + 1.45, -2.8), -86.0, Vector3(1.0, 1.0, 1.0))
+	_place_prop(HANGING_KELIM_SCENE, Vector3(-4.55, slope_y(-12.5) + 1.50, -12.5), 86.0, Vector3(1.05, 1.05, 1.05))
+
+	# 3. Arched carved limestone village spring (kanî) with copper jugs & soft oil lamp along the lower alley
+	_place_prop(STONE_KANI_SCENE, Vector3(4.35, slope_y(0.25), 0.25), -84.0, Vector3(1.0, 1.0, 1.0), Vector3(1.4, 1.6, 1.8))
+	_place_prop(KUZE_JUGS_SCENE, Vector3(3.65, slope_y(1.15), 1.15), 40.0, Vector3(0.95, 0.95, 0.95))
+	_place_prop(CIRA_LAMP_SCENE, Vector3(3.95, slope_y(0.25) + 0.50, 0.25), -40.0, Vector3(1.05, 1.05, 1.05))
+	var kani_lt := OmniLight3D.new()
+	kani_lt.light_color = Color("#FFAE48")
+	kani_lt.light_energy = 1.65
+	kani_lt.omni_range = 6.2
+	kani_lt.position = Vector3(3.75, slope_y(0.25) + 0.95, 0.25)
+	env_root.add_child(kani_lt)
+
+	# 4. Hand-hewn Hawraman wooden roof ladders leaning against terraced mudbrick houses
+	_place_prop(WOODEN_LADDER_SCENE, Vector3(-4.65, slope_y(-3.2), -3.2), 92.0, Vector3(1.0, 1.05, 1.0))
+	_place_prop(WOODEN_LADDER_SCENE, Vector3(4.55, slope_y(-10.4), -10.4), -92.0, Vector3(0.98, 1.0, 0.98))
+	_place_prop(WOODEN_LADDER_SCENE, Vector3(-4.55, slope_y(-20.8), -20.8), 88.0, Vector3(1.02, 1.08, 1.02))
+
+	# 5. Heartbreaking 1988 evacuation storytelling: hurriedly dropped suitcases & tied bohçe bundles along the alley
+	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(2.85, slope_y(-6.8), -6.8), -42.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(-2.95, slope_y(-17.8), -17.8), 55.0, Vector3(1.0, 1.0, 1.0))
+	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(2.75, slope_y(-30.5), -30.5), -110.0, Vector3(0.98, 0.98, 0.98))
+	var pom_alley: Node3D = _place_prop(POM_TREE_SCENE, Vector3(-4.7, slope_y(-8.0), -8.0), -45.0, Vector3(0.95, 0.95, 0.95))
+	_sway_nodes.append(pom_alley)
+
+	# 6. Weathered shepherd stone ruins & windswept gnarled berû oaks framing the stark rocky mountain pass
+	_place_prop(STONE_RUIN_SCENE, Vector3(-4.8, slope_y(-37.5), -37.5), 18.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(STONE_RUIN_SCENE, Vector3(5.0, slope_y(-47.5), -47.5), -158.0, Vector3(1.15, 1.1, 1.15))
+	var pass_oak_l: Node3D = _place_prop(GNARLED_OAK_SCENE, Vector3(-5.8, slope_y(-43.5), -43.5), 24.0, Vector3(1.15, 1.15, 1.15))
+	var pass_oak_r: Node3D = _place_prop(GNARLED_OAK_SCENE, Vector3(6.2, slope_y(-53.0), -53.0), -135.0, Vector3(1.25, 1.2, 1.25))
+	_sway_nodes.append(pass_oak_l)
+	_sway_nodes.append(pass_oak_r)
+
+	# Authentic 1988 Kurdish night lighting: traditional brass çira oil lamps on dry-stone walls
+	# and a hand-wrapped oak torch (meşale) by the upper alley — zero fairytale street-lamp posts,
+	# and the rocky pass (z < -36) remains exposed & dark beneath the helicopter searchlight!
+	var cira_wall_spots: Array[Dictionary] = [
+		{"pos": Vector3(-4.15, slope_y(-8.5) + 0.72, -8.5),   "rot": 20.0,  "energy": 1.35},
+		{"pos": Vector3(4.15, slope_y(-16.1) + 0.72, -16.1),  "rot": -35.0, "energy": 1.30},
 	]
-	for ls in lantern_spots:
-		_place_prop(LANTERN_SCENE, ls["pos"], ls["rot"])
+	for cs in cira_wall_spots:
+		_place_prop(CIRA_LAMP_SCENE, cs["pos"], cs["rot"], Vector3(1.1, 1.1, 1.1))
 		var lt := OmniLight3D.new()
-		lt.light_color = Color("#FFBE5C")
-		lt.light_energy = ls["energy"]
-		lt.omni_range = 7.2
-		lt.position = ls["pos"] + Vector3(0.0, 1.65, 0.0)
+		lt.light_color = Color("#FFA43E")
+		lt.light_energy = cs["energy"]
+		lt.omni_range = 5.4
+		lt.position = cs["pos"] + Vector3(0.0, 0.48, 0.0)
 		env_root.add_child(lt)
 
-	# Cozy grass tufts & wildflower clusters nestled beside stone walls & mountain pass rocks
-	var tuft_coords: Array[Vector2] = [
-		Vector2(-3.6, 8.8), Vector2(3.6, 8.6), Vector2(4.0, 3.8),
-		Vector2(-4.1, -1.8), Vector2(4.0, -7.2), Vector2(-4.0, -15.5),
-		Vector2(4.1, -23.0), Vector2(-4.2, -34.5), Vector2(4.3, -41.0),
+	# Burning Kurdish pine/oak torch (meşale) in stacked stones near the alley bottleneck
+	var torch_pos := Vector3(3.45, slope_y(-25.6), -25.6)
+	_place_prop(TORCH_MESALE_SCENE, torch_pos, -18.0, Vector3(1.0, 1.0, 1.0))
+	var torch_fire := FIRE_SCENE.instantiate() as FireEmitter
+	torch_fire.position = torch_pos + Vector3(0.0, 1.48, 0.0)
+	torch_fire.base_energy = 2.4
+	torch_fire.light_range = 7.0
+	torch_fire.fire_scale = 0.20
+	torch_fire.cast_shadows = false
+	fires_root.add_child(torch_fire)
+
+	# Grounded muted Zagros highland thyme shrubs & sparse wild grass tufts beside dry-stone walls & pass
+	var shrub_coords: Array[Vector2] = [
+		Vector2(-3.6, 8.8), Vector2(3.8, 3.8), Vector2(-4.1, -1.8),
+		Vector2(4.0, -14.5), Vector2(-4.2, -34.5), Vector2(4.3, -41.0),
 		Vector2(-4.5, -49.0), Vector2(4.2, -52.5), Vector2(-3.8, -55.5),
 	]
-	for i in range(tuft_coords.size()):
-		var c: Vector2 = tuft_coords[i]
+	for i in range(shrub_coords.size()):
+		var c: Vector2 = shrub_coords[i]
 		var sc: float = 0.85 + float(i % 3) * 0.22
-		var t_inst: Node3D = _place_prop(TUFT_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
+		var sh_scene: PackedScene = SHRUB_THYME_SCENE if (i % 2 == 0) else TUFT_SCENE
+		var t_inst: Node3D = _place_prop(sh_scene, Vector3(c.x, slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
 		_sway_nodes.append(t_inst)
 
+	# Restrained wildflowers only in the home courtyard & mountain pass edge
 	var flower_coords: Array[Vector2] = [
-		Vector2(-3.4, 7.6), Vector2(3.3, 4.6), Vector2(-4.2, -36.0),
-		Vector2(4.1, -43.0), Vector2(-3.9, -51.5), Vector2(3.8, -54.5),
+		Vector2(-3.4, 7.6), Vector2(3.4, 4.6), Vector2(-3.9, -51.5), Vector2(3.8, -54.5),
 	]
 	for i in range(flower_coords.size()):
 		var c: Vector2 = flower_coords[i]
-		var f_inst: Node3D = _place_prop(FLOWER_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 63), Vector3(1.1, 1.1, 1.1))
+		var f_inst: Node3D = _place_prop(FLOWER_SCENE, Vector3(c.x, slope_y(c.y), c.y), float(i * 63), Vector3(0.95, 0.95, 0.95))
 		_sway_nodes.append(f_inst)
 
 

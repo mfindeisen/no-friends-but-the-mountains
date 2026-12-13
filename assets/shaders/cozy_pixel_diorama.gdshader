@@ -52,10 +52,14 @@ void fragment() {
 		col = mix(col, acc, clamp(blur_px, 0.0, 0.85));
 	}
 
-	// Cozy warm shadow lift & gentle saturation boost for storybook charm
+	// "Zerbrechliche Wärme" (Bittersweet Hearth) split-toning:
+	// Cool misty slate-blue shadows for Zagros cold & tragedy, warm amber-gold highlights for fire, cira & textiles.
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(vec3(luma), col, 1.12);
-	col += vec3(warm_tint * 0.55, warm_tint * 0.28, -warm_tint * 0.15) * (1.0 - luma * 0.65);
+	col = mix(vec3(luma), col, 1.04);
+	float shadow_w = clamp(1.0 - luma * 1.45, 0.0, 1.0);
+	float high_w = smoothstep(0.32, 0.92, luma);
+	col += vec3(-0.014, -0.002, 0.026) * shadow_w;
+	col += vec3(warm_tint * 0.65, warm_tint * 0.30, -warm_tint * 0.22) * high_w;
 
 	// Subtle ordered Bayer dithering & cozy color quantization when pixel mode is active
 	if (pixel_enabled > 0.5) {
