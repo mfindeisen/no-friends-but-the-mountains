@@ -351,7 +351,7 @@ func _build_searchlight() -> void:
 func _build_fleeing_villagers() -> void:
 	var paths: Array[Dictionary] = [
 		{
-			"speed": 2.9,
+			"speed": 4.3,
 			"pts": PackedVector3Array([
 				Vector3(1.6, slope_y(-3.0), -3.0),
 				Vector3(1.2, slope_y(-18.0), -18.0),
@@ -361,7 +361,7 @@ func _build_fleeing_villagers() -> void:
 			])
 		},
 		{
-			"speed": 2.5,
+			"speed": 3.8,
 			"pts": PackedVector3Array([
 				Vector3(-1.4, slope_y(-14.0), -14.0),
 				Vector3(1.9, slope_y(-27.0), -27.0),
@@ -370,7 +370,7 @@ func _build_fleeing_villagers() -> void:
 			])
 		},
 		{
-			"speed": 3.1,
+			"speed": 4.6,
 			"pts": PackedVector3Array([
 				Vector3(0.5, slope_y(-32.0), -32.0),
 				Vector3(-1.2, slope_y(-46.0), -46.0),

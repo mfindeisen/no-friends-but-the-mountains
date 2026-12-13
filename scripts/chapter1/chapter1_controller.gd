@@ -39,6 +39,7 @@ var _stream_zone: InteractableZone = null
 var _daye_zone: InteractableZone = null
 var _sirin_zone: InteractableZone = null
 var _rostem_zone: InteractableZone = null
+var _npc_animators: Array[HumanoidAnimator] = []
 var _ember_time: float = 0.0
 
 
@@ -52,7 +53,7 @@ func _ready() -> void:
 	_build_npcs_and_interactables()
 
 	avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
-	avin.carried_kelim.visible = false
+	avin.set_carrying_kelim(false)
 	avin.set_camera(camera_rig.camera)
 	camera_rig.set_target(avin)
 
@@ -445,6 +446,16 @@ func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: 
 	return zone
 
 
+func _attach_npc_animator(npc_node: Node3D, style: String) -> void:
+	var anim := HumanoidAnimator.new()
+	anim.name = "NpcAnimator"
+	anim.npc_idle_style = style
+	npc_node.add_child(anim)
+	anim.bind_to_model(npc_node)
+	anim.set_look_target(avin)
+	_npc_animators.append(anim)
+
+
 func _build_npcs_and_interactables() -> void:
 	# 1. Daye seated under the shelter
 	var daye_pos := Vector3(-5.2, ridge_y(-5.2, 3.6), 3.6)
@@ -453,6 +464,7 @@ func _build_npcs_and_interactables() -> void:
 	daye.position = daye_pos
 	daye.rotation_degrees.y = -132.0
 	npcs_root.add_child(daye)
+	_attach_npc_animator(daye, "daye")
 	_daye_zone = _add_interact_zone("DayeZone", daye_pos + Vector3(0.9, 0.9, -0.5), 2.3, "Speak with Dayê", false, _on_interact_daye)
 
 	# 2. Xaltika Sirin by the campfire ring & caydan
@@ -462,6 +474,7 @@ func _build_npcs_and_interactables() -> void:
 	sirin.position = sirin_pos
 	sirin.rotation_degrees.y = 48.0
 	npcs_root.add_child(sirin)
+	_attach_npc_animator(sirin, "sirin")
 	_sirin_zone = _add_interact_zone("SirinZone", sirin_pos + Vector3(-0.6, 0.9, 0.5), 2.5, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
 	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the canyon
@@ -471,6 +484,7 @@ func _build_npcs_and_interactables() -> void:
 	rostem.position = rostem_pos
 	rostem.rotation_degrees.y = -82.0
 	npcs_root.add_child(rostem)
+	_attach_npc_animator(rostem, "rostem")
 	_rostem_zone = _add_interact_zone("RostemZone", rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
 
 	# 4. Dry beru oak firewood bundle
@@ -486,6 +500,8 @@ func _process(delta: float) -> void:
 	_ember_time += delta
 	if _dying_ember_light != null and _dying_ember_light.visible:
 		_dying_ember_light.light_energy = 0.65 + 0.25 * sin(_ember_time * 4.5)
+	for anim in _npc_animators:
+		anim.update_npc_idle(delta)
 
 
 func _on_opening_card_finished() -> void:

@@ -91,6 +91,7 @@ func _ensure_input_actions() -> void:
 		"choice_2": [KEY_2],
 		"choice_3": [KEY_3],
 		"inventory": [KEY_I, KEY_TAB],
+		"sprint": [KEY_SHIFT],
 	}
 	for action_name in bindings.keys():
 		if not InputMap.has_action(action_name):

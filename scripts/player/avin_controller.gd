@@ -1,34 +1,49 @@
 extends CharacterBody3D
 class_name AvinController
 
-## Player controller for Avin: camera-relative WASD/Arrow movement,
-## Click-to-Move via ground raycast, subtle walk motion, carried kelim visual,
-## and contextual interaction detection.
+## Player controller for Avin: camera-relative WASD/Arrow Walk & Shift Run,
+## Click-to-Move (single click = walk, double-click or far click = run),
+## articulated biomechanical limb animation, carried kelim pose, and interactions.
 
 signal nearest_interactable_changed(interactable: Node)
 
-@export var base_move_speed: float = 4.4
-@export var rotation_speed: float = 9.0
+@export var walk_speed: float = 2.85
+@export var run_speed: float = 5.35
+@export var rotation_speed: float = 10.0
 @export var gravity: float = 18.0
 @export var click_arrival_radius: float = 0.35
+@export var click_run_distance: float = 4.6
 
 @onready var visual_root: Node3D = $VisualRoot
+@onready var avin_model: Node3D = $VisualRoot/AvinModel
 @onready var carried_kelim: Node3D = $VisualRoot/CarriedKelim
 @onready var interact_area: Area3D = $InteractArea
 
+var _animator: HumanoidAnimator = null
 var _camera: Camera3D = null
 var _has_click_target: bool = false
 var _click_target: Vector3 = Vector3.ZERO
+var _click_wants_run: bool = false
+var _last_click_ms: int = 0
 var _click_marker: MeshInstance3D = null
 
-var _walk_cycle: float = 0.0
-var _step_timer: float = 0.0
 var _nearby_interactables: Array[Node] = []
 var _current_interactable: Node = null
 
 
 func _ready() -> void:
-	carried_kelim.visible = GameState.prologue_choice == "kelim"
+	_animator = HumanoidAnimator.new()
+	_animator.name = "HumanoidAnimator"
+	_animator.walk_ref_speed = walk_speed
+	_animator.run_ref_speed = run_speed
+	add_child(_animator)
+	_animator.bind_to_model(avin_model)
+	_animator.footstep_triggered.connect(_on_footstep_triggered)
+
+	var holding_kelim: bool = (GameState.prologue_choice == "kelim")
+	carried_kelim.visible = holding_kelim
+	_animator.carrying_right_shoulder = holding_kelim
+
 	GameState.prologue_choice_made.connect(_on_prologue_choice_made)
 	GameState.dialogue_state_changed.connect(_on_dialogue_state_changed)
 	GameState.inventory_toggled.connect(_on_dialogue_state_changed)
@@ -39,6 +54,16 @@ func _ready() -> void:
 
 func set_camera(cam: Camera3D) -> void:
 	_camera = cam
+
+
+func set_carrying_kelim(carrying: bool) -> void:
+	carried_kelim.visible = carrying
+	if _animator != null:
+		_animator.carrying_right_shoulder = carrying
+
+
+func _on_footstep_triggered() -> void:
+	AudioManager.play_footstep()
 
 
 func _create_click_marker() -> void:
@@ -62,7 +87,7 @@ func _create_click_marker() -> void:
 
 
 func _on_prologue_choice_made(choice: String) -> void:
-	carried_kelim.visible = (choice == "kelim")
+	set_carrying_kelim(choice == "kelim")
 
 
 func _on_dialogue_state_changed(active: bool) -> void:
@@ -73,6 +98,7 @@ func _on_dialogue_state_changed(active: bool) -> void:
 
 func _clear_click_target() -> void:
 	_has_click_target = false
+	_click_wants_run = false
 	if _click_marker != null:
 		_click_marker.visible = false
 
@@ -100,14 +126,20 @@ func _try_click_to_move(screen_pos: Vector2) -> void:
 		return
 	var origin: Vector3 = cam.project_ray_origin(screen_pos)
 	var dir: Vector3 = cam.project_ray_normal(screen_pos)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 120.0)
-	query.collision_mask = 1 # Ground / walkable terrain layer
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 140.0)
+	query.collision_mask = 1
 	query.exclude = [get_rid()]
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
+	var now_ms: int = Time.get_ticks_msec()
+	var is_double_click: bool = (now_ms - _last_click_ms) < 360
+	_last_click_ms = now_ms
+
 	_click_target = hit["position"]
 	_has_click_target = true
+	var dist: float = global_position.distance_to(_click_target)
+	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
 	_click_marker.global_position = _click_target + Vector3(0.0, 0.06, 0.0)
 	_click_marker.visible = true
 
@@ -119,41 +151,40 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.5
 
 	var move_dir: Vector3 = Vector3.ZERO
+	var wants_run: bool = false
 
 	if GameState.can_player_move():
 		var input_vec: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		if input_vec.length() > 0.05:
 			_clear_click_target()
 			move_dir = _camera_relative_dir(input_vec)
+			wants_run = Input.is_action_pressed("sprint")
 		elif _has_click_target:
 			var to_target: Vector3 = _click_target - global_position
 			to_target.y = 0.0
-			if to_target.length() <= click_arrival_radius:
+			var dist_left: float = to_target.length()
+			if dist_left <= click_arrival_radius:
 				_clear_click_target()
 			else:
-				move_dir = to_target.normalized()
+				move_dir = to_target / dist_left
+				# Decelerate naturally from run to walk in the final 1.4 meters
+				wants_run = _click_wants_run and dist_left > 1.4
 
-	var speed: float = base_move_speed * GameState.player_speed_multiplier
-	velocity.x = lerpf(velocity.x, move_dir.x * speed, clampf(delta * 10.0, 0.0, 1.0))
-	velocity.z = lerpf(velocity.z, move_dir.z * speed, clampf(delta * 10.0, 0.0, 1.0))
+	var target_base: float = run_speed if wants_run else walk_speed
+	var speed: float = target_base * GameState.player_speed_multiplier
+	var accel: float = 10.5 if move_dir.length() > 0.05 else 12.0
+	velocity.x = lerpf(velocity.x, move_dir.x * speed, clampf(delta * accel, 0.0, 1.0))
+	velocity.z = lerpf(velocity.z, move_dir.z * speed, clampf(delta * accel, 0.0, 1.0))
 
 	move_and_slide()
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
-	if horiz_speed > 0.15:
+	if horiz_speed > 0.12:
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(delta * rotation_speed, 0.0, 1.0))
-		_walk_cycle += delta * (7.2 if GameState.player_speed_multiplier > 0.9 else 5.6)
-		visual_root.position.y = absf(sin(_walk_cycle)) * 0.055
-		visual_root.rotation.z = sin(_walk_cycle) * 0.032
-		_step_timer -= delta
-		if _step_timer <= 0.0:
-			AudioManager.play_footstep()
-			_step_timer = 0.36 if GameState.player_speed_multiplier > 0.9 else 0.46
-	else:
-		visual_root.position.y = lerpf(visual_root.position.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		visual_root.rotation.z = lerpf(visual_root.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		_step_timer = 0.08
+
+	if _animator != null:
+		_animator.update_locomotion(delta, horiz_speed, wants_run)
 
 	_refresh_nearest_interactable()
 
