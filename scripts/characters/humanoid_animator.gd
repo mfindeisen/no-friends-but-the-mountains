@@ -541,6 +541,9 @@ func update_npc_idle(delta: float) -> void:
 			"rostem":
 				_torso.rotation.x = breath * 0.016 - react_wave * 0.07
 				_torso.rotation.y = sin(_idle_time * 0.42) * 0.05
+			"hesen":
+				_torso.rotation.x = -0.04 + sin(_idle_time * 1.15) * 0.032 - react_wave * 0.09
+				_torso.rotation.z = sin(_idle_time * 0.72) * 0.028
 			_:
 				_torso.rotation.x = breath * 0.018
 
@@ -561,6 +564,11 @@ func update_npc_idle(delta: float) -> void:
 			_shoulder_r.rotation.x = react_wave * 0.26
 		if _forearm_r != null:
 			_forearm_r.rotation.x = 0.22 + react_wave * 0.48
+	elif npc_idle_style == "hesen":
+		if _shoulder_r != null:
+			_shoulder_r.rotation.x = sin(_idle_time * 1.15) * 0.05 + react_wave * 0.36
+		if _forearm_r != null:
+			_forearm_r.rotation.x = 0.20 + react_wave * 0.56
 
 	# Gentle warm gaze tracking toward Avin when she approaches within 5.5m
 	if _head != null and _rig_owner != null:

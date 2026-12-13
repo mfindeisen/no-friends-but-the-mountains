@@ -8,6 +8,9 @@ class_name Chapter1Controller
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
 const ROSTEM_SCENE: PackedScene = preload("res://assets/models/mam_rostem.glb")
+const HESEN_SCENE: PackedScene = preload("res://assets/models/bapir_hesen.glb")
+const CEHTER_SCENE: PackedScene = preload("res://assets/models/cehter_thyme_bundle.glb")
+const TIZBI_SCENE: PackedScene = preload("res://assets/models/carved_tizbi.glb")
 const SHELTER_SCENE: PackedScene = preload("res://assets/models/lean_to_shelter.glb")
 const CAMPFIRE_SCENE: PackedScene = preload("res://assets/models/campfire_caydan.glb")
 const FIREWOOD_SCENE: PackedScene = preload("res://assets/models/firewood_bundle.glb")
@@ -38,6 +41,8 @@ const RIVER_SHADER: Shader = preload("res://assets/shaders/alpine_river.gdshader
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var overcast_sun: DirectionalLight3D = $OvercastSun
 @onready var avin: AvinController = $Avin
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var dialogue_box: DialogueController = $DialogueBox
@@ -54,17 +59,24 @@ var _caydan_steam: GPUParticles3D = null
 var _tea_tray_node: Node3D = null
 var _firewood_prop: Node3D = null
 var _firewood_zone: InteractableZone = null
+var _cehter_prop: Node3D = null
+var _cehter_zone: InteractableZone = null
+var _tizbi_prop: Node3D = null
+var _tizbi_zone: InteractableZone = null
 var _stream_zone: InteractableZone = null
 var _daye_zone: InteractableZone = null
 var _sirin_zone: InteractableZone = null
 var _rostem_zone: InteractableZone = null
+var _hesen_zone: InteractableZone = null
 var _npc_animators: Array[HumanoidAnimator] = []
 var _daye_animator: HumanoidAnimator = null
 var _sirin_animator: HumanoidAnimator = null
 var _rostem_animator: HumanoidAnimator = null
+var _hesen_animator: HumanoidAnimator = null
 var _daye_pos: Vector3 = Vector3.ZERO
 var _sirin_pos: Vector3 = Vector3.ZERO
 var _rostem_pos: Vector3 = Vector3.ZERO
+var _hesen_pos: Vector3 = Vector3.ZERO
 var _sway_nodes: Array[Node3D] = []
 var _ember_time: float = 0.0
 
@@ -121,12 +133,24 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 			_firewood_prop.visible = false
 		if _firewood_zone != null:
 			_firewood_zone.available = false
+	if GameState.has_thyme or GameState.has_tea:
+		if _cehter_prop != null:
+			_cehter_prop.visible = false
+		if _cehter_zone != null:
+			_cehter_zone.available = false
+	if GameState.has_tizbi:
+		if _tizbi_prop != null:
+			_tizbi_prop.visible = false
+		if _tizbi_zone != null:
+			_tizbi_zone.available = false
 	if GameState.has_water and _stream_zone != null:
 		_stream_zone.available = false
 	if GameState.fire_restored:
 		_ignite_campfire()
 	else:
 		AudioManager.set_chapter1_mix(0.08, 0.75)
+	if GameState.ridge_dusk_alert:
+		_shift_to_dusk_atmosphere(true)
 
 	if GameState.current_objective != "":
 		GameState.set_objective(GameState.current_objective)
@@ -138,28 +162,33 @@ func _on_save_requested() -> void:
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
 
 
-## Stepped Zagros limestone ridge height profile with a wide carved western river gorge.
+## Stepped Zagros limestone ridge height profile with a wide carved western river gorge
+## and a walkable elevated West Terrace across the shepherd's wooden footbridge.
 static func ridge_y(x: float, z: float) -> float:
-	# Elevated northern beru oak terrace
+	# Elevated northern beru oak terrace (east side)
 	var north_rise: float = clampf((-z - 5.0) / 10.5, 0.0, 1.0) * 1.55
 	# Wide carved alpine river gorge centered along x = -12.6
 	var dx_river: float = absf(x - (-12.6))
 	var river_cut: float = 0.0
-	if dx_river < 4.8:
-		var t: float = 1.0 - (dx_river / 4.8)
+	if dx_river < 4.4:
+		var t: float = 1.0 - (dx_river / 4.4)
 		river_cut = -1.25 * (t * t * (3.0 - 2.0 * t))
-	return north_rise + river_cut
+	# Gentle scenic west-bank mossy limestone terrace beyond x < -16.4
+	var west_terrace: float = 0.0
+	if x < -16.4:
+		west_terrace = clampf((-16.4 - x) / 6.8, 0.0, 1.0) * 0.65
+	return north_rise * (0.45 if x < -15.5 else 1.0) + river_cut + west_terrace
 
 
 func _build_ridge_terrain() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var x_min: float = -30.0
+	var x_min: float = -36.0
 	var x_max: float = 26.0
 	var z_min: float = -28.0
 	var z_max: float = 20.0
-	var cols: int = 44
+	var cols: int = 52
 	var rows: int = 38
 
 	var verts: Array[Vector3] = []
@@ -174,9 +203,9 @@ func _build_ridge_terrain() -> void:
 			# Steep eastern canyon drop-off past x > 14.0
 			if vx > 14.0:
 				vy -= (vx - 14.0) * 1.65
-			# Steep western cliff wall rising beyond the far bank of the river (x < -16.8)
-			if vx < -16.8:
-				vy += (-16.8 - vx) * 1.05
+			# Steep western cliff wall rising beyond the explorable west terrace (x < -24.2)
+			if vx < -24.2:
+				vy += (-24.2 - vx) * 1.05
 			# Rugged northern rocky ridge rising behind the beru grove
 			if vz < -17.5:
 				vy += (-17.5 - vz) * 0.72
@@ -247,12 +276,25 @@ func _build_ridge_terrain() -> void:
 
 
 func _build_ridge_boundaries() -> void:
-	# Keep Avin safely on the walkable ledge & right up to the rocky bank of the rushing river
+	# Keep Avin safely on the east camp ridge, across the wooden footbridge (z = 0.2..2.8),
+	# and along the explorable western mossy limestone terrace!
 	var bounds: Array[Dictionary] = [
-		{"pos": Vector3(13.6, 3.0, -3.0),  "size": Vector3(1.0, 10.0, 36.0)},
-		{"pos": Vector3(-9.2, 3.0, -3.0),  "size": Vector3(1.0, 10.0, 36.0)}, # River bank safety edge
-		{"pos": Vector3(0.0, 3.0, -17.0),  "size": Vector3(32.0, 10.0, 1.0)},
-		{"pos": Vector3(0.0, 3.0, 11.5),   "size": Vector3(32.0, 10.0, 1.0)},
+		{"pos": Vector3(13.6, 3.0, -3.0),   "size": Vector3(1.0, 10.0, 36.0)},  # East cliff drop
+		{"pos": Vector3(0.0, 3.0, -17.0),   "size": Vector3(32.0, 10.0, 1.0)},  # North ridge wall
+		{"pos": Vector3(0.0, 3.0, 11.5),    "size": Vector3(32.0, 10.0, 1.0)},  # South ridge edge
+		# East riverbank safety wall — split cleanly around the wooden footbridge opening (z = 0.2..2.8)!
+		{"pos": Vector3(-9.2, 3.0, -8.9),   "size": Vector3(0.8, 10.0, 18.2)},
+		{"pos": Vector3(-9.2, 3.0, 7.6),    "size": Vector3(0.8, 10.0, 9.6)},
+		# West riverbank safety wall — split cleanly around the west bridge landing (z = 0.2..2.8)!
+		{"pos": Vector3(-16.0, 3.0, -8.9),  "size": Vector3(0.8, 10.0, 18.2)},
+		{"pos": Vector3(-16.0, 3.0, 7.6),   "size": Vector3(0.8, 10.0, 9.6)},
+		# Wooden footbridge side safety railings so Avin cannot fall into the gorge while crossing
+		{"pos": Vector3(-12.6, 2.2, 0.12),  "size": Vector3(7.4, 5.0, 0.35)},
+		{"pos": Vector3(-12.6, 2.2, 2.88),  "size": Vector3(7.4, 5.0, 0.35)},
+		# Outer West Terrace bounds (x = -23.6, z = -9.6 .. +8.0)
+		{"pos": Vector3(-23.6, 3.0, -0.8),  "size": Vector3(1.0, 10.0, 20.0)},
+		{"pos": Vector3(-19.8, 3.0, -9.8),  "size": Vector3(9.0, 10.0, 1.0)},
+		{"pos": Vector3(-19.8, 3.0, 8.2),   "size": Vector3(9.0, 10.0, 1.0)},
 	]
 	for b in bounds:
 		var sb := StaticBody3D.new()
@@ -265,6 +307,26 @@ func _build_ridge_boundaries() -> void:
 		cs.shape = box
 		sb.add_child(cs)
 		env_root.add_child(sb)
+
+	# Solid walkable wooden footbridge collision deck (layer 1 = walkable & click-to-move!)
+	var deck_body := StaticBody3D.new()
+	deck_body.name = "WoodenFootbridgeDeck"
+	deck_body.collision_layer = 1
+	deck_body.collision_mask = 0
+	var segs: Array[Dictionary] = [
+		{"pos": Vector3(-10.1, 0.24, 1.5), "size": Vector3(3.4, 0.24, 2.55), "rot_z": -8.0},
+		{"pos": Vector3(-12.6, 0.44, 1.5), "size": Vector3(2.8, 0.24, 2.55), "rot_z": 0.0},
+		{"pos": Vector3(-15.1, 0.24, 1.5), "size": Vector3(3.4, 0.24, 2.55), "rot_z": 8.0},
+	]
+	for seg in segs:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = seg["size"]
+		cs.shape = box
+		cs.position = seg["pos"]
+		cs.rotation_degrees.z = seg["rot_z"]
+		deck_body.add_child(cs)
+	env_root.add_child(deck_body)
 
 
 func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, sc: Vector3 = Vector3.ONE, blocker: Vector3 = Vector3.ZERO) -> Node3D:
@@ -355,8 +417,8 @@ func _build_camp_and_environment() -> void:
 		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(-3.8, ridge_y(-3.8, -12.8), -12.8),  "rot": 15.0,  "sc": Vector3(1.12, 1.12, 1.12), "blk": Vector3(0.9, 3.0, 0.9)},
 		{"scene": OAK_SCENE,         "pos": Vector3(1.8, ridge_y(1.8, -13.6), -13.6),    "rot": -42.0, "sc": Vector3(1.25, 1.2, 1.25),  "blk": Vector3(0.9, 3.0, 0.9)},
 		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(6.2, ridge_y(6.2, -11.4), -11.4),    "rot": 70.0,  "sc": Vector3(1.05, 1.08, 1.05), "blk": Vector3(0.9, 3.0, 0.9)},
-		{"scene": OAK_SCENE,         "pos": Vector3(-18.2, ridge_y(-18.2, -9.5) + 1.4, -9.5), "rot": -25.0, "sc": Vector3(1.35, 1.3, 1.35), "blk": Vector3.ZERO},
-		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(-17.8, ridge_y(-17.8, 2.5) + 1.1, 2.5),   "rot": 48.0,  "sc": Vector3(1.25, 1.25, 1.25),"blk": Vector3.ZERO},
+		{"scene": OAK_SCENE,         "pos": Vector3(-23.2, ridge_y(-23.2, -7.8), -7.8), "rot": -25.0, "sc": Vector3(1.25, 1.2, 1.25), "blk": Vector3(1.0, 3.0, 1.0)},
+		{"scene": GNARLED_OAK_SCENE, "pos": Vector3(-22.8, ridge_y(-22.8, 6.2), 6.2),   "rot": 48.0,  "sc": Vector3(1.18, 1.18, 1.18),"blk": Vector3(1.0, 3.0, 1.0)},
 	]
 	for op in oak_spots:
 		var oak_inst: Node3D = _place_prop(op["scene"], op["pos"], op["rot"], op["sc"], op["blk"])
@@ -470,6 +532,17 @@ func _build_cozy_ridge_details() -> void:
 		tf.cast_shadows = false
 		env_root.add_child(tf)
 
+	# === WEST BANK TERRACE (Across the Footbridge): Wild Cehter Thyme, Shepherd's Ruin & Tizbî Keepsake ===
+	# Old mossy shepherd's dry-stone ruin with the carved olive-wood tizbî tucked on its stones
+	_place_prop(STONE_RUIN_SCENE, Vector3(-21.2, ridge_y(-21.2, -5.4), -5.4), 52.0, Vector3(1.12, 1.12, 1.12), Vector3(1.8, 1.2, 1.2))
+	_tizbi_prop = _place_prop(TIZBI_SCENE, Vector3(-20.15, ridge_y(-20.15, -4.85) + 0.06, -4.85), 35.0, Vector3(1.45, 1.45, 1.45))
+	# Wild Zagros mountain thyme (cehter) growing among mossy stones south of the bridge landing
+	_cehter_prop = _place_prop(CEHTER_SCENE, Vector3(-20.2, ridge_y(-20.2, 4.4), 4.4), 22.0, Vector3(1.45, 1.45, 1.45))
+	_place_prop(SHRUB_THYME_SCENE, Vector3(-20.9, ridge_y(-20.9, 4.9), 4.9), -30.0, Vector3(1.1, 1.1, 1.1))
+	_place_prop(SHRUB_THYME_SCENE, Vector3(-19.5, ridge_y(-19.5, 5.2), 5.2), 68.0, Vector3(0.95, 0.95, 0.95))
+	_place_prop(SHRUB_THYME_SCENE, Vector3(-18.6, ridge_y(-18.6, -2.6), -2.6), 115.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(ROCK_SCENE, Vector3(-22.2, ridge_y(-22.2, 0.4), 0.4), -24.0, Vector3(1.3, 1.2, 1.2), Vector3(1.6, 1.4, 1.4))
+
 	# Additional portable brass çira oil lamp resting on a stone near Mam Rostem's cliff lookout
 	var rostem_cira_pos := Vector3(9.45, ridge_y(9.45, -0.75), -0.75)
 	_place_prop(CIRA_LAMP_SCENE, rostem_cira_pos, -40.0, Vector3(1.05, 1.05, 1.05))
@@ -516,6 +589,8 @@ func _build_cozy_ridge_details() -> void:
 		[Vector2(2.8, 1.0), Vector2(5.4, 0.2), Vector2(8.2, -0.8), Vector2(10.2, -1.4)], # Fire -> Mam Rostem
 		[Vector2(1.4, -0.2), Vector2(1.2, -3.4), Vector2(1.0, -6.8), Vector2(0.9, -9.6)], # Fire -> Beru oaks
 		[Vector2(-2.4, 2.0), Vector2(-5.2, 1.8), Vector2(-7.6, 1.6)], # Camp -> Footbridge
+		[Vector2(-17.4, 1.8), Vector2(-18.8, 3.0), Vector2(-19.6, 4.0)], # West Bridge -> Cehter thyme
+		[Vector2(-17.6, 0.4), Vector2(-18.8, -1.8), Vector2(-19.8, -4.0)], # West Bridge -> Shepherd ruin
 		[Vector2(-5.0, -1.5), Vector2(-6.6, -4.0), Vector2(-7.6, -6.0)], # Camp -> River kneeling bank
 	]
 	var rng := RandomNumberGenerator.new()
@@ -786,13 +861,31 @@ func _build_npcs_and_interactables() -> void:
 	_rostem_animator = _attach_npc_animator(rostem, "rostem")
 	_rostem_zone = _add_interact_zone("RostemZone", _rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
 
-	# 4. Dry beru oak firewood bundle
+	# 4. Bapîr Hesen seated beneath the neighboring refugee tarp shelter (dengbêj storyteller)
+	_hesen_pos = Vector3(6.95, ridge_y(6.95, -7.25), -7.25)
+	var hesen := HESEN_SCENE.instantiate() as Node3D
+	hesen.name = "BapirHesen"
+	hesen.position = _hesen_pos
+	hesen.rotation_degrees.y = 148.0
+	npcs_root.add_child(hesen)
+	_hesen_animator = _attach_npc_animator(hesen, "hesen")
+	_hesen_zone = _add_interact_zone("HesenZone", _hesen_pos + Vector3(-0.6, 0.9, 0.9), 2.5, "Speak with Bapîr Hesen", false, _on_interact_hesen)
+
+	# 5. Dry beru oak firewood bundle
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
 	_firewood_zone = _add_interact_zone("FirewoodZone", wood_pos + Vector3(0.0, 0.6, 0.0), 2.2, "Gather dry berû firewood", true, _on_gather_firewood)
 
-	# 5. Optional wide rushing mountain river bank interaction
+	# 6. Optional wide rushing mountain river bank interaction
 	var stream_pos := Vector3(-8.2, ridge_y(-8.2, -6.5), -6.5)
 	_stream_zone = _add_interact_zone("StreamZone", stream_pos + Vector3(0.0, 0.7, 0.0), 2.5, "Kneel by the mountain river", true, _on_interact_stream)
+
+	# 7. West Bank Terrace: Wild Zagros mountain thyme (cehter) for mountain tea
+	var cehter_pos := Vector3(-20.2, ridge_y(-20.2, 4.4), 4.4)
+	_cehter_zone = _add_interact_zone("CehterZone", cehter_pos + Vector3(0.0, 0.6, 0.0), 2.3, "Gather wild mountain thyme (cehter)", true, _on_gather_cehter)
+
+	# 8. West Bank Terrace: Shepherd's olive-wood prayer beads (tizbî) in the mossy stone ruin
+	var tizbi_pos := Vector3(-20.15, ridge_y(-20.15, -4.85), -4.85)
+	_tizbi_zone = _add_interact_zone("TizbiZone", tizbi_pos + Vector3(0.0, 0.6, 0.0), 2.3, "Examine the weathered prayer beads (tizbî)", true, _on_find_tizbi)
 
 
 func _process(delta: float) -> void:
@@ -834,12 +927,18 @@ func _on_interact_daye() -> void:
 				dialogue_box.start_dialogue("daye_first_photograph")
 			_:
 				dialogue_box.start_dialogue("daye_first_nothing")
-	elif GameState.has_bread and not GameState.chapter1_completed:
+	elif GameState.has_bread and not GameState.daye_fed:
+		GameState.daye_fed = true
 		avin.play_interaction("offer_warmth", _daye_pos, true, false)
-		if GameState.has_water:
+		if GameState.has_tea:
+			dialogue_box.start_dialogue("daye_bring_bread_and_tea")
+		elif GameState.has_water:
 			dialogue_box.start_dialogue("daye_bring_bread_and_water")
 		else:
 			dialogue_box.start_dialogue("daye_bring_bread")
+	elif GameState.daye_fed:
+		avin.play_interaction("kneel_listen", _daye_pos, true, false)
+		dialogue_box.start_dialogue("daye_after_fed")
 	else:
 		avin.play_interaction("kneel_listen", _daye_pos, true, false)
 		dialogue_box.start_dialogue("daye_waiting")
@@ -851,11 +950,33 @@ func _on_interact_sirin() -> void:
 		_sirin_animator.trigger_npc_acknowledge(1.4)
 
 	if GameState.fire_restored:
+		if GameState.has_thyme and not GameState.has_tea:
+			var fire_ring_pos := Vector3(1.8, ridge_y(1.8, 2.2), 2.2)
+			avin.play_interaction(
+				"offer_warmth",
+				fire_ring_pos,
+				false,
+				true,
+				func() -> void:
+					GameState.has_thyme = false
+					GameState.remove_item("cehter_thyme")
+					GameState.has_tea = true
+					GameState.add_item("mountain_tea")
+					AudioManager.play_choice_chime()
+					GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
+				func() -> void:
+					dialogue_box.start_dialogue("sirin_brew_mountain_tea")
+			)
+			return
 		avin.play_interaction("greet_talk", _sirin_pos, false, false)
-		dialogue_box.start_dialogue("sirin_after_bread")
+		if GameState.has_tea:
+			dialogue_box.start_dialogue("sirin_after_all")
+		else:
+			dialogue_box.start_dialogue("sirin_after_bread")
 		return
 	if GameState.has_wood:
 		var fire_ring_pos := Vector3(1.8, ridge_y(1.8, 2.2), 2.2)
+		var also_brew_tea: bool = GameState.has_thyme
 		avin.play_interaction(
 			"tend_fire",
 			fire_ring_pos,
@@ -868,10 +989,18 @@ func _on_interact_sirin() -> void:
 				GameState.remove_item("firewood")
 				GameState.has_bread = true
 				GameState.add_item("nane_tiri")
+				if also_brew_tea:
+					GameState.has_thyme = false
+					GameState.remove_item("cehter_thyme")
+					GameState.has_tea = true
+					GameState.add_item("mountain_tea")
 				AudioManager.play_choice_chime()
 				GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
 			func() -> void:
-				dialogue_box.start_dialogue("sirin_fire_restored")
+				if also_brew_tea:
+					dialogue_box.start_dialogue("sirin_fire_and_tea")
+				else:
+					dialogue_box.start_dialogue("sirin_fire_restored")
 		)
 		return
 	avin.play_interaction("greet_talk", _sirin_pos, false, false)
@@ -887,11 +1016,73 @@ func _on_interact_rostem() -> void:
 	if _rostem_animator != null:
 		_rostem_animator.trigger_npc_acknowledge(1.3)
 	avin.play_interaction("greet_talk", _rostem_pos, false, false)
-	if not GameState.talked_to_rostem:
+	if GameState.ridge_dusk_alert and not GameState.chapter1_completed:
+		dialogue_box.start_dialogue("mam_rostem_dusk_warning")
+	elif not GameState.talked_to_rostem:
 		GameState.talked_to_rostem = true
 		dialogue_box.start_dialogue("mam_rostem_first")
 	else:
 		dialogue_box.start_dialogue("mam_rostem_repeat")
+
+
+func _on_interact_hesen() -> void:
+	hud.hide_interact_prompt()
+	if _hesen_animator != null:
+		_hesen_animator.trigger_npc_acknowledge(1.4)
+	if (GameState.has_tea or GameState.has_bread) and not GameState.shared_with_hesen:
+		GameState.shared_with_hesen = true
+		GameState.talked_to_hesen = true
+		avin.play_interaction("offer_warmth", _hesen_pos, true, false)
+		AudioManager.play_choice_chime()
+		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+		dialogue_box.start_dialogue("bapir_hesen_share")
+	elif not GameState.talked_to_hesen:
+		GameState.talked_to_hesen = true
+		avin.play_interaction("kneel_listen", _hesen_pos, true, false)
+		dialogue_box.start_dialogue("bapir_hesen_first")
+	else:
+		avin.play_interaction("kneel_listen", _hesen_pos, true, false)
+		dialogue_box.start_dialogue("bapir_hesen_repeat")
+
+
+func _on_gather_cehter() -> void:
+	hud.hide_interact_prompt()
+	var cehter_pos := Vector3(-20.2, ridge_y(-20.2, 4.4), 4.4)
+	avin.play_interaction(
+		"pickup_gentle",
+		cehter_pos,
+		false,
+		true,
+		func() -> void:
+			GameState.has_thyme = true
+			GameState.add_item("cehter_thyme")
+			AudioManager.play_choice_chime()
+			if _cehter_prop != null:
+				_cehter_prop.visible = false
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
+		func() -> void:
+			dialogue_box.start_dialogue("gather_cehter")
+	)
+
+
+func _on_find_tizbi() -> void:
+	hud.hide_interact_prompt()
+	var tizbi_pos := Vector3(-20.15, ridge_y(-20.15, -4.85), -4.85)
+	avin.play_interaction(
+		"pickup_gentle",
+		tizbi_pos,
+		false,
+		true,
+		func() -> void:
+			GameState.has_tizbi = true
+			GameState.add_item("tizbi")
+			AudioManager.play_choice_chime()
+			if _tizbi_prop != null:
+				_tizbi_prop.visible = false
+			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
+		func() -> void:
+			dialogue_box.start_dialogue("find_tizbi")
+	)
 
 
 func _on_gather_firewood() -> void:
@@ -985,6 +1176,32 @@ func _ignite_campfire() -> void:
 	AudioManager.set_chapter1_mix(0.85, 0.72)
 
 
+func _shift_to_dusk_atmosphere(instant: bool = false) -> void:
+	# Deepen the alpine overcast sky toward cool late-afternoon twilight as truck dust rises below,
+	# making the campfire, meşale torches, and brass çira lamps glow with fragile hearth warmth!
+	if world_env == null or world_env.environment == null:
+		return
+	var env: Environment = world_env.environment
+	var target_amb := Color(0.42, 0.48, 0.58, 1.0)
+	var target_fog := Color(0.42, 0.47, 0.56, 1.0)
+	var target_sun := Color(0.76, 0.72, 0.68, 1.0)
+	if instant:
+		env.ambient_light_color = target_amb
+		env.ambient_light_energy = 0.52
+		env.fog_light_color = target_fog
+		if overcast_sun != null:
+			overcast_sun.light_color = target_sun
+			overcast_sun.light_energy = 0.82
+		return
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(env, "ambient_light_color", target_amb, 3.8)
+	tw.tween_property(env, "ambient_light_energy", 0.52, 3.8)
+	tw.tween_property(env, "fog_light_color", target_fog, 3.8)
+	if overcast_sun != null:
+		tw.tween_property(overcast_sun, "light_color", target_sun, 3.8)
+		tw.tween_property(overcast_sun, "light_energy", 0.82, 3.8)
+
+
 func _on_dialogue_finished(node_id: String) -> void:
 	avin.release_interaction_hold()
 	match node_id:
@@ -997,12 +1214,24 @@ func _on_dialogue_finished(node_id: String) -> void:
 			else:
 				GameState.set_objective("Speak with Xaltîka Şîrîn beside the campfire and çaydan.")
 		"sirin_need_wood":
-			GameState.set_objective("Gather dry oak firewood beneath the northern berû trees.")
+			GameState.set_objective("Gather dry berû wood up north — or cross the footbridge for wild cehter thyme.")
 		"gather_wood":
 			GameState.set_objective("Return the dry firewood to Xaltîka Şîrîn at the campfire.")
-		"sirin_fire_restored":
-			GameState.set_objective("Bring the warm nanê tîrî back to Dayê under the shelter.")
-		"daye_bring_bread", "daye_bring_bread_and_water":
+		"sirin_fire_restored", "sirin_fire_and_tea":
+			GameState.set_objective("Bring warm nanê tîrî to Dayê — or share warmth with Bapîr Hesen.")
+		"sirin_brew_mountain_tea":
+			if not GameState.daye_fed:
+				GameState.set_objective("Bring warm nanê tîrî and çayê çiyayê back to Dayê.")
+			elif not GameState.shared_with_hesen:
+				GameState.set_objective("Share warm çayê çiyayê with Bapîr Hesen — or join Mam Rostem at the cliff.")
+		"daye_bring_bread", "daye_bring_bread_and_water", "daye_bring_bread_and_tea":
+			if not GameState.ridge_dusk_alert:
+				GameState.ridge_dusk_alert = true
+				_shift_to_dusk_atmosphere(false)
+				GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+				hud.show_whisper("Mam Rostem", "#8E9683", "Avîn—come to the eastern cliff edge when you can. Dust is rising on the valley road below.", 6.5)
+				GameState.set_objective("Join Mam Rostem at the eastern cliff edge before dusk.")
+		"mam_rostem_dusk_group_reply", "mam_rostem_dusk_daye_reply":
 			chapter_transition.play_chapter1_ending()
 
 

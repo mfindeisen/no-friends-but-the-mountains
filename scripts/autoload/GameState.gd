@@ -58,6 +58,30 @@ const ITEM_CATALOG: Dictionary = {
 		"description": "Thin sheets of traditional flatbread baked over Xaltîka Şîrîn's revived embers and folded in clean linen to hold their warmth.",
 		"story_note": "Baked at the ridge campfire for Dayê."
 	},
+	"cehter_thyme": {
+		"name": "Wild Zagros cehter",
+		"kurdish": "cehter — Wild mountain thyme",
+		"model": "res://assets/models/cehter_thyme_bundle.glb",
+		"cam_dist": 0.95,
+		"description": "A fragrant sprig of silvery mountain thyme with dusty-lavender blossoms, gathered among mossy limestone on the far bank of the snowmelt river.",
+		"story_note": "Picked across the shepherd's footbridge for Xaltîka Şîrîn's çaydan."
+	},
+	"mountain_tea": {
+		"name": "Warm çayê çiyayê",
+		"kurdish": "çayê çiyayê — Mountain thyme tea",
+		"model": "res://assets/models/mountain_tea_cup.glb",
+		"cam_dist": 0.72,
+		"description": "Glowing amber black tea steeped with fresh Zagros cehter in a waisted îstîkan glass. Its warm herbal steam softens the mountain chill.",
+		"story_note": "Brewed over the revived campfire to share with Dayê and Bapîr Hesen."
+	},
+	"tizbi": {
+		"name": "Shepherd's Olive-Wood tizbî",
+		"kurdish": "tizbî — 33-bead olive-wood prayer beads",
+		"model": "res://assets/models/carved_tizbi.glb",
+		"cam_dist": 0.85,
+		"description": "Thirty-three hand-turned olive-wood beads polished smooth by decades of thumbprints, strung on worn crimson silk. Left behind in an old stone shelter long before 1988.",
+		"story_note": "Found tucked inside the mossy shepherd's ruin on the western terrace."
+	},
 }
 
 # Narrative flags defined in GEMINI.md
@@ -67,10 +91,17 @@ var prologue_completed: bool = false
 var talked_to_daye: bool = false
 var talked_to_sirin: bool = false
 var talked_to_rostem: bool = false
+var talked_to_hesen: bool = false
+var shared_with_hesen: bool = false
 var has_wood: bool = false
 var has_water: bool = false
+var has_thyme: bool = false
+var has_tea: bool = false
+var has_tizbi: bool = false
 var has_bread: bool = false
 var fire_restored: bool = false
+var daye_fed: bool = false
+var ridge_dusk_alert: bool = false
 var chapter1_completed: bool = false
 
 # Keepsakes & Supplies inventory
@@ -260,10 +291,17 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"talked_to_daye": talked_to_daye,
 		"talked_to_sirin": talked_to_sirin,
 		"talked_to_rostem": talked_to_rostem,
+		"talked_to_hesen": talked_to_hesen,
+		"shared_with_hesen": shared_with_hesen,
 		"has_wood": has_wood,
 		"has_water": has_water,
+		"has_thyme": has_thyme,
+		"has_tea": has_tea,
+		"has_tizbi": has_tizbi,
 		"has_bread": has_bread,
 		"fire_restored": fire_restored,
+		"daye_fed": daye_fed,
+		"ridge_dusk_alert": ridge_dusk_alert,
 		"chapter1_completed": chapter1_completed,
 		"inventory": inventory.duplicate(),
 		"current_objective": current_objective,
@@ -293,10 +331,17 @@ func load_saved_game() -> bool:
 	talked_to_daye = bool(d.get("talked_to_daye", false))
 	talked_to_sirin = bool(d.get("talked_to_sirin", false))
 	talked_to_rostem = bool(d.get("talked_to_rostem", false))
+	talked_to_hesen = bool(d.get("talked_to_hesen", false))
+	shared_with_hesen = bool(d.get("shared_with_hesen", false))
 	has_wood = bool(d.get("has_wood", false))
 	has_water = bool(d.get("has_water", false))
+	has_thyme = bool(d.get("has_thyme", false))
+	has_tea = bool(d.get("has_tea", false))
+	has_tizbi = bool(d.get("has_tizbi", false))
 	has_bread = bool(d.get("has_bread", false))
 	fire_restored = bool(d.get("fire_restored", false))
+	daye_fed = bool(d.get("daye_fed", false))
+	ridge_dusk_alert = bool(d.get("ridge_dusk_alert", false))
 	chapter1_completed = bool(d.get("chapter1_completed", false))
 	current_objective = String(d.get("current_objective", ""))
 
@@ -346,10 +391,17 @@ func reset_prologue() -> void:
 	talked_to_daye = false
 	talked_to_sirin = false
 	talked_to_rostem = false
+	talked_to_hesen = false
+	shared_with_hesen = false
 	has_wood = false
 	has_water = false
+	has_thyme = false
+	has_tea = false
+	has_tizbi = false
 	has_bread = false
 	fire_restored = false
+	daye_fed = false
+	ridge_dusk_alert = false
 	chapter1_completed = false
 	inventory.clear()
 	is_dialogue_active = false
@@ -366,10 +418,17 @@ func start_chapter1_state() -> void:
 	talked_to_daye = false
 	talked_to_sirin = false
 	talked_to_rostem = false
+	talked_to_hesen = false
+	shared_with_hesen = false
 	has_wood = false
 	has_water = false
+	has_thyme = false
+	has_tea = false
+	has_tizbi = false
 	has_bread = false
 	fire_restored = false
+	daye_fed = false
+	ridge_dusk_alert = false
 	chapter1_completed = false
 	is_dialogue_active = false
 	is_inventory_open = false

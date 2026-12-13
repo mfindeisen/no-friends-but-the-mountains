@@ -91,12 +91,16 @@ func play_prologue_ending(choice: String) -> void:
 func play_chapter1_ending() -> void:
 	GameState.is_transitioning = true
 	GameState.chapter1_completed = true
-	_kicker.text = "END OF ACT I — THE RIDGE"
-	_title.text = "NO FRIENDS BUT THE MOUNTAINS"
+	_kicker.text = "END OF CHAPTER I — THE RIDGE"
+	_title.text = "NEXT: THE TRAIL TO THE ŞIKEFT"
+	var parts: Array[String] = ["Warm nanê tîrî"]
+	if GameState.has_tea:
+		parts.append("fragrant çayê çiyayê")
 	if GameState.has_water:
-		_subtitle.text = "Warm nanê tîrî, cold snowmelt, and a steady fire against the Zagros mist. Morning holds—for now."
-	else:
-		_subtitle.text = "Warm nanê tîrî and a steady fire against the Zagros mist. Morning holds—for now."
+		parts.append("cold snowmelt")
+	if GameState.shared_with_hesen:
+		parts.append("and warmth shared with Bapîr Hesen")
+	_subtitle.text = "%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave." % ", ".join(parts)
 	_footer.text = "Press [E / Space] to stay on the ridge & inspect keepsakes   •   [R] Return to Main Menu"
 	_footer.visible = true
 

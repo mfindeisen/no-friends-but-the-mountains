@@ -74,6 +74,15 @@
       }
     ]
   },
+  "daye_after_fed": {
+    "lines": [
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "The warmth has reached my fingers again, Avîn. Go hear what Mam Rostem saw down on the valley road—I will gather our things."
+      }
+    ]
+  },
   "sirin_need_wood": {
     "lines": [
       {
@@ -87,9 +96,14 @@
         "text": "If you can bring me dry oak branches from beneath the berû trees up north, I can bake fresh nanê tîrî for you and your Dayê."
       },
       {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "And if you cross the wooden footbridge to the western bank, wild cehter thyme grows among the mossy rocks—a pinch in the çaydan would warm old Bapîr Hesen too."
+      },
+      {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I will gather what dry wood I can find under the oaks, Xaltîk."
+        "text": "I will gather dry wood under the oaks, Xaltîk—and look for wild cehter across the river."
       }
     ]
   },
@@ -111,6 +125,34 @@
       }
     ]
   },
+  "gather_cehter": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Wild Zagros cehter—crushed between my fingers, it smells of sun-baked limestone and summer afternoons before the helicopters came."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Dayê always dropped a sprig into the çaydan when the mountain mist settled in. Xaltîka Şîrîn can steep real mountain tea with this."
+      }
+    ]
+  },
+  "find_tizbi": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Tucked beneath a mossy stone in the old shepherd's wall... thirty-three olive-wood prayer beads on faded crimson silk."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The wood is worn smooth by years of fingers counting quiet prayers. Others sheltered behind these stones long before 1988."
+      }
+    ]
+  },
   "stream_kneel": {
     "lines": [
       {
@@ -122,6 +164,185 @@
         "speaker": "Avîn",
         "accent": "#2E7485",
         "text": "I filled a small copper jug with clear cold water—Dayê's throat was raw from the smoke."
+      }
+    ]
+  },
+  "bapir_hesen_first": {
+    "lines": [
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Ah... Avîn, daughter of the upper courtyard. Come out of the wind for a breath. I am glad to see you and your Dayê reached the ridge."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Bapîr Hesen... I heard you humming under the tarp. Are you warm enough?"
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Old bones complain in any mountain mist, my child. My mulberry tembûr stayed behind by the hearth—so today my throat must carry the old lawik alone."
+      }
+    ],
+    "choices": [
+      {
+        "id": "hesen_songs",
+        "label": "Will we ever hear the courtyard songs again?",
+        "next": "bapir_hesen_songs_reply"
+      },
+      {
+        "id": "hesen_care",
+        "label": "When Xaltîka Şîrîn wakes the fire, I will bring you something warm.",
+        "next": "bapir_hesen_care_reply"
+      }
+    ]
+  },
+  "bapir_hesen_songs_reply": {
+    "lines": [
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Walls fall to ash, Avîn, and wood burns. A dengbêj carries his village inside his chest—as long as we remember the names of the springs and the elders, they cannot erase us."
+      }
+    ]
+  },
+  "bapir_hesen_care_reply": {
+    "lines": [
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Bless your kind heart, Avîn. A single glass of warm çayê çiyayê—or a corner of fresh bread—would feel like a feast up here."
+      }
+    ]
+  },
+  "bapir_hesen_share": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Here, Bapîr Hesen—still steaming from Xaltîka Şîrîn's fire. Take it while it is hot."
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Ah... wild mountain cehter and warm bread. Look how the steam rises into this cold grey sky. May the mountains shelter you and Dayê wherever the trail leads tonight."
+      }
+    ]
+  },
+  "bapir_hesen_repeat": {
+    "lines": [
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Listen to the river down in the gorge, Avîn. Even in dark years, the Zagros snowmelt never forgets its way."
+      }
+    ]
+  },
+  "sirin_fire_restored": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Bless your hands, Avîn—dry berû wood catches clean and steady! Listen to it wake up."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Here—take these warm sheets of nanê tîrî wrapped in linen before the mountain wind steals their heat. Bring them straight to Dayê."
+      }
+    ]
+  },
+  "sirin_fire_and_tea": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Bless your hands, Avîn—dry berû wood catches clean and steady! And you found fresh wild cehter across the bridge too!"
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Take this warm nanê tîrî wrapped in linen, and these îstîkan glasses of fragrant çayê çiyayê. Bring them to Dayê—and spare a warm sip for Bapîr Hesen under the northern tarp!"
+      }
+    ]
+  },
+  "sirin_brew_mountain_tea": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I found wild cehter thyme across the footbridge, Xaltîk—still fresh with mountain dew."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Oh, smell that! Drop it right into the çaydan... There—golden çayê çiyayê! Bring a warm glass to Dayê, and to old Bapîr Hesen by the shelter."
+      }
+    ]
+  },
+  "sirin_after_bread": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "The çaydan is singing warmly now. If you find wild cehter across the wooden footbridge, bring me a sprig—it makes the tea twice as comforting."
+      }
+    ]
+  },
+  "sirin_after_all": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "I will keep these coals banked low so no smoke gives us away. Check on Dayê and Mam Rostem whenever you are ready."
+      }
+    ]
+  },
+  "daye_bring_bread": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Warm nanê tîrî, Dayê—Xaltîka Şîrîn got the embers burning again."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Sit beside me for a moment, Avîn. Break it in two. The smoke is behind us, the mist is quiet, and we are still here together."
+      }
+    ]
+  },
+  "daye_bring_bread_and_water": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I brought warm nanê tîrî from Xaltîka Şîrîn's fire—and cold spring water from the river up above."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Cold Zagros water and warm bread... You think of everything, Avîn. Sit beside me beneath the tarp. For this quiet hour, the mountain keeps us."
+      }
+    ]
+  },
+  "daye_bring_bread_and_tea": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Warm nanê tîrî, Dayê—and steaming çayê çiyayê steeped with wild cehter from across the river."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Oh, Avîn... close your eyes and breathe that steam. Just like the quiet mornings on our veranda before the war, when the mountain thyme bloomed along the walls."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Sit with me a breath, my girl. Whatever comes before nightfall, you gave us a piece of home up here."
       }
     ]
   },
@@ -174,58 +395,56 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "The road stays quiet, Avîn. Tend to your Dayê—I will keep watch over the bend."
+        "text": "The road stays quiet for now, Avîn. Tend to your Dayê—I will keep watch over the bend."
       }
     ]
   },
-  "sirin_fire_restored": {
+  "mam_rostem_dusk_warning": {
     "lines": [
       {
-        "speaker": "Xaltîka Şîrîn",
-        "accent": "#C98D32",
-        "text": "Bless your hands, Avîn—dry berû wood catches clean and steady! Listen to it wake up."
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Avîn—look down past the bend in the gorge. Thin dust rising along the valley road. Military trucks moving again before nightfall."
       },
-      {
-        "speaker": "Xaltîka Şîrîn",
-        "accent": "#C98D32",
-        "text": "Here—take these warm sheets of nanê tîrî wrapped in linen before the mountain wind steals their heat. Bring them straight to Dayê."
-      }
-    ]
-  },
-  "sirin_after_bread": {
-    "lines": [
-      {
-        "speaker": "Xaltîka Şîrîn",
-        "accent": "#C98D32",
-        "text": "The çaydan will be singing soon. Take the warm nanê tîrî to your Dayê first, daughter."
-      }
-    ]
-  },
-  "daye_bring_bread": {
-    "lines": [
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Warm nanê tîrî, Dayê—Xaltîka Şîrîn got the embers burning again."
+        "text": "Can they see our smoke from down there?"
       },
       {
-        "speaker": "Dayê",
-        "accent": "#9A4854",
-        "text": "Sit beside me for a moment, Avîn. Break it in two. The smoke is behind us, the mist is quiet, and we are still here together."
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Not yet—the cloud cover hides us. But once the mist clears after dark, this open ledge is too exposed. Above the northern oaks there is an old shepherd's cave—a şikeft my father showed me forty years ago."
+      }
+    ],
+    "choices": [
+      {
+        "id": "dusk_group",
+        "label": "What about Bapîr Hesen and Xaltîka Şîrîn?",
+        "next": "mam_rostem_dusk_group_reply"
+      },
+      {
+        "id": "dusk_daye",
+        "label": "Can Dayê manage the steep trail in the dark?",
+        "next": "mam_rostem_dusk_daye_reply"
       }
     ]
   },
-  "daye_bring_bread_and_water": {
+  "mam_rostem_dusk_group_reply": {
     "lines": [
       {
-        "speaker": "Avîn",
-        "accent": "#2E7485",
-        "text": "I brought warm nanê tîrî from Xaltîka Şîrîn's fire—and cold spring water from the brook up above."
-      },
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "We climb together—every soul on this ridge. Take a brass çira lamp from the stones and help Dayê up. Before full night, the şikeft will hide us all."
+      }
+    ]
+  },
+  "mam_rostem_dusk_daye_reply": {
+    "lines": [
       {
-        "speaker": "Dayê",
-        "accent": "#9A4854",
-        "text": "Cold Zagros water and warm bread... You think of everything, Avîn. Sit beside me beneath the tarp. For this morning, the mountain keeps us."
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Slow steps, a covered çira lamp, and your hand steady on her arm. We will rest at every limestone switchback—no one gets left behind tonight."
       }
     ]
   }
