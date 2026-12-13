@@ -99,7 +99,8 @@ func _transition_to(scene_path: String) -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade_veil, "color:a", 1.0, 0.95)
 	await tw.finished
-	get_tree().change_scene_to_file(scene_path)
+	# The menu veil already covers the screen, so the persistent fader only needs to snap on.
+	SceneFader.change_scene(scene_path, SceneFader.DEFAULT_COLOR, 0.05)
 
 
 func _on_begin_prologue() -> void:

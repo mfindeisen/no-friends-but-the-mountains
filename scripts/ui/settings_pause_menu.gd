@@ -190,4 +190,4 @@ func _on_load_pressed() -> void:
 func _on_main_menu_pressed() -> void:
 	AudioManager.play_choice_chime()
 	GameState.set_pause_open(false)
-	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	SceneFader.change_scene("res://scenes/ui/MainMenu.tscn")

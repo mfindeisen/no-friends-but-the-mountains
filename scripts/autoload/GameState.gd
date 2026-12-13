@@ -401,7 +401,7 @@ func load_saved_game() -> bool:
 		target_scene = "res://scenes/chapter1/Chapter1.tscn"
 	elif current_chapter == "chapter2":
 		target_scene = "res://scenes/chapter2/Chapter2.tscn"
-	get_tree().change_scene_to_file(target_scene)
+	SceneFader.change_scene(target_scene)
 	return true
 
 
@@ -481,6 +481,8 @@ func start_chapter1_state() -> void:
 	elif prologue_choice == "photograph" and not has_item("photograph"):
 		add_item("photograph")
 	inventory_changed.emit(inventory)
+	# Replace the previous chapter's objective immediately so it never lingers on the new HUD.
+	set_objective("Speak with Dayê under the makeshift shelter.")
 
 
 func start_chapter2_state() -> void:
@@ -503,6 +505,8 @@ func start_chapter2_state() -> void:
 	if not has_item("cira_lamp"):
 		add_item("cira_lamp")
 	inventory_changed.emit(inventory)
+	# Replace Chapter I's objective immediately so it never lingers on the new HUD.
+	set_objective("Lead Dayê up the Zagros goat trail toward the şikeft. Press [F] to cover your çira.")
 
 
 func set_cira_covered(covered: bool) -> void:

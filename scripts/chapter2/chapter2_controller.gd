@@ -11,6 +11,8 @@ class_name Chapter2Controller
 const CAVE_SCENE: PackedScene = preload("res://assets/models/zagros_sikeft_cave.glb")
 const CAIRN_SCENE: PackedScene = preload("res://assets/models/shepherd_cairn_marker.glb")
 const HEARTH_SCENE: PackedScene = preload("res://assets/models/cave_hearth_blankets.glb")
+const WINDBREAK_SCENE: PackedScene = preload("res://assets/models/sikeft_shepherd_windbreak.glb")
+const CUTAWAY_SHADER: Shader = preload("res://assets/shaders/occlusion_cutaway.gdshader")
 const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
 const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
@@ -61,6 +63,8 @@ var _cave_warm_light: OmniLight3D = null
 var _cave_cira_prop: Node3D = null
 var _cave_tea_prop: Node3D = null
 var _sway_nodes: Array[Node3D] = []
+var _cave_cutaway_mats: Array[ShaderMaterial] = []
+var _cave_cut_strength: float = 0.0
 
 var _searchlight_warned: bool = false
 var _entered_cave: bool = false
@@ -313,18 +317,20 @@ func _build_goat_trail_environment() -> void:
 	var stone_mat := StandardMaterial3D.new()
 	stone_mat.albedo_color = Color("#7C7A74")
 	stone_mat.roughness = 0.92
+	stone_mat.vertex_color_use_as_albedo = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19882
+	var shape_rng := RandomNumberGenerator.new()
+	shape_rng.seed = 198820
 	var z: float = 8.2
 	while z > -55.0:
 		var cx: float = trail_center_x(z) + rng.randf_range(-1.1, 1.1)
 		var slab := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(rng.randf_range(0.65, 1.15), 0.08, rng.randf_range(0.55, 0.95))
-		slab.mesh = bm
+		var footprint := Vector2(rng.randf_range(0.65, 1.15), rng.randf_range(0.55, 0.95)) * shape_rng.randf_range(0.85, 1.15)
+		slab.mesh = OrganicFX.flagstone_mesh(shape_rng, footprint, 0.08)
 		slab.material_override = stone_mat
 		slab.position = Vector3(cx, trail_y(z) + 0.015, z)
-		slab.rotation_degrees = Vector3(-9.0 if z < 6.0 and z > -54.0 else 0.0, rng.randf_range(-24.0, 24.0), 0.0)
+		slab.rotation_degrees = Vector3((-9.0 if z < 6.0 and z > -54.0 else 0.0) + shape_rng.randf_range(-2.0, 2.0), rng.randf_range(-24.0, 24.0), shape_rng.randf_range(-2.0, 2.0))
 		env_root.add_child(slab)
 		z -= rng.randf_range(1.45, 2.05)
 
@@ -385,28 +391,96 @@ func _build_goat_trail_environment() -> void:
 	var mgt := GradientTexture1D.new()
 	mgt.gradient = mg
 	mp.color_ramp = mgt
+	OrganicFX.randomize_puff_rotation(mp)
 	mist.process_material = mp
-	var mm := SphereMesh.new()
-	mm.radius = 0.65
-	mm.height = 0.32
-	var mmat := StandardMaterial3D.new()
-	mmat.vertex_color_use_as_albedo = true
-	mmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mmat.roughness = 1.0
-	mm.material = mmat
+	var mm := OrganicFX.soft_puff_mesh(1.6)
 	mist.draw_pass_1 = mm
 	env_root.add_child(mist)
+
+
+## Box blockers following the windbreak's arc (radius 2.6 m, 200°–340° in Blender = valley side in Godot).
+func _build_windbreak_collision(center: Vector3, yaw_deg: float = 0.0) -> void:
+	var radius: float = 2.6
+	var segments: int = 7
+	var a0: float = deg_to_rad(200.0)
+	var a1: float = deg_to_rad(340.0)
+	var seg_len: float = radius * (a1 - a0) / float(segments)
+	for i in segments:
+		var a: float = lerpf(a0, a1, (float(i) + 0.5) / float(segments))
+		# Blender (x, y) -> Godot (x, -z)
+		var local := Vector3(cos(a) * radius, 0.6, -sin(a) * radius).rotated(Vector3.UP, deg_to_rad(yaw_deg))
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 4
+		sb.collision_mask = 0
+		sb.position = center + local
+		sb.rotation.y = a + PI * 0.5 + deg_to_rad(yaw_deg)
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(seg_len + 0.05, 1.2, 0.5)
+		cs.shape = box
+		sb.add_child(cs)
+		env_root.add_child(sb)
+
+
+## The cave shell is one mesh, so its near (camera-side) wall cannot simply be hidden.
+## Each mesh is split into a shadow-only copy with the original materials (keeps the
+## cave's shadows intact) and a visible copy using the dithered cutaway shader, which
+## opens a soft window between the camera and Avîn while she is inside the şikeft.
+func _setup_cave_cutaway(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var src := mi as MeshInstance3D
+		if src.mesh == null:
+			continue
+		var visible_copy := MeshInstance3D.new()
+		visible_copy.mesh = src.mesh
+		visible_copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in src.mesh.get_surface_count():
+			var orig: Material = src.get_active_material(i)
+			var mat := ShaderMaterial.new()
+			mat.shader = CUTAWAY_SHADER
+			if orig is BaseMaterial3D:
+				var bm := orig as BaseMaterial3D
+				mat.set_shader_parameter("albedo", bm.albedo_color)
+				mat.set_shader_parameter("roughness", bm.roughness)
+			visible_copy.set_surface_override_material(i, mat)
+			_cave_cutaway_mats.append(mat)
+		src.add_child(visible_copy)
+		src.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+func _update_cave_cutaway(delta: float) -> void:
+	if _cave_cutaway_mats.is_empty() or avin == null:
+		return
+	# Ramp in as Avîn reaches the cave mouth, fully open once she is inside.
+	var z: float = avin.global_position.z
+	var target: float = clampf((-51.5 - z) / 2.5, 0.0, 1.0)
+	_cave_cut_strength = move_toward(_cave_cut_strength, target, delta * 1.6)
+	var cam_pos: Vector3 = camera_rig.camera.global_position
+	var target_pos: Vector3 = avin.global_position + Vector3(0.0, 1.0, 0.0)
+	for mat in _cave_cutaway_mats:
+		mat.set_shader_parameter("cut_strength", _cave_cut_strength)
+		mat.set_shader_parameter("cut_camera_pos", cam_pos)
+		mat.set_shader_parameter("cut_target_pos", target_pos)
 
 
 func _build_sikeft_cave_sanctuary() -> void:
 	# Monumental ancient Kurdish shepherd's limestone cave (şikeft) crowning the top of the goat trail!
 	var cave_z: float = -55.8
 	var cave_y: float = trail_y(cave_z)
-	_place_prop(CAVE_SCENE, Vector3(0.0, cave_y, cave_z), 0.0, Vector3(1.12, 1.08, 1.12))
+	var cave := _place_prop(CAVE_SCENE, Vector3(0.0, cave_y, cave_z), 0.0, Vector3(1.12, 1.08, 1.12))
+	_setup_cave_cutaway(cave)
 
 	# Sheltered stone hearth & refugee blankets hidden inside the cave bend
 	var hearth_pos := Vector3(0.0, cave_y, -58.8)
 	_place_prop(HEARTH_SCENE, hearth_pos, 0.0, Vector3(1.0, 1.0, 1.0))
+
+	# Shepherd's dry-stone windbreak with berû brushwood and black goat-hair cloth, built against
+	# the left side of the cave mouth. Kept off the camera's right-front sight line so the hearth
+	# and the council stay visible.
+	var windbreak_pos := Vector3(-2.9, cave_y, -54.3)
+	var windbreak_yaw: float = -28.0
+	_place_prop(WINDBREAK_SCENE, windbreak_pos, windbreak_yaw)
+	_build_windbreak_collision(windbreak_pos, windbreak_yaw)
 	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(-2.8, cave_y, -60.2), 38.0)
 	_place_prop(KUZE_JUGS_SCENE, Vector3(2.5, cave_y, -59.8), -45.0)
 	var daye_mat_scene: PackedScene = DAYE_BEDDING_SCENE if GameState.prologue_choice == "kelim" else DAYE_SIMPLE_BLANKET_SCENE
@@ -602,6 +676,7 @@ func _process(delta: float) -> void:
 	var in_cave_now: bool = avin != null and avin.global_position.z < -53.0
 	var target_off: Vector3 = _cave_cam_offset if in_cave_now else _default_cam_offset
 	camera_rig.follow_offset = camera_rig.follow_offset.lerp(target_off, clampf(delta * 2.4, 0.0, 1.0))
+	_update_cave_cutaway(delta)
 
 	if _cave_warm_light != null:
 		var base_e: float = 2.6 if GameState.cave_fire_lit else 1.35
@@ -728,4 +803,4 @@ func _on_resume_explore() -> void:
 
 
 func _on_return_main_menu() -> void:
-	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	SceneFader.change_scene("res://scenes/ui/MainMenu.tscn")

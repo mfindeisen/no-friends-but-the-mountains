@@ -400,16 +400,9 @@ func _build_camp_and_environment() -> void:
 	var st_tex := GradientTexture1D.new()
 	st_tex.gradient = st_grad
 	st_proc.color_ramp = st_tex
+	OrganicFX.randomize_puff_rotation(st_proc)
 	_caydan_steam.process_material = st_proc
-	var st_mesh := SphereMesh.new()
-	st_mesh.radius = 0.22
-	st_mesh.height = 0.35
-	var st_mat := StandardMaterial3D.new()
-	st_mat.vertex_color_use_as_albedo = true
-	st_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	st_mat.roughness = 1.0
-	st_mesh.material = st_mat
-	_caydan_steam.draw_pass_1 = st_mesh
+	_caydan_steam.draw_pass_1 = OrganicFX.soft_puff_mesh(0.6)
 	_caydan_steam.emitting = false
 	env_root.add_child(_caydan_steam)
 
@@ -456,17 +449,10 @@ func _build_camp_and_environment() -> void:
 	proc.gravity = Vector3(0.0, 0.1, 0.0)
 	proc.scale_min = 3.5
 	proc.scale_max = 7.5
-	proc.color = Color("#7D848B", 0.25)
+	proc.color = Color("#6C737A", 0.3)
+	OrganicFX.randomize_puff_rotation(proc)
 	valley_smoke.process_material = proc
-	var smesh := SphereMesh.new()
-	smesh.radius = 0.7
-	smesh.height = 1.3
-	var smat := StandardMaterial3D.new()
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.albedo_color = Color("#6C737A", 0.28)
-	smat.roughness = 1.0
-	smesh.material = smat
-	valley_smoke.draw_pass_1 = smesh
+	valley_smoke.draw_pass_1 = OrganicFX.soft_puff_mesh(1.8)
 	env_root.add_child(valley_smoke)
 
 
@@ -596,16 +582,18 @@ func _build_cozy_ridge_details() -> void:
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
+	var shape_rng := RandomNumberGenerator.new()
+	shape_rng.seed = 4040
+	step_mat.vertex_color_use_as_albedo = true
 	for p_list in paths:
 		for pt_v in p_list:
 			var pv: Vector2 = pt_v
 			var slab := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(rng.randf_range(0.65, 1.05), 0.07, rng.randf_range(0.55, 0.92))
-			slab.mesh = bm
+			var footprint := Vector2(rng.randf_range(0.65, 1.05), rng.randf_range(0.55, 0.92)) * shape_rng.randf_range(0.85, 1.15)
+			slab.mesh = OrganicFX.flagstone_mesh(shape_rng, footprint, 0.07)
 			slab.material_override = step_mat
 			slab.position = Vector3(pv.x, ridge_y(pv.x, pv.y) + 0.015, pv.y)
-			slab.rotation_degrees.y = rng.randf_range(-28.0, 28.0)
+			slab.rotation_degrees = Vector3(shape_rng.randf_range(-2.0, 2.0), rng.randf_range(-28.0, 28.0), shape_rng.randf_range(-2.0, 2.0))
 			env_root.add_child(slab)
 
 	# Drifting misty alpine clouds floating lazily through the deep eastern canyon below Mam Rostem
@@ -631,16 +619,9 @@ func _build_cozy_ridge_details() -> void:
 	var ctex := GradientTexture1D.new()
 	ctex.gradient = cgrad
 	cp.color_ramp = ctex
+	OrganicFX.randomize_puff_rotation(cp)
 	canyon_mist.process_material = cp
-	var cm := SphereMesh.new()
-	cm.radius = 1.0
-	cm.height = 0.95
-	var cmat := StandardMaterial3D.new()
-	cmat.vertex_color_use_as_albedo = true
-	cmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cmat.roughness = 1.0
-	cm.material = cmat
-	canyon_mist.draw_pass_1 = cm
+	canyon_mist.draw_pass_1 = OrganicFX.soft_puff_mesh(2.5)
 	env_root.add_child(canyon_mist)
 
 	# Gentle warm drifting mountain fireflies / sunlit pollen motes across the camp & river
@@ -768,16 +749,9 @@ func _build_mountain_river() -> void:
 	var stex := GradientTexture1D.new()
 	stex.gradient = sgrad
 	sproc.color_ramp = stex
+	OrganicFX.randomize_puff_rotation(sproc)
 	spray.process_material = sproc
-	var sm := SphereMesh.new()
-	sm.radius = 0.55
-	sm.height = 0.9
-	var smat := StandardMaterial3D.new()
-	smat.vertex_color_use_as_albedo = true
-	smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smat.roughness = 1.0
-	sm.material = smat
-	spray.draw_pass_1 = sm
+	spray.draw_pass_1 = OrganicFX.soft_puff_mesh(1.4)
 	env_root.add_child(spray)
 
 
@@ -1237,7 +1211,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 
 
 func _on_continue_to_chapter2() -> void:
-	get_tree().change_scene_to_file("res://scenes/chapter2/Chapter2.tscn")
+	SceneFader.change_scene("res://scenes/chapter2/Chapter2.tscn", Color(0.08, 0.11, 0.16, 1.0))
 
 
 func _on_resume_explore() -> void:
@@ -1245,4 +1219,4 @@ func _on_resume_explore() -> void:
 
 
 func _on_replay_from_prologue() -> void:
-	get_tree().change_scene_to_file("res://scenes/ui/MainMenu.tscn")
+	SceneFader.change_scene("res://scenes/ui/MainMenu.tscn")

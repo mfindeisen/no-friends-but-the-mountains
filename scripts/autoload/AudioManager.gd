@@ -5,6 +5,10 @@ extends Node
 
 const THEME_MENU_PATH: String = "res://assets/audio/theme_maqam_kurd.wav"
 const THEME_PROLOGUE_PATH: String = "res://assets/audio/theme_prologue_village.wav"
+const AMBIENCE_BUS: String = "Ambience"
+## Gentle low-pass on the procedural wind/river bed so it sits under the duduk instead of hissing.
+const AMBIENCE_LOWPASS_HZ: float = 1900.0
+const AMBIENT_BASE_DB: float = -11.0
 
 var _menu_music: AudioStreamPlayer
 var _menu_base_db: float = -42.0
@@ -69,7 +73,8 @@ func _ready() -> void:
 	amb_gen.mix_rate = _sample_rate
 	amb_gen.buffer_length = 0.25
 	_ambient_player.stream = amb_gen
-	_ambient_player.volume_db = -8.0
+	_ambient_player.volume_db = AMBIENT_BASE_DB
+	_ambient_player.bus = _ensure_ambience_bus()
 	add_child(_ambient_player)
 
 	_sfx_player = AudioStreamPlayer.new()
@@ -83,6 +88,20 @@ func _ready() -> void:
 
 	GameState.audio_settings_changed.connect(_apply_volume_offsets)
 	_apply_volume_offsets()
+
+
+func _ensure_ambience_bus() -> String:
+	if AudioServer.get_bus_index(AMBIENCE_BUS) == -1:
+		AudioServer.add_bus()
+		var idx: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, AMBIENCE_BUS)
+		AudioServer.set_bus_send(idx, "Master")
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = AMBIENCE_LOWPASS_HZ
+		lp.resonance = 0.5
+		lp.db = AudioEffectFilter.FILTER_12DB
+		AudioServer.add_bus_effect(idx, lp)
+	return AMBIENCE_BUS
 
 
 func _gain_to_db(linear_gain: float) -> float:
@@ -102,7 +121,7 @@ func _ambience_offset_db() -> float:
 func _apply_volume_offsets() -> void:
 	var amb_off: float = _ambience_offset_db()
 	if _ambient_player != null:
-		_ambient_player.volume_db = -8.0 + amb_off
+		_ambient_player.volume_db = AMBIENT_BASE_DB + amb_off
 	if _sfx_player != null:
 		_sfx_player.volume_db = -10.0 + amb_off
 	var mus_off: float = _music_offset_db()
@@ -177,7 +196,7 @@ func set_prologue_music_swell(db_level: float) -> void:
 
 func start_chapter1_ambience() -> void:
 	_mode = "chapter1"
-	_target_ambient_gain = 1.0
+	_target_ambient_gain = 0.72
 	_fire_intensity = 0.08
 	_helicopter_intensity = 0.0
 	_stream_intensity = 0.72
@@ -187,7 +206,7 @@ func start_chapter1_ambience() -> void:
 	_prologue_target_base_db = -42.0
 	if _ensure_stream(_menu_music, THEME_MENU_PATH):
 		_menu_active = true
-		_menu_target_base_db = -15.5
+		_menu_target_base_db = -12.5
 		if not _menu_music.playing:
 			_menu_base_db = -32.0
 			_menu_music.volume_db = _menu_base_db + _music_offset_db()
@@ -306,14 +325,15 @@ func _fill_ambient_buffer() -> void:
 			var swell: float = 0.4 + 0.6 * sin(_time * 0.22)
 			sample = _wind_lp * swell * 0.22 * _master_ambient_gain
 		else:
-			_wind_lp = lerpf(_wind_lp, white, 0.018)
+			_wind_lp = lerpf(_wind_lp, white, 0.014)
 			var alpine_swell: float = 0.45 + 0.55 * sin(_time * 0.28)
-			var wind: float = _wind_lp * alpine_swell * 0.26
+			var wind: float = _wind_lp * alpine_swell * 0.22
 
-			_stream_lp = lerpf(_stream_lp, white, 0.14)
-			_river_bp = lerpf(_river_bp, white, 0.032)
-			var rush_mod: float = 0.72 + 0.28 * sin(_time * 1.45 + sin(_time * 0.55))
-			var river: float = ((_stream_lp - _wind_lp) * 0.30 + _river_bp * 0.22) * rush_mod * _stream_intensity
+			# Softer, darker river: lower pole on the upper band and less of it in the mix.
+			_stream_lp = lerpf(_stream_lp, white, 0.09)
+			_river_bp = lerpf(_river_bp, white, 0.028)
+			var rush_mod: float = 0.78 + 0.22 * sin(_time * 1.45 + sin(_time * 0.55))
+			var river: float = ((_stream_lp - _wind_lp) * 0.19 + _river_bp * 0.18) * rush_mod * _stream_intensity
 
 			var crackle: float = 0.0
 			if _rng.randf() < 0.0020 * _fire_intensity:

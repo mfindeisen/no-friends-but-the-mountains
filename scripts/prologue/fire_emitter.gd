@@ -145,19 +145,11 @@ func _build_smoke() -> void:
 	var grad_tex := GradientTexture1D.new()
 	grad_tex.gradient = grad
 	proc.color_ramp = grad_tex
+	OrganicFX.randomize_puff_rotation(proc)
 	particles.process_material = proc
 
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.6
-	mesh.height = 1.1
-	mesh.radial_segments = 8
-	mesh.rings = 5
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 1.0
-	mesh.material = mat
-	particles.draw_pass_1 = mesh
+	# Soft camera-facing puffs instead of sphere meshes (no visible round silhouettes).
+	particles.draw_pass_1 = OrganicFX.soft_puff_mesh(1.6)
 	add_child(particles)
 
 

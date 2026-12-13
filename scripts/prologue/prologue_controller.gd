@@ -475,8 +475,11 @@ func _build_cobblestone_path() -> void:
 	var stone_mat := StandardMaterial3D.new()
 	stone_mat.albedo_color = Color("#5A5652")
 	stone_mat.roughness = 0.92
+	stone_mat.vertex_color_use_as_albedo = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1988
+	var shape_rng := RandomNumberGenerator.new()
+	shape_rng.seed = 19880
 	var z: float = 9.2
 	while z > -57.0:
 		var count: int = 2 if z > -32.0 else 1
@@ -484,9 +487,8 @@ func _build_cobblestone_path() -> void:
 			var sx: float = rng.randf_range(-2.2, 2.2)
 			var sz: float = z + rng.randf_range(-0.55, 0.55)
 			var slab := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(rng.randf_range(0.65, 1.25), 0.08, rng.randf_range(0.55, 1.05))
-			slab.mesh = bm
+			var footprint := Vector2(rng.randf_range(0.65, 1.25), rng.randf_range(0.55, 1.05)) * shape_rng.randf_range(0.85, 1.15)
+			slab.mesh = OrganicFX.flagstone_mesh(shape_rng, footprint, 0.08)
 			slab.material_override = stone_mat
 			slab.position = Vector3(sx, slope_y(sz) + 0.015, sz)
 			slab.rotation_degrees = Vector3(rng.randf_range(-2.0, 2.0) - (9.8 if sz < 2.0 and sz > -54.0 else 0.0), rng.randf_range(-22.0, 22.0), rng.randf_range(-2.0, 2.0))
@@ -771,8 +773,8 @@ func _begin_cinematic_pass_exit() -> void:
 
 
 func _on_continue_to_chapter1() -> void:
-	get_tree().change_scene_to_file("res://scenes/chapter1/Chapter1.tscn")
+	SceneFader.change_scene("res://scenes/chapter1/Chapter1.tscn", Color(0.145, 0.19, 0.245, 1.0))
 
 
 func _on_replay_requested() -> void:
-	get_tree().reload_current_scene()
+	SceneFader.reload_scene()
