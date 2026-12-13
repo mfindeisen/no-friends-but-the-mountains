@@ -75,7 +75,13 @@ choice_3={
 ]
 }
 
+[gui]
+
+theme/custom="res://assets/ui/pixel_theme.tres"
+
 [rendering]
+
+textures/canvas_textures/default_texture_filter=0
 
 environment/defaults/default_clear_color=Color(0.035, 0.04, 0.055, 1)
 anti_aliasing/quality/msaa_3d=2

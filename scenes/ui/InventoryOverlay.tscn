@@ -2,34 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/ui/inventory_overlay.gd" id="1_inv"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_main"]
-content_margin_left = 26.0
-content_margin_top = 22.0
-content_margin_right = 26.0
-content_margin_bottom = 22.0
-bg_color = Color(0.0862745, 0.105882, 0.14902, 0.96)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.788235, 0.552941, 0.219608, 0.55)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_preview"]
-bg_color = Color(0.0627451, 0.0745098, 0.101961, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.619608, 0.666667, 0.709804, 0.25)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
 [sub_resource type="Environment" id="Environment_preview"]
 background_mode = 1
 background_color = Color(0.0745098, 0.0901961, 0.121569, 1)
@@ -66,7 +38,6 @@ mouse_filter = 2
 visible = false
 custom_minimum_size = Vector2(860, 520)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_main")
 
 [node name="VBox" type="VBoxContainer" parent="Center/Panel"]
 layout_mode = 2
@@ -79,13 +50,13 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.94902, 0.662745, 0.231373, 1)
-theme_override_font_sizes/font_size = 22
-text = "KEEPSAKES & SUPPLIES"
+theme_override_font_sizes/font_size = 33
+text = "Keepsakes"
 
 [node name="CloseButton" type="Button" parent="Center/Panel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Close [I / Esc]"
+theme_override_font_sizes/font_size = 22
+text = "Close  I"
 
 [node name="BodySplit" type="HBoxContainer" parent="Center/Panel/VBox"]
 layout_mode = 2
@@ -98,21 +69,22 @@ layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="ListHeader" type="Label" parent="Center/Panel/VBox/BodySplit/LeftCol"]
+theme_type_variation = &"SectionLabel"
 layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.85)
-theme_override_font_sizes/font_size = 13
-text = "CARRIED ITEMS"
+theme_override_font_sizes/font_size = 22
+text = "Carried"
 
 [node name="EmptyLabel" type="Label" parent="Center/Panel/VBox/BodySplit/LeftCol"]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.678431, 0.709804, 0.745098, 0.75)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 22
 autowrap_mode = 3
 text = "Your hands are empty."
 
 [node name="Scroll" type="ScrollContainer" parent="Center/Panel/VBox/BodySplit/LeftCol"]
 layout_mode = 2
+horizontal_scroll_mode = 0
 size_flags_vertical = 3
 
 [node name="ItemsList" type="VBoxContainer" parent="Center/Panel/VBox/BodySplit/LeftCol/Scroll"]
@@ -126,10 +98,10 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 14
 
 [node name="PreviewFrame" type="PanelContainer" parent="Center/Panel/VBox/BodySplit/RightCol"]
+theme_type_variation = &"PanelInset"
 custom_minimum_size = Vector2(0, 260)
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_preview")
 
 [node name="PreviewViewportContainer" type="SubViewportContainer" parent="Center/Panel/VBox/BodySplit/RightCol/PreviewFrame"]
 layout_mode = 2
@@ -168,32 +140,32 @@ theme_override_constants/separation = 6
 [node name="ItemTitle" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.933333, 0.917647, 0.882353, 1)
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 22
 text = ""
 
 [node name="ItemKurdish" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94902, 0.662745, 0.231373, 0.92)
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 22
 text = ""
 
 [node name="ItemDesc" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.847059, 0.835294, 0.807843, 0.95)
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 22
 autowrap_mode = 3
 text = ""
 
 [node name="ItemNote" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.85)
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 22
 autowrap_mode = 3
 text = ""
 
 [node name="FooterHint" type="Label" parent="Center/Panel/VBox"]
+theme_type_variation = &"HintLabel"
 layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.75)
-theme_override_font_sizes/font_size = 13
-text = "Drag preview to rotate  •  [I / Tab / Esc] Close"
+theme_override_font_sizes/font_size = 22
+text = "Drag to turn it in your hands"
 horizontal_alignment = 2

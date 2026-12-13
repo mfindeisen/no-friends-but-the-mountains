@@ -115,7 +115,7 @@ func _ready() -> void:
 		avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
 		AudioManager.set_chapter1_mix(0.08, 0.75)
 		# Match the exact pre-dawn misty slate veil color from Prologue's ending!
-		chapter_transition.play_opening_card("ACT I — CHAPTER I", "THE RIDGE", "High Zagros Ledge — The Next Morning", Color(0.145, 0.19, 0.245, 1.0))
+		chapter_transition.play_opening_card("Act I  ·  Chapter I", "The Ridge", "The ledge above the valley, next morning", Color(0.145, 0.19, 0.245, 1.0))
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:

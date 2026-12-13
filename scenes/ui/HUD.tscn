@@ -2,67 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prompt"]
-content_margin_left = 18.0
-content_margin_top = 8.0
-content_margin_right = 18.0
-content_margin_bottom = 8.0
-bg_color = Color(0.0862745, 0.105882, 0.14902, 0.85)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.94902, 0.662745, 0.231373, 0.65)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_whisper"]
-content_margin_left = 20.0
-content_margin_top = 12.0
-content_margin_right = 20.0
-content_margin_bottom = 12.0
-bg_color = Color(0.0862745, 0.105882, 0.14902, 0.78)
-border_width_left = 3
-border_color = Color(0.909804, 0.364706, 0.133333, 0.75)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_invbtn"]
-content_margin_left = 14.0
-content_margin_top = 7.0
-content_margin_right = 14.0
-content_margin_bottom = 7.0
-bg_color = Color(0.0862745, 0.105882, 0.14902, 0.84)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.788235, 0.552941, 0.219608, 0.5)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_invbtn_hover"]
-content_margin_left = 14.0
-content_margin_top = 7.0
-content_margin_right = 14.0
-content_margin_bottom = 7.0
-bg_color = Color(0.18, 0.15, 0.14, 0.92)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.94902, 0.662745, 0.231373, 0.95)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
 [node name="HUD" type="CanvasLayer"]
 layer = 5
 script = ExtResource("1_hud")
@@ -84,9 +23,11 @@ theme_override_constants/separation = 8
 layout_mode = 2
 theme_override_colors/font_color = Color(0.898039, 0.882353, 0.847059, 0.94)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.75)
+theme_override_colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+theme_override_constants/outline_size = 6
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 22
 text = ""
 
 [node name="ToastLabel" type="Label" parent="TopLeft/VBox"]
@@ -94,9 +35,11 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94902, 0.662745, 0.231373, 0.96)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+theme_override_constants/outline_size = 6
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 22
 text = ""
 
 [node name="TopRight" type="MarginContainer" parent="."]
@@ -121,26 +64,16 @@ layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
 focus_mode = 0
-theme_override_colors/font_color = Color(0.92549, 0.898039, 0.839216, 1)
-theme_override_colors/font_hover_color = Color(0.94902, 0.662745, 0.231373, 1)
-theme_override_font_sizes/font_size = 14
-theme_override_styles/normal = SubResource("StyleBoxFlat_invbtn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_invbtn_hover")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_invbtn_hover")
-text = "[I]  Keepsakes (0)"
+theme_override_font_sizes/font_size = 22
+text = "I  Keepsakes  0"
 
 [node name="MenuButton" type="Button" parent="TopRight/Row"]
 layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
 focus_mode = 0
-theme_override_colors/font_color = Color(0.92549, 0.898039, 0.839216, 1)
-theme_override_colors/font_hover_color = Color(0.94902, 0.662745, 0.231373, 1)
-theme_override_font_sizes/font_size = 14
-theme_override_styles/normal = SubResource("StyleBoxFlat_invbtn")
-theme_override_styles/hover = SubResource("StyleBoxFlat_invbtn_hover")
-theme_override_styles/pressed = SubResource("StyleBoxFlat_invbtn_hover")
-text = "[Esc]  Menu"
+theme_override_font_sizes/font_size = 22
+text = "Esc  Menu"
 
 [node name="BottomWhisper" type="MarginContainer" parent="."]
 anchors_preset = 7
@@ -157,11 +90,11 @@ grow_vertical = 0
 mouse_filter = 2
 
 [node name="WhisperPanel" type="PanelContainer" parent="BottomWhisper"]
+theme_type_variation = &"PanelThin"
 visible = false
 layout_mode = 2
 size_flags_vertical = 8
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_whisper")
 
 [node name="VBox" type="VBoxContainer" parent="BottomWhisper/WhisperPanel"]
 layout_mode = 2
@@ -170,13 +103,13 @@ theme_override_constants/separation = 4
 
 [node name="WhisperSpeaker" type="Label" parent="BottomWhisper/WhisperPanel/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 22
 text = "Avîn"
 
 [node name="WhisperText" type="Label" parent="BottomWhisper/WhisperPanel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.909804, 0.894118, 0.858824, 0.96)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 22
 autowrap_mode = 3
 text = ""
 
@@ -195,18 +128,18 @@ mouse_filter = 2
 theme_override_constants/margin_bottom = 32
 
 [node name="PromptPanel" type="PanelContainer" parent="BottomCenter"]
+theme_type_variation = &"PanelThin"
 visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 8
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
 
 [node name="PromptLabel" type="Label" parent="BottomCenter/PromptPanel"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94902, 0.870588, 0.729412, 1)
-theme_override_font_sizes/font_size = 16
-text = "[E / Space] Examine"
+theme_override_font_sizes/font_size = 22
+text = "E   Examine"
 
 [node name="BottomRight" type="MarginContainer" parent="."]
 anchors_preset = 3
@@ -223,8 +156,8 @@ theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 14
 
 [node name="ControlsLabel" type="Label" parent="BottomRight"]
+theme_type_variation = &"HintLabel"
 layout_mode = 2
-theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.72)
-theme_override_font_sizes/font_size = 13
-text = "WASD / Click Move   •   Shift Run   •   E Interact   •   I Keepsakes   •   P Style   •   Esc Menu"
+theme_override_font_sizes/font_size = 22
+text = "WASD  move     Shift  run     E  interact"
 horizontal_alignment = 2

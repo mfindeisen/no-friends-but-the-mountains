@@ -1,7 +1,7 @@
 extends CanvasLayer
 class_name ChapterTransition
 
-## Atmospheric misty pre-dawn chapter transitions for Prologue & Chapter I.
+## Chapter title cards and end-of-chapter screens.
 
 signal opening_card_finished
 signal continue_requested
@@ -25,7 +25,7 @@ func _ready() -> void:
 	_footer.visible = false
 
 
-func play_opening_card(kicker: String = "PROLOGUE", title: String = "THE VILLAGE", subtitle: String = "Zagros Mountains, Iraqi Kurdistan — 1988", veil_color: Color = Color(0.065, 0.08, 0.115, 1.0)) -> void:
+func play_opening_card(kicker: String = "Prologue", title: String = "The Village", subtitle: String = "Zagros, 1988", veil_color: Color = Color(0.065, 0.08, 0.115, 1.0)) -> void:
 	GameState.is_transitioning = true
 	_end_mode = ""
 	_kicker.text = kicker
@@ -53,8 +53,8 @@ func play_opening_card(kicker: String = "PROLOGUE", title: String = "THE VILLAGE
 func play_prologue_ending(choice: String) -> void:
 	GameState.is_transitioning = true
 	GameState.prologue_completed = true
-	_kicker.text = "INTO THE ZAGROS MIST"
-	_title.text = "DAWN ABOVE THE VALLEY"
+	_kicker.text = "Into the mist"
+	_title.text = "Dawn above the Valley"
 	match choice:
 		"kelim":
 			_subtitle.text = "With her mother's heavy kelîm over her shoulder, Avîn climbed beyond the smoke."
@@ -62,7 +62,7 @@ func play_prologue_ending(choice: String) -> void:
 			_subtitle.text = "With Father's photograph pressed beneath her êlek, Avîn climbed beyond the smoke."
 		_:
 			_subtitle.text = "Empty-handed but alive, Avîn climbed into the cold dark above the burning roofs."
-	_footer.text = "Continuing to Act I — The Ridge...   ([Space / Click] Skip  •  [R] Replay Prologue)"
+	_footer.text = "Space  skip        R  replay prologue"
 	_footer.visible = true
 
 	# Soft misty pre-dawn slate-blue dissolve (matches Chapter I's opening mist!)
@@ -91,8 +91,8 @@ func play_prologue_ending(choice: String) -> void:
 func play_chapter1_ending() -> void:
 	GameState.is_transitioning = true
 	GameState.chapter1_completed = true
-	_kicker.text = "END OF CHAPTER I — THE RIDGE"
-	_title.text = "NEXT: THE TRAIL TO THE ŞIKEFT"
+	_kicker.text = "End of Chapter I"
+	_title.text = "The Ridge"
 	var parts: Array[String] = ["Warm nanê tîrî"]
 	if GameState.has_tea:
 		parts.append("fragrant çayê çiyayê")
@@ -101,7 +101,7 @@ func play_chapter1_ending() -> void:
 	if GameState.shared_with_hesen:
 		parts.append("and warmth shared with Bapîr Hesen")
 	_subtitle.text = "%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave." % ", ".join(parts)
-	_footer.text = "Press [E / Space] to continue to Chapter II — The Trail to the Şikeft   •   [R] Return to Main Menu"
+	_footer.text = "E  on to Chapter II        R  title screen"
 	_footer.visible = true
 
 	_veil.visible = true
@@ -119,13 +119,13 @@ func play_chapter1_ending() -> void:
 func play_chapter2_ending(choice: String) -> void:
 	GameState.is_transitioning = true
 	GameState.chapter2_completed = true
-	_kicker.text = "END OF ACT I — THE ŞIKEFT"
-	_title.text = "NO FRIENDS BUT THE MOUNTAINS"
+	_kicker.text = "End of Act I"
+	_title.text = "No Friends but the Mountains"
 	if choice == "wait_neighbors":
 		_subtitle.text = "Hidden behind ancient limestone, the small hearth holds steady through the night. At dawn you will watch the mist for neighbors before climbing the high pass."
 	else:
 		_subtitle.text = "Hidden behind ancient limestone, the small hearth holds steady through the night. At first light, together, you will climb over the Derbend pass."
-	_footer.text = "Press [E / Space] to stay in the şikeft & inspect keepsakes   •   [R] Return to Main Menu"
+	_footer.text = "E  stay in the şikeft        R  title screen"
 	_footer.visible = true
 
 	_veil.visible = true

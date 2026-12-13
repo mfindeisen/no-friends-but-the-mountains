@@ -108,9 +108,9 @@ func _ready() -> void:
 	else:
 		avin.global_position = Vector3(trail_center_x(7.5), trail_y(7.5) + 0.15, 7.5)
 		chapter_transition.play_opening_card(
-			"ACT I — CHAPTER II",
-			"THE TRAIL TO THE ŞIKEFT",
-			"Zagros Goat Path — Gathering Dusk",
+			"Act I  ·  Chapter II",
+			"The Trail to the Şikeft",
+			"The goat path, at dusk",
 			Color(0.08, 0.11, 0.16, 1.0)
 		)
 

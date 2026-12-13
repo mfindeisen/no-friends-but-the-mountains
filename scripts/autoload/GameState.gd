@@ -282,11 +282,11 @@ func get_save_summary() -> Dictionary:
 		return {}
 	var d: Dictionary = parsed
 	var chap: String = String(d.get("chapter", "prologue"))
-	var label: String = "Prologue — The Village"
+	var label: String = "Prologue · The Village"
 	if chap == "chapter1":
-		label = "Act I — The Ridge"
+		label = "Act I · The Ridge"
 	elif chap == "chapter2":
-		label = "Act I — The Trail to the Şikeft"
+		label = "Act I · The Trail to the Şikeft"
 	return {
 		"chapter": chap,
 		"label": label,

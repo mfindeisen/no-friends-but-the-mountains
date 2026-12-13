@@ -1,0 +1,182 @@
+[gd_resource type="Theme" load_steps=25 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/PixelifySans.ttf" id="1_font"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/panel.png" id="2_panel"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/btn_normal.png" id="3_bn"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/btn_hover.png" id="4_bh"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/btn_pressed.png" id="5_bp"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/btn_disabled.png" id="6_bd"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/slider_track.png" id="7_st"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/slider_fill.png" id="8_sf"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/slider_grabber.png" id="9_sg"]
+[ext_resource type="Texture2D" path="res://assets/ui/pixel/slider_grabber_hl.png" id="10_sgh"]
+
+[sub_resource type="FontVariation" id="FontVariation_body"]
+base_font = ExtResource("1_font")
+
+[sub_resource type="StyleBoxTexture" id="Panel"]
+texture = ExtResource("2_panel")
+texture_margin_left = 10.0
+texture_margin_top = 10.0
+texture_margin_right = 10.0
+texture_margin_bottom = 10.0
+content_margin_left = 30.0
+content_margin_top = 24.0
+content_margin_right = 30.0
+content_margin_bottom = 26.0
+
+[sub_resource type="StyleBoxTexture" id="BtnNormal"]
+texture = ExtResource("3_bn")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="BtnHover"]
+texture = ExtResource("4_bh")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxTexture" id="BtnPressed"]
+texture = ExtResource("5_bp")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 7.0
+
+[sub_resource type="StyleBoxTexture" id="BtnDisabled"]
+texture = ExtResource("6_bd")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+content_margin_left = 14.0
+content_margin_top = 7.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+
+[sub_resource type="StyleBoxEmpty" id="MenuItemEmpty"]
+content_margin_left = 0.0
+content_margin_top = 2.0
+content_margin_right = 0.0
+content_margin_bottom = 2.0
+
+[sub_resource type="StyleBoxTexture" id="SliderTrack"]
+texture = ExtResource("7_st")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxTexture" id="SliderFill"]
+texture = ExtResource("8_sf")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxEmpty" id="FocusNone"]
+
+[sub_resource type="StyleBoxTexture" id="PanelThin"]
+texture = ExtResource("3_bn")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="PanelInset"]
+texture = ExtResource("5_bp")
+texture_margin_left = 6.0
+texture_margin_top = 6.0
+texture_margin_right = 6.0
+texture_margin_bottom = 6.0
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+[resource]
+default_font = SubResource("FontVariation_body")
+default_font_size = 22
+Button/colors/font_color = Color(0.94902, 0.894118, 0.784314, 1)
+Button/colors/font_disabled_color = Color(0.54, 0.5, 0.5, 0.7)
+Button/colors/font_focus_color = Color(1, 0.807843, 0.45098, 1)
+Button/colors/font_hover_color = Color(1, 0.807843, 0.45098, 1)
+Button/colors/font_hover_pressed_color = Color(1, 0.807843, 0.45098, 1)
+Button/colors/font_pressed_color = Color(0.941176, 0.698039, 0.352941, 1)
+Button/colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+Button/constants/h_separation = 10
+Button/constants/outline_size = 0
+Button/font_sizes/font_size = 22
+Button/styles/disabled = SubResource("BtnDisabled")
+Button/styles/focus = SubResource("BtnHover")
+Button/styles/hover = SubResource("BtnHover")
+Button/styles/hover_pressed = SubResource("BtnPressed")
+Button/styles/normal = SubResource("BtnNormal")
+Button/styles/pressed = SubResource("BtnPressed")
+HSlider/icons/grabber = ExtResource("9_sg")
+HSlider/icons/grabber_disabled = ExtResource("9_sg")
+HSlider/icons/grabber_highlight = ExtResource("10_sgh")
+HSlider/styles/grabber_area = SubResource("SliderFill")
+HSlider/styles/grabber_area_highlight = SubResource("SliderFill")
+HSlider/styles/slider = SubResource("SliderTrack")
+Label/colors/font_color = Color(0.94902, 0.894118, 0.784314, 1)
+Label/colors/font_shadow_color = Color(0.0705882, 0.0509804, 0.0862745, 0.9)
+Label/constants/shadow_offset_x = 2
+Label/constants/shadow_offset_y = 2
+Label/font_sizes/font_size = 22
+MenuItem/base_type = &"Button"
+MenuItem/colors/font_color = Color(0.94902, 0.894118, 0.784314, 1)
+MenuItem/colors/font_focus_color = Color(1, 0.807843, 0.45098, 1)
+MenuItem/colors/font_hover_color = Color(1, 0.807843, 0.45098, 1)
+MenuItem/colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745, 1)
+MenuItem/constants/outline_size = 6
+MenuItem/font_sizes/font_size = 33
+MenuItem/styles/disabled = SubResource("MenuItemEmpty")
+MenuItem/styles/focus = SubResource("FocusNone")
+MenuItem/styles/hover = SubResource("MenuItemEmpty")
+MenuItem/styles/hover_pressed = SubResource("MenuItemEmpty")
+MenuItem/styles/normal = SubResource("MenuItemEmpty")
+MenuItem/styles/pressed = SubResource("MenuItemEmpty")
+MenuItemSmall/base_type = &"MenuItem"
+MenuItemSmall/colors/font_color = Color(0.85098, 0.784314, 0.701961, 0.92)
+MenuItemSmall/constants/outline_size = 5
+MenuItemSmall/font_sizes/font_size = 22
+PanelContainer/styles/panel = SubResource("Panel")
+SectionLabel/base_type = &"Label"
+SectionLabel/colors/font_color = Color(0.85098, 0.45098, 0.27451, 1)
+SectionLabel/colors/font_shadow_color = Color(0, 0, 0, 0)
+SectionLabel/font_sizes/font_size = 22
+PanelThin/base_type = &"PanelContainer"
+PanelThin/styles/panel = SubResource("PanelThin")
+PanelInset/base_type = &"PanelContainer"
+PanelInset/styles/panel = SubResource("PanelInset")
+HintLabel/base_type = &"Label"
+HintLabel/colors/font_color = Color(0.678431, 0.627451, 0.588235, 0.85)
+HintLabel/colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745, 0.9)
+HintLabel/constants/outline_size = 5
+HintLabel/font_sizes/font_size = 22
+RichTextLabel/colors/default_color = Color(0.94902, 0.894118, 0.784314, 1)
+RichTextLabel/font_sizes/normal_font_size = 22

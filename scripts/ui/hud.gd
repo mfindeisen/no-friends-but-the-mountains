@@ -52,7 +52,7 @@ func show_interact_prompt(label_text: String) -> void:
 	if GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open or GameState.is_transitioning:
 		_prompt_panel.visible = false
 		return
-	_prompt_label.text = "[E / Space]  " + label_text
+	_prompt_label.text = "E   " + label_text
 	_prompt_panel.visible = true
 
 
@@ -86,17 +86,17 @@ func _on_objective_changed(text: String) -> void:
 
 func _on_inventory_changed(items: Array[String]) -> void:
 	var count: int = items.size()
-	_inventory_btn.text = "[I]  Keepsakes (%d)" % count
+	_inventory_btn.text = "I  Keepsakes  %d" % count
 
 
 func _on_item_collected(item_id: String) -> void:
 	var info: Dictionary = GameState.get_item_info(item_id)
 	var item_name: String = String(info.get("name", item_id))
-	_show_toast("Collected: %s  —  Press [I] to inspect" % item_name)
+	_show_toast("%s  added to keepsakes" % item_name)
 
 
 func _on_pixel_style_changed(_mode: int) -> void:
-	_show_toast("Visual Style: %s  (Press [P] to cycle)" % GameState.get_pixel_style_name())
+	_show_toast("Style  %s" % GameState.get_pixel_style_name())
 
 
 func _show_toast(msg: String) -> void:

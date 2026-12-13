@@ -39,8 +39,8 @@ func _ready() -> void:
 	_set_vis(false)
 	_game_col.visible = in_game_mode
 	_panel.custom_minimum_size = Vector2(720, 420) if in_game_mode else Vector2(520, 370)
-	_title_label.text = "PAUSED  •  SETTINGS" if in_game_mode else "AUDIO & SETTINGS"
-	_close_btn.text = "Resume [Esc]" if in_game_mode else "Back [Esc]"
+	_title_label.text = "Paused" if in_game_mode else "Settings"
+	_close_btn.text = "Resume  Esc" if in_game_mode else "Back  Esc"
 
 	_close_btn.pressed.connect(close_menu)
 	_btn_resume.pressed.connect(close_menu)
@@ -69,6 +69,11 @@ func open_menu() -> void:
 		_is_open = true
 		_set_vis(true)
 		_refresh_controls()
+		_master_slider.grab_focus()
+
+
+func is_open() -> bool:
+	return _is_open
 
 
 func close_menu() -> void:
@@ -87,6 +92,7 @@ func _on_pause_toggled(open: bool) -> void:
 	_set_vis(open)
 	if open:
 		_refresh_controls()
+		_btn_resume.grab_focus()
 
 
 func _set_vis(vis: bool) -> void:
@@ -124,9 +130,9 @@ func _refresh_controls() -> void:
 	_update_volume_labels()
 	_syncing = false
 
-	_btn_style.text = "Visual Style:  %s" % GameState.get_pixel_style_name()
-	_btn_fullscreen.text = "Display:  %s" % ("Fullscreen" if GameState.fullscreen_enabled else "Windowed")
-	_btn_text_speed.text = "Dialogue Speed:  %s" % GameState.get_text_speed_name()
+	_btn_style.text = "Style     ‹ %s ›" % GameState.get_pixel_style_name()
+	_btn_fullscreen.text = "Window    ‹ %s ›" % ("Fullscreen" if GameState.fullscreen_enabled else "Windowed")
+	_btn_text_speed.text = "Text Speed  ‹ %s ›" % GameState.get_text_speed_name()
 
 	if in_game_mode:
 		var summary: Dictionary = GameState.get_save_summary()
@@ -135,7 +141,7 @@ func _refresh_controls() -> void:
 			_save_info_label.text = "No save file yet."
 		else:
 			_btn_load.disabled = false
-			_save_info_label.text = "Last Save: %s\n%s" % [String(summary.get("label", "")), String(summary.get("timestamp", ""))]
+			_save_info_label.text = "Last saved\n%s\n%s" % [String(summary.get("label", "")).replace(" — ", " · "), String(summary.get("timestamp", ""))]
 
 
 func _update_volume_labels() -> void:

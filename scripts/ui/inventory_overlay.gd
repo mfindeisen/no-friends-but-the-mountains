@@ -129,27 +129,11 @@ func _rebuild_list() -> void:
 		var info: Dictionary = GameState.get_item_info(item_id)
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.text = String(info.get("name", item_id))
-		btn.add_theme_font_size_override("font_size", 16)
 		var is_sel: bool = (item_id == _selected_id)
-		btn.add_theme_color_override("font_color", Color("#F2A93B") if is_sel else Color("#E5E0D6"))
-		btn.add_theme_color_override("font_hover_color", Color("#F2A93B"))
-
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.22, 0.19, 0.17, 0.92) if is_sel else Color(0.11, 0.14, 0.19, 0.85)
-		style.border_color = Color("#F2A93B") if is_sel else Color(0.62, 0.67, 0.71, 0.25)
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(4)
-		style.content_margin_left = 14
-		style.content_margin_right = 14
-		style.content_margin_top = 10
-		style.content_margin_bottom = 10
-		btn.add_theme_stylebox_override("normal", style)
-		var hover := style.duplicate() as StyleBoxFlat
-		hover.bg_color = Color(0.20, 0.18, 0.18, 0.95)
-		hover.border_color = Color("#F2A93B")
-		btn.add_theme_stylebox_override("hover", hover)
-		btn.add_theme_stylebox_override("focus", hover)
+		btn.add_theme_color_override("font_color", Color("#FFCE73") if is_sel else Color("#F2E4C8"))
 
 		var cid: String = item_id
 		btn.pressed.connect(func() -> void:
@@ -157,6 +141,8 @@ func _rebuild_list() -> void:
 			_rebuild_list()
 		)
 		_items_list.add_child(btn)
+		if is_sel:
+			btn.add_theme_stylebox_override("normal", btn.get_theme_stylebox("hover"))
 
 	_show_item(_selected_id)
 

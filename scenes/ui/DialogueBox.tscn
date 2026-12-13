@@ -2,41 +2,6 @@
 
 [ext_resource type="Script" path="res://scripts/dialogue/dialogue_controller.gd" id="1_ctrl"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-content_margin_left = 22.0
-content_margin_top = 16.0
-content_margin_right = 24.0
-content_margin_bottom = 16.0
-bg_color = Color(0.117647, 0.105882, 0.160784, 0.93)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.901961, 0.678431, 0.341176, 0.52)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-shadow_color = Color(0.04, 0.03, 0.06, 0.5)
-shadow_size = 10
-shadow_offset = Vector2(0, 4)
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_portrait"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.0901961, 0.0823529, 0.12549, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.901961, 0.678431, 0.341176, 0.58)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
 [node name="DialogueBox" type="CanvasLayer"]
 layer = 10
 script = ExtResource("1_ctrl")
@@ -57,17 +22,16 @@ theme_override_constants/margin_bottom = 28
 [node name="Panel" type="PanelContainer" parent="Margin"]
 layout_mode = 2
 size_flags_vertical = 8
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="MainRow" type="HBoxContainer" parent="Margin/Panel"]
 layout_mode = 2
 theme_override_constants/separation = 18
 
 [node name="PortraitFrame" type="PanelContainer" parent="Margin/Panel/MainRow"]
+theme_type_variation = &"PanelInset"
 custom_minimum_size = Vector2(116, 116)
 layout_mode = 2
 size_flags_vertical = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_portrait")
 
 [node name="PortraitTexture" type="TextureRect" parent="Margin/Panel/MainRow/PortraitFrame"]
 texture_filter = 1
@@ -92,14 +56,14 @@ color = Color(0.180392, 0.454902, 0.521569, 1)
 [node name="SpeakerLabel" type="Label" parent="Margin/Panel/MainRow/Content/HeaderRow"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.807843, 0.45098, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 22
 text = "Avîn"
 
 [node name="BodyLabel" type="RichTextLabel" parent="Margin/Panel/MainRow/Content"]
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
 theme_override_colors/default_color = Color(0.945098, 0.92549, 0.886275, 1)
-theme_override_font_sizes/normal_font_size = 18
+theme_override_font_sizes/normal_font_size = 22
 bbcode_enabled = false
 fit_content = true
 scroll_active = false
@@ -111,8 +75,8 @@ layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="ContinueHint" type="Label" parent="Margin/Panel/MainRow/Content"]
+theme_type_variation = &"HintLabel"
 layout_mode = 2
-theme_override_colors/font_color = Color(0.752941, 0.745098, 0.807843, 0.85)
-theme_override_font_sizes/font_size = 13
-text = "[E / Space / Click] Continue"
+theme_override_font_sizes/font_size = 22
+text = "E  ›"
 horizontal_alignment = 2

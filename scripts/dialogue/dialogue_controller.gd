@@ -164,25 +164,7 @@ func _present_choices() -> void:
 		var choice: Dictionary = _choices[i]
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.text = "[%d]  %s" % [i + 1, String(choice.get("label", ""))]
-		btn.add_theme_font_size_override("font_size", 16)
-		btn.add_theme_color_override("font_color", Color("#F5EFE4"))
-		btn.add_theme_color_override("font_hover_color", Color("#FFD27D"))
-		var style := StyleBoxFlat.new()
-		style.bg_color = Color(0.16, 0.14, 0.21, 0.90)
-		style.border_color = Color(0.90, 0.68, 0.34, 0.48)
-		style.set_border_width_all(1)
-		style.set_corner_radius_all(8)
-		style.content_margin_left = 14
-		style.content_margin_right = 14
-		style.content_margin_top = 8
-		style.content_margin_bottom = 8
-		btn.add_theme_stylebox_override("normal", style)
-		var hover := style.duplicate() as StyleBoxFlat
-		hover.bg_color = Color(0.26, 0.19, 0.22, 0.96)
-		hover.border_color = Color("#FFCE6E")
-		btn.add_theme_stylebox_override("hover", hover)
-		btn.add_theme_stylebox_override("focus", hover)
+		btn.text = "%d   %s" % [i + 1, String(choice.get("label", ""))]
 		var idx: int = i
 		btn.pressed.connect(func() -> void: _pick_choice(idx))
 		_choices_box.add_child(btn)

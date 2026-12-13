@@ -1,13 +1,17 @@
 extends Control
 class_name MainMenuController
 
-## Warm Cozy Pixel-Miniatur Main Menu for "no friends but the mountains".
-## Features the Cozy Pixel-Miniatur key art, floating dusk fireflies,
-## Maqam Kurd theme, Continue Journey (Save/Load), and Audio & Settings modal.
+## Title screen: key art, dithered scrim and a plain type menu (pixel_theme.tres).
+## Mouse hover and keyboard/gamepad focus are unified: hovering an entry focuses it,
+## and the focused entry shows the amber pixel arrow.
+
+const ARROW: Texture2D = preload("res://assets/ui/pixel/arrow.png")
+const ARROW_BLANK: Texture2D = preload("res://assets/ui/pixel/arrow_blank.png")
 
 @onready var _bg_art: TextureRect = $BgArt
 @onready var _fade_veil: ColorRect = $FadeVeil
 @onready var _btn_continue: Button = $LeftMargin/VBox/Buttons/BtnContinue
+@onready var _continue_info: Label = $LeftMargin/VBox/Buttons/ContinueInfo
 @onready var _btn_prologue: Button = $LeftMargin/VBox/Buttons/BtnPrologue
 @onready var _btn_chapter1: Button = $LeftMargin/VBox/Buttons/BtnChapter1
 @onready var _btn_chapter2: Button = $LeftMargin/VBox/Buttons/BtnChapter2
@@ -34,6 +38,7 @@ func _ready() -> void:
 	_btn_quit.pressed.connect(_on_quit)
 
 	_refresh_continue_button()
+	_setup_menu_items()
 	AudioManager.start_menu_music()
 
 	# Warm cinematic fade-in
@@ -44,15 +49,47 @@ func _ready() -> void:
 	tw.tween_property(_fade_veil, "color:a", 0.0, 1.3)
 	tw.parallel().tween_property(_content_box, "modulate:a", 1.0, 1.5)
 	tw.tween_callback(func() -> void: _fade_veil.visible = false)
+	_focus_first_item()
+
+
+func _menu_items() -> Array[Button]:
+	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_settings, _btn_quit]
+
+
+func _setup_menu_items() -> void:
+	for btn in _menu_items():
+		btn.icon = ARROW_BLANK
+		btn.expand_icon = false
+		btn.focus_entered.connect(_on_item_focus.bind(btn, true))
+		btn.focus_exited.connect(_on_item_focus.bind(btn, false))
+		btn.mouse_entered.connect(func() -> void:
+			if not _launching and not _settings_menu_open():
+				btn.grab_focus())
+	_settings_menu.closed.connect(_focus_first_item)
+
+
+func _on_item_focus(btn: Button, focused: bool) -> void:
+	btn.icon = ARROW if focused else ARROW_BLANK
+
+
+func _focus_first_item() -> void:
+	for btn in _menu_items():
+		if btn.visible:
+			btn.grab_focus()
+			return
+
+
+func _settings_menu_open() -> bool:
+	return _settings_menu.is_open()
 
 
 func _refresh_continue_button() -> void:
 	var summary: Dictionary = GameState.get_save_summary()
-	if summary.is_empty():
-		_btn_continue.visible = false
-	else:
-		_btn_continue.visible = true
-		_btn_continue.text = "Continue Journey  —  %s" % String(summary.get("label", ""))
+	var has_save: bool = not summary.is_empty()
+	_btn_continue.visible = has_save
+	_continue_info.visible = has_save
+	if has_save:
+		_continue_info.text = String(summary.get("label", "")).replace(" — ", " · ")
 
 
 func _process(delta: float) -> void:
