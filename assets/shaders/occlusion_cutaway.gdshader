@@ -1,14 +1,22 @@
 shader_type spatial;
-render_mode cull_disabled, depth_draw_opaque;
+render_mode cull_disabled, depth_draw_opaque, diffuse_lambert, specular_disabled;
 
 // See-through cutaway for large single-mesh occluders (the şikeft cave shell).
 // Fragments lying inside a soft cylinder between the camera and the player are
 // dither-discarded, so the near wall opens a window onto Avîn without going
 // transparent (no sorting issues, still writes depth). Shadows are kept by a
 // separate shadow-only copy of the mesh, so this material never casts them.
+//
+// Surfaces look like the rest of the set (stylized_surface): the material colour
+// times a world-space pixel detail texture, lit in three hard steps. Floors are
+// never cut: the dither on a thin, nearly edge-on floor lip read as stripes.
 
 uniform vec4 albedo : source_color = vec4(0.4, 0.42, 0.44, 1.0);
 uniform float roughness : hint_range(0.0, 1.0) = 0.94;
+uniform sampler2D detail_tex : source_color, hint_default_white, filter_nearest_mipmap, repeat_enable;
+uniform float texel_m = 0.09;
+uniform vec3 top_tint : source_color = vec3(1.08, 1.06, 1.0);
+uniform vec3 under_tint : source_color = vec3(0.84, 0.88, 1.0);
 
 uniform vec3 cut_camera_pos = vec3(0.0);
 uniform vec3 cut_target_pos = vec3(0.0);
@@ -34,11 +42,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = albedo.rgb;
-	ROUGHNESS = roughness;
-	METALLIC = 0.0;
+	// World normal of the side being seen (back faces come flipped).
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 
-	if (cut_strength > 0.001) {
+	if (cut_strength > 0.001 && wn.y < 0.6) {
 		vec3 seg = cut_target_pos - cut_camera_pos;
 		float seg_len2 = max(dot(seg, seg), 0.0001);
 		float t = dot(world_pos - cut_camera_pos, seg) / seg_len2;
@@ -56,4 +63,20 @@ void fragment() {
 			}
 		}
 	}
+
+	vec3 aw = abs(wn);
+	vec2 uv = world_pos.zy;
+	if (aw.y > aw.x && aw.y > aw.z) uv = world_pos.xz;
+	else if (aw.z > aw.x) uv = world_pos.xy;
+	vec3 detail = texture(detail_tex, uv / (64.0 * texel_m)).rgb;
+	vec3 tint = wn.y > 0.55 ? top_tint : (wn.y < -0.4 ? under_tint : vec3(1.0));
+	ALBEDO = albedo.rgb * detail * tint;
+	ROUGHNESS = 1.0;
+	METALLIC = 0.0;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	float stepped = ndl > 0.45 ? 1.0 : (ndl > 0.08 ? 0.62 : 0.0);
+	DIFFUSE_LIGHT += stepped * ATTENUATION * LIGHT_COLOR / PI;
 }

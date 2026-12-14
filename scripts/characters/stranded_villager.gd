@@ -18,6 +18,7 @@ enum Pose {
 	LIE_SIDE,    ## Lying on one side, curled up.
 	LIE_FRONT,   ## Face down, one arm reaching ahead along the ground.
 	LIE_BACK,    ## On the back, one knee raised, a hand on the chest.
+	SIT_CROSS,   ## Sitting cross-legged by a fire, upright, hands on the knees.
 }
 
 ## Pivot rotations per pose (radians, Godot's YXZ Euler order), for an adult rig.
@@ -58,6 +59,13 @@ const POSES: Dictionary = {
 		"sh_l": Vector3(0.15, 0.0, -0.35), "fa_l": 0.2, "sh_r": Vector3(2.8, 0.0, 0.2), "fa_r": 0.25,
 		"feq": 0.0,
 	},
+	Pose.SIT_CROSS: {
+		"pelvis_y": 0.15, "hip_l": Vector3(1.5, 0.0, -0.72), "hip_r": Vector3(1.5, 0.0, 0.72),
+		"knee_l": -2.45, "knee_r": -2.45, "torso": Vector3(0.04, 0.0, 0.0), "head": Vector3(-0.18, 0.0, 0.0),
+		"sh_l": Vector3(0.42, 0.0, -0.2), "fa_l": 0.85, "sh_r": Vector3(0.42, 0.0, 0.2), "fa_r": 0.85,
+		"skirt_f": Vector3(1.45, 0.0, 0.0), "skirt_b": Vector3(-0.25, 0.0, 0.0), "skirt_f_len": 0.6, "skirt_b_len": 0.3,
+		"feq": -1.1,
+	},
 	Pose.LIE_BACK: {
 		"root": Vector3(PI * 0.5, 0.0, 0.0), "hip_l": Vector3(0.95, 0.0, -0.08), "hip_r": Vector3(0.05, 0.0, 0.06),
 		"knee_l": -1.7, "knee_r": -0.1, "torso": Vector3.ZERO, "head": Vector3(-0.4, 0.3, 0.0),
@@ -77,6 +85,10 @@ const POSES: Dictionary = {
 @export var breathing: bool = true
 @export var with_stick: bool = false
 @export var look_seed: int = 0
+## A named character on a walking rig (VillagerLook.build_fixed): material colours to
+## use instead of the random villager palette, and the body scale.
+@export var fixed_colors: Dictionary = {}
+@export var fixed_scale: float = 1.0
 
 var _visual: Node3D = null
 var _model: Node3D = null
@@ -96,7 +108,10 @@ func _ready() -> void:
 	_visual.name = "Visual"
 	_visual.rotation.y = deg_to_rad(facing_deg)
 	add_child(_visual)
-	_model = VillagerLook.build(kind, rng)
+	if fixed_colors.is_empty():
+		_model = VillagerLook.build(kind, rng)
+	else:
+		_model = VillagerLook.build_fixed(kind, fixed_colors, fixed_scale)
 	_visual.add_child(_model)
 	_apply_pose()
 	if with_stick:

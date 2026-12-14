@@ -3,6 +3,7 @@ class_name AvinController
 
 ## Player controller for Avin: camera-relative WASD/Arrow Walk & Shift Run,
 ## Click-to-Move (single click = walk, double-click or far click = run),
+## Click-to-Interact (click a person or object: Avîn walks there and interacts, like E),
 ## articulated biomechanical limb animation, carried kelim pose, and interactions.
 
 signal nearest_interactable_changed(interactable: Node)
@@ -13,6 +14,8 @@ signal nearest_interactable_changed(interactable: Node)
 @export var gravity: float = 18.0
 @export var click_arrival_radius: float = 0.35
 @export var click_run_distance: float = 4.6
+## How close (metres) a click ray must pass an interactable's centre to pick it.
+@export var click_pick_radius: float = 1.25
 
 @onready var visual_root: Node3D = $VisualRoot
 @onready var avin_model: Node3D = $VisualRoot/AvinModel
@@ -28,6 +31,9 @@ var _click_target: Vector3 = Vector3.ZERO
 var _click_wants_run: bool = false
 var _last_click_ms: int = 0
 var _click_marker: MeshInstance3D = null
+## Interactable Avîn walks towards after it was clicked; triggered once in reach.
+var _pending_click_interactable: Node = null
+var _hover_cursor_active: bool = false
 
 var _nearby_interactables: Array[Node] = []
 var _current_interactable: Node = null
@@ -46,6 +52,7 @@ var _supporting: bool = false
 
 
 func _ready() -> void:
+	add_to_group("player")
 	_animator = HumanoidAnimator.new()
 	_animator.name = "HumanoidAnimator"
 	_animator.walk_ref_speed = walk_speed
@@ -112,6 +119,10 @@ func set_holding_cira(holding: bool) -> void:
 		_animator.holding_cira_lamp = holding
 		_animator.cira_covered = GameState.is_cira_covered if holding else false
 	_apply_cira_visuals(GameState.is_cira_covered)
+
+
+func is_holding_cira() -> bool:
+	return _holding_cira
 
 
 func _on_cira_covered_changed(covered: bool) -> void:
@@ -190,8 +201,8 @@ func _on_action_finished(_action_name: String) -> void:
 		cb.call()
 
 
-func _on_footstep_triggered() -> void:
-	AudioManager.play_footstep()
+func _on_footstep_triggered(run_amount: float) -> void:
+	AudioManager.play_footstep(run_amount)
 
 
 ## Click-to-move target: a thin, flat, half-transparent grey ring on the ground.
@@ -242,6 +253,7 @@ func _on_dialogue_state_changed(active: bool) -> void:
 
 func _clear_click_target() -> void:
 	_has_click_target = false
+	_pending_click_interactable = null
 	_click_wants_run = false
 	if _click_marker != null:
 		_click_marker.visible = false
@@ -249,10 +261,15 @@ func _clear_click_target() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not GameState.can_player_move() or _action_lock_movement:
+		_set_hover_cursor(false)
+		return
+
+	if event is InputEventMouseMotion:
+		_set_hover_cursor(_pick_interactable_at((event as InputEventMouseMotion).position) != null)
 		return
 
 	if _holding_cira and event.is_action_pressed("toggle_cira"):
-		AudioManager.play_choice_chime()
+		AudioManager.play_foley("cloth")
 		GameState.set_cira_covered(not GameState.is_cira_covered)
 		get_viewport().set_input_as_handled()
 		return
@@ -267,7 +284,95 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			_try_click_to_move(mb.position)
+			var picked: Node = _pick_interactable_at(mb.position)
+			if picked != null:
+				_click_interactable(picked)
+				get_viewport().set_input_as_handled()
+			else:
+				_try_click_to_move(mb.position)
+
+
+## Interact with whatever the HUD prompt shows (clicking the prompt = pressing E).
+func interact_with_current() -> void:
+	if not GameState.can_player_move() or _action_lock_movement:
+		return
+	if _current_interactable != null and _current_interactable.has_method("trigger_interact"):
+		_clear_click_target()
+		_current_interactable.call("trigger_interact")
+
+
+## The available interactable whose centre lies closest to the click ray, if any
+## passes within click_pick_radius. Zones float about a metre off the ground beside
+## the person or object they belong to, so a click on that thing picks the zone.
+func _pick_interactable_at(screen_pos: Vector2) -> Node:
+	var cam: Camera3D = _camera if _camera != null else get_viewport().get_camera_3d()
+	if cam == null:
+		return null
+	var origin: Vector3 = cam.project_ray_origin(screen_pos)
+	var dir: Vector3 = cam.project_ray_normal(screen_pos)
+	var best: Node = null
+	var best_dist: float = click_pick_radius
+	for candidate in get_tree().get_nodes_in_group("interactable"):
+		if not (candidate is Node3D) or not (candidate as Node3D).is_visible_in_tree():
+			continue
+		if candidate.has_method("is_available") and not bool(candidate.call("is_available")):
+			continue
+		var p: Vector3 = (candidate as Node3D).global_position
+		var along: float = (p - origin).dot(dir)
+		if along <= 0.0:
+			continue
+		var d: float = (p - (origin + dir * along)).length()
+		if d < best_dist:
+			best_dist = d
+			best = candidate
+	return best
+
+
+func _click_interactable(target: Node) -> void:
+	if _nearby_interactables.has(target):
+		_clear_click_target()
+		target.call("trigger_interact")
+		return
+	var p: Vector3 = (target as Node3D).global_position
+	var now_ms: int = Time.get_ticks_msec()
+	var is_double_click: bool = (now_ms - _last_click_ms) < 360
+	_last_click_ms = now_ms
+	_click_target = Vector3(p.x, global_position.y, p.z)
+	_has_click_target = true
+	_pending_click_interactable = target
+	var dist: float = global_position.distance_to(_click_target)
+	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
+	_click_marker.visible = false
+
+
+## Avîn arrived in reach of a clicked interactable: interact as if E was pressed.
+func _resolve_pending_click_interaction() -> void:
+	if _pending_click_interactable == null:
+		return
+	if not is_instance_valid(_pending_click_interactable) \
+			or (_pending_click_interactable.has_method("is_available") and not bool(_pending_click_interactable.call("is_available"))):
+		_clear_click_target()
+		return
+	if not _nearby_interactables.has(_pending_click_interactable):
+		return
+	if not GameState.can_player_move() or _action_lock_movement:
+		return
+	var target: Node = _pending_click_interactable
+	_clear_click_target()
+	velocity.x = 0.0
+	velocity.z = 0.0
+	target.call("trigger_interact")
+
+
+func _set_hover_cursor(on: bool) -> void:
+	if on == _hover_cursor_active:
+		return
+	_hover_cursor_active = on
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if on else Input.CURSOR_ARROW)
+
+
+func _exit_tree() -> void:
+	_set_hover_cursor(false)
 
 
 func _try_click_to_move(screen_pos: Vector2) -> void:
@@ -349,6 +454,7 @@ func _physics_process(delta: float) -> void:
 		_animator.update_locomotion(delta, horiz_speed, wants_run)
 
 	_refresh_nearest_interactable()
+	_resolve_pending_click_interaction()
 
 
 func _camera_relative_dir(input_vec: Vector2) -> Vector3:

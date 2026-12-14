@@ -9,9 +9,13 @@ class_name HumanoidAnimator
 ## inspect_low, kneel_listen, greet_talk, help_up, rise_supported), and walking arm in
 ## arm (supporting_left / leaning_on_right).
 
-signal footstep_triggered
+## A foot lands (heel strike). `run_amount` 0 = walking, 1 = running.
+signal footstep_triggered(run_amount: float)
 signal action_midpoint(action_name: String)
 signal action_finished(action_name: String)
+
+## Gait phase (radians) between the legs' widest spread and the heel striking.
+const HEEL_STRIKE_LAG: float = 0.15
 
 @export var walk_ref_speed: float = 2.85
 @export var run_ref_speed: float = 5.35
@@ -44,7 +48,7 @@ var _feqiyane_r: Node3D = null
 
 var _pelvis_base_y: float = 0.88
 var _gait_phase: float = 0.0
-var _prev_sin_sign: float = 0.0
+var _prev_contact: float = 0.0
 var _idle_time: float = 0.0
 var _smooth_move: float = 0.0
 var _smooth_run: float = 0.0
@@ -139,6 +143,14 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 		"help_up":
 			_action_duration = 1.9
 			_action_midpoint_t = 0.45
+		"rest_low":
+			# An old woman sinking down on her heels to get her breath back (held).
+			_action_duration = 2.2
+			_action_midpoint_t = 0.5
+		"duck_low":
+			# Dropping low and small, out of a searchlight (held).
+			_action_duration = 0.9
+			_action_midpoint_t = 0.45
 		"rise_supported":
 			# Starts fully crouched (no blend-in) and straightens up under Avîn's arm.
 			_action_duration = 1.05
@@ -161,8 +173,10 @@ func set_gait_phase(phase: float) -> void:
 func release_held_action() -> void:
 	if _action_holding:
 		_action_holding = false
-		# Resume smoothly from just past peak to stand back up
-		_action_time = maxf(_action_time, _action_duration * 0.56)
+		# Resume smoothly from just past peak to stand back up (help_up goes on from its
+		# hold point: the lift starts right there).
+		if _action_name != "help_up":
+			_action_time = maxf(_action_time, _action_duration * 0.56)
 
 
 func trigger_npc_acknowledge(duration: float = 1.1) -> void:
@@ -201,12 +215,14 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	if _smooth_move > 0.04 and _action_name == "":
 		var cadence: float = lerpf(6.8, 11.4, _smooth_run) * clampf(horizontal_speed / lerpf(walk_ref_speed, run_ref_speed, _smooth_run), 0.55, 1.25)
 		_gait_phase += delta * cadence
-		var cur_sin: float = sin(_gait_phase)
-		if _prev_sin_sign != 0.0 and signf(cur_sin) != signf(_prev_sin_sign):
-			footstep_triggered.emit()
-		_prev_sin_sign = cur_sin
+		# A heel lands where the legs are furthest apart (sin(phase) = ±1), just as the
+		# swinging knee straightens: that is where cos() crosses zero, plus a small lag.
+		var contact: float = cos(_gait_phase - HEEL_STRIKE_LAG)
+		if _prev_contact != 0.0 and signf(contact) != signf(_prev_contact):
+			footstep_triggered.emit(_smooth_run)
+		_prev_contact = contact
 	else:
-		_prev_sin_sign = 0.0
+		_prev_contact = 0.0
 
 	var m: float = _smooth_move
 	var r: float = _smooth_run
@@ -606,6 +622,56 @@ func _sample_action_pose(action_name: String, t: float, hold_t: float) -> Dictio
 				"fa_r_x": lerpf(0.42, 0.90, lift),
 				"feq_l_x": 0.20,
 				"feq_r_x": 0.20,
+			}
+
+		"rest_low":
+			# Sinks slowly into the crouch rise_supported starts from, the right arm still
+			# across Avîn's shoulders; her back heaves while she holds it.
+			var w: float = _smooth_bell(t, 0.5, 0.78)
+			var heave: float = sin(hold_t * 2.4) * 0.035
+			return {
+				"weight": w,
+				"pelvis_dy": -0.44,
+				"pelvis_rot": Vector3.ZERO,
+				"hip_l_x": 1.30,
+				"knee_l_x": -1.80,
+				"hip_r_x": 1.10,
+				"knee_r_x": -1.70,
+				"skirt_f": Vector3(0.62, 0.0, 0.0),
+				"skirt_b": Vector3(-0.34, 0.0, 0.0),
+				"torso": Vector3(-0.62 + heave, 0.0, -0.10),
+				"head": Vector3(-0.10 - heave * 1.5, 0.0, 0.0),
+				"sh_l": Vector3(0.55, 0.0, 0.0),
+				"fa_l_x": 0.50,
+				"sh_r": Vector3(0.0, -0.36, 1.30),
+				"fa_r_x": 0.55,
+				"feq_l_x": -0.6,
+				"feq_r_x": -0.6,
+			}
+
+		"duck_low":
+			# Down on the heels, head in, both arms drawn in against the chest (the çira
+			# under the shawl).
+			var w: float = _smooth_bell(t, 0.40, 0.80)
+			var tremble: float = sin(hold_t * 9.0) * 0.008
+			return {
+				"weight": w,
+				"pelvis_dy": -0.46,
+				"pelvis_rot": Vector3.ZERO,
+				"hip_l_x": 1.36,
+				"knee_l_x": -1.90,
+				"hip_r_x": 1.20,
+				"knee_r_x": -1.84,
+				"skirt_f": Vector3(0.66, 0.0, 0.0),
+				"skirt_b": Vector3(-0.36, 0.0, 0.0),
+				"torso": Vector3(-0.70 + tremble, 0.0, 0.0),
+				"head": Vector3(-0.30, 0.0, 0.0),
+				"sh_l": Vector3(0.28, 0.0, -0.22),
+				"fa_l_x": 1.38,
+				"sh_r": Vector3(0.28, 0.0, 0.22),
+				"fa_r_x": 1.38,
+				"feq_l_x": -0.8,
+				"feq_r_x": -0.8,
 			}
 
 		"rise_supported":

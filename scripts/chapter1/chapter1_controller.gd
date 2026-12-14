@@ -38,7 +38,6 @@ const DAYE_BEDDING_SCENE: PackedScene = preload("res://assets/models/daye_beddin
 const DAYE_SIMPLE_BLANKET_SCENE: PackedScene = preload("res://assets/models/daye_simple_blanket.glb")
 const HANGING_KELIM_SCENE: PackedScene = preload("res://assets/models/hanging_kelim_rug.glb")
 const CIRA_LAMP_SCENE: PackedScene = preload("res://assets/models/kurdish_cira_lamp.glb")
-const TORCH_MESALE_SCENE: PackedScene = preload("res://assets/models/kurdish_torch_mesale.glb")
 const KUZE_JUGS_SCENE: PackedScene = preload("res://assets/models/copper_kuze_jugs.glb")
 const FLEEING_BUNDLES_SCENE: PackedScene = preload("res://assets/models/fleeing_bundles_suitcase.glb")
 const CAMP_TARP_SCENE: PackedScene = preload("res://assets/models/camp_tarp_shelter.glb")
@@ -91,6 +90,8 @@ var _hesen_pos: Vector3 = Vector3.ZERO
 var _gule_pos: Vector3 = Vector3.ZERO
 var _sway_nodes: Array[Node3D] = []
 var _ember_time: float = 0.0
+## Çira lamps that stay cold by day and are lit when the dusk falls: {lamp, light}.
+var _dusk_lamps: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -113,6 +114,7 @@ func _ready() -> void:
 
 	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
+	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter2)
@@ -229,7 +231,8 @@ func _build_ridge_terrain() -> void:
 			verts.append(Vector3(vx, vy, vz))
 
 			var limestone := Color("#7B7F82")
-			var ochre := Color("#9A896F")
+			# Trodden camp earth: a cold grey-brown, not a sunny ochre.
+			var ochre := Color("#86817A")
 			var moss := Color("#4D5945")
 			var wet_stone := Color("#434C52")
 
@@ -275,12 +278,13 @@ func _build_ridge_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	# Morning ledge: alpine grass on the open ground, bare trodden earth at the camp.
+	# Overcast morning ledge: cold, greyed alpine grass on the open ground, bare
+	# trodden earth at the camp.
 	mesh.surface_set_material(0, GroundKit.terrain_material({
-		"grass_color": Color("#5F6E45"),
+		"grass_color": Color("#5A6150"),
 		"grass_amount": 1.0,
-		"dark_mul": Vector3(0.82, 0.82, 0.86),
-		"light_mul": Vector3(1.08, 1.06, 0.98),
+		"dark_mul": Vector3(0.82, 0.83, 0.87),
+		"light_mul": Vector3(1.0, 1.01, 1.02),
 		"macro_size": 13.0,
 	}))
 	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
@@ -303,16 +307,16 @@ func _build_ridge_terrain() -> void:
 	ground.add_child(body)
 
 
-## Alpine grass, flowers and thorn cushions on the open ledge; pebbles and scree
-## along the river and below the cliffs.
+## Cold alpine grass and thorn cushions on the open ledge, only the odd flower;
+## pebbles and scree along the river and below the cliffs.
 func _scatter_ground_life() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1989
-	GroundKit.scatter_tufts(env_root, _ground, rng, 3400, [
-		[GroundKit.Tuft.GRASS, 6.0, Color("#7E9058")],
-		[GroundKit.Tuft.DRY_GRASS, 2.5, Color("#B3A274")],
-		[GroundKit.Tuft.FLOWERS, 1.6, Color("#7A8C55")],
-		[GroundKit.Tuft.THORN, 1.2, Color("#8C8A62")],
+	GroundKit.scatter_tufts(env_root, _ground, rng, 3000, [
+		[GroundKit.Tuft.GRASS, 6.0, Color("#717B5F")],
+		[GroundKit.Tuft.DRY_GRASS, 3.5, Color("#9E977F")],
+		[GroundKit.Tuft.FLOWERS, 0.2, Color("#6F7A58")],
+		[GroundKit.Tuft.THORN, 1.4, Color("#848469")],
 	])
 	var near_river := func(x: float, z: float) -> float:
 		return clampf(1.0 - (absf(x + 12.6) - 1.8) / 4.0, 0.0, 1.0)
@@ -525,15 +529,9 @@ func _build_cozy_ridge_details() -> void:
 	var bedding_scene: PackedScene = DAYE_BEDDING_SCENE if GameState.prologue_choice == "kelim" else DAYE_SIMPLE_BLANKET_SCENE
 	_place_prop(bedding_scene, Vector3(-5.15, ridge_y(-5.15, 3.85), 3.85), -132.0, Vector3(1.05, 1.05, 1.05))
 	_place_prop(FLEEING_BUNDLES_SCENE, Vector3(-6.45, ridge_y(-6.45, 3.05), 3.05), -68.0, Vector3(1.0, 1.0, 1.0))
-	# Traditional brass & glass çira kerosene lamp set on the stone beside Dayê's lean-to
-	_place_prop(CIRA_LAMP_SCENE, Vector3(-4.15, ridge_y(-4.15, 4.35), 4.35), 25.0, Vector3(1.1, 1.1, 1.1))
-	var daye_lamp_lt := OmniLight3D.new()
-	daye_lamp_lt.name = "DayeCiraWarmth"
-	daye_lamp_lt.light_color = Color("#FFAA4A")
-	daye_lamp_lt.light_energy = 1.65
-	daye_lamp_lt.omni_range = 5.8
-	daye_lamp_lt.position = Vector3(-4.15, ridge_y(-4.15, 4.35) + 0.52, 4.35)
-	env_root.add_child(daye_lamp_lt)
+	# Brass çira on the stone beside Dayê's lean-to: cold by day (nobody burns oil in
+	# daylight at a hiding place); it is lit when the dusk falls.
+	_add_unlit_lamp(Vector3(-4.15, ridge_y(-4.15, 4.35), 4.35), 25.0, 1.1, 1.65, 5.8, true)
 
 	# === ISLAND 2 OF "ZERBRECHLICHE WÄRME": Xaltîka Şîrîn's Campfire Hearth ===
 	# Unlit iron sêl & wooden kneading board with raw dough; tea tray appears once the fire is restored!
@@ -543,14 +541,8 @@ func _build_cozy_ridge_details() -> void:
 	# Copper & earthen kûze water jugs beside the hearth & river bank
 	_place_prop(KUZE_JUGS_SCENE, Vector3(3.75, ridge_y(3.75, 1.85), 1.85), -45.0, Vector3(1.05, 1.05, 1.05))
 	_place_prop(KUZE_JUGS_SCENE, Vector3(-7.45, ridge_y(-7.45, -5.85), -5.85), 55.0, Vector3(0.95, 0.95, 0.95))
-	# Traditional brass çira oil lamp resting beside the campfire stones
-	_place_prop(CIRA_LAMP_SCENE, Vector3(0.92, ridge_y(0.92, 2.68), 2.68), -18.0, Vector3(1.05, 1.05, 1.05))
-	var hearth_cira_lt := OmniLight3D.new()
-	hearth_cira_lt.light_color = Color("#FFAE4E")
-	hearth_cira_lt.light_energy = 1.25
-	hearth_cira_lt.omni_range = 4.6
-	hearth_cira_lt.position = Vector3(0.92, ridge_y(0.92, 2.68) + 0.50, 2.68)
-	env_root.add_child(hearth_cira_lt)
+	# Brass çira resting beside the campfire stones, lit at dusk from the fire.
+	_add_unlit_lamp(Vector3(0.92, ridge_y(0.92, 2.68), 2.68), -18.0, 1.05, 1.25, 4.6, true)
 
 	# === QUIET SOLIDARITY IN EXILE: Neighboring Refugee Shelter & Hardy High-Alpine Zagros Terrain ===
 	_place_prop(CAMP_TARP_SCENE, Vector3(7.1, ridge_y(7.1, -7.8), -7.8), -32.0, Vector3(1.0, 1.0, 1.0), Vector3(3.0, 1.9, 2.0))
@@ -563,20 +555,8 @@ func _build_cozy_ridge_details() -> void:
 	var south_oak: Node3D = _place_prop(GNARLED_OAK_SCENE, Vector3(-5.2, ridge_y(-5.2, 9.4), 9.4), 45.0, Vector3(0.92, 0.92, 0.92))
 	_sway_nodes.append(south_oak)
 
-	# === AUTHENTIC 1988 RIDGE LIGHTING: Hand-Wrapped Kurdish Torches (meşale) & Oil Lamps (çira) — ZERO Street Lanterns! ===
-	var torch_spots: Array[Dictionary] = [
-		{"pos": Vector3(-8.55, ridge_y(-8.55, 2.75), 2.75), "rot": 24.0,  "energy": 2.1},
-		{"pos": Vector3(5.35, ridge_y(5.35, -6.35), -6.35), "rot": -38.0, "energy": 1.85},
-	]
-	for ts in torch_spots:
-		_place_prop(TORCH_MESALE_SCENE, ts["pos"], ts["rot"])
-		var tf := FIRE_SCENE.instantiate() as FireEmitter
-		tf.position = ts["pos"] + Vector3(0.0, 1.48, 0.0)
-		tf.base_energy = ts["energy"]
-		tf.light_range = 6.2
-		tf.fire_scale = 0.17
-		tf.cast_shadows = false
-		env_root.add_child(tf)
+	# No torches on the ridge: people hiding from the valley road do not burn them.
+	# The only warm light by day is the fire Avîn helps to revive.
 
 	# === WEST BANK TERRACE (Across the Footbridge): Wild Cehter Thyme, Shepherd's Ruin & Tizbî Keepsake ===
 	# Old mossy shepherd's dry-stone ruin with the carved olive-wood tizbî tucked on its stones
@@ -589,15 +569,9 @@ func _build_cozy_ridge_details() -> void:
 	_place_prop(SHRUB_THYME_SCENE, Vector3(-18.6, ridge_y(-18.6, -2.6), -2.6), 115.0, Vector3(1.05, 1.05, 1.05))
 	_place_prop(ROCK_SCENE, Vector3(-22.2, ridge_y(-22.2, 0.4), 0.4), -24.0, Vector3(1.3, 1.2, 1.2), Vector3(1.6, 1.4, 1.4))
 
-	# Additional portable brass çira oil lamp resting on a stone near Mam Rostem's cliff lookout
-	var rostem_cira_pos := Vector3(9.45, ridge_y(9.45, -0.75), -0.75)
-	_place_prop(CIRA_LAMP_SCENE, rostem_cira_pos, -40.0, Vector3(1.05, 1.05, 1.05))
-	var rostem_cira_lt := OmniLight3D.new()
-	rostem_cira_lt.light_color = Color("#FFAA4A")
-	rostem_cira_lt.light_energy = 1.15
-	rostem_cira_lt.omni_range = 4.5
-	rostem_cira_lt.position = rostem_cira_pos + Vector3(0.0, 0.48, 0.0)
-	env_root.add_child(rostem_cira_lt)
+	# A spare brass çira on a stone near Mam Rostem's lookout. It stays dark: a light at
+	# the cliff edge would show from the road. ("Take a brass çira from the stones.")
+	_add_unlit_lamp(Vector3(9.45, ridge_y(9.45, -0.75), -0.75), -40.0, 1.05, 0.0, 0.0, false)
 
 	# Grounded Zagros highland thyme shrubs & weathered mountain grass tufts (dignified alpine flora)
 	var flora_pts: Array[Vector2] = [
@@ -614,10 +588,9 @@ func _build_cozy_ridge_details() -> void:
 		var t_inst: Node3D = _place_prop(f_scene, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
 		_sway_nodes.append(t_inst)
 
-	# Sparse resilient mountain wildflowers tucked near water & rocks (delicate contrast, never loud)
+	# Only a couple of late flowers, tucked against rock and water.
 	var flower_pts: Array[Vector2] = [
-		Vector2(-7.2, 5.5), Vector2(4.2, 4.8), Vector2(-1.2, -10.4),
-		Vector2(-7.8, -5.2), Vector2(-7.6, 3.6), Vector2(2.6, 7.6),
+		Vector2(-7.8, -5.2), Vector2(-1.2, -10.4),
 	]
 	for i in range(flower_pts.size()):
 		var pt: Vector2 = flower_pts[i]
@@ -684,36 +657,35 @@ func _build_cozy_ridge_details() -> void:
 	canyon_mist.draw_pass_1 = OrganicFX.soft_puff_mesh(2.5)
 	env_root.add_child(canyon_mist)
 
-	# Gentle warm drifting mountain fireflies / sunlit pollen motes across the camp & river
-	var motes := GPUParticles3D.new()
-	motes.name = "CozyFireflies"
-	motes.position = Vector3(-1.5, 2.2, -1.0)
-	motes.amount = 34
-	motes.lifetime = 6.5
-	motes.preprocess = 4.0
-	var mp := ParticleProcessMaterial.new()
-	mp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	mp.emission_box_extents = Vector3(11.0, 1.8, 10.0)
-	mp.direction = Vector3(0.2, 0.4, -0.1)
-	mp.spread = 180.0
-	mp.initial_velocity_min = 0.12
-	mp.initial_velocity_max = 0.35
-	mp.gravity = Vector3(0.0, 0.04, 0.0)
-	mp.scale_min = 0.05
-	mp.scale_max = 0.10
-	mp.color = Color("#FFE28A")
-	motes.process_material = mp
-	var mm := BoxMesh.new()
-	mm.size = Vector3(0.8, 0.8, 0.8)
-	var mmat := StandardMaterial3D.new()
-	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mmat.albedo_color = Color("#FFE28A")
-	mmat.emission_enabled = true
-	mmat.emission = Color("#FFB84D")
-	mmat.emission_energy_multiplier = 2.6
-	mm.material = mmat
-	motes.draw_pass_1 = mm
-	env_root.add_child(motes)
+
+## A brass çira that starts cold: its flame surface is hidden and its light is off.
+## `dusk` lamps are lit by _light_dusk_lamps(); the others stay dark.
+func _add_unlit_lamp(pos: Vector3, rot_y: float, sc: float, energy: float, light_range: float, dusk: bool) -> void:
+	var lamp: Node3D = _place_prop(CIRA_LAMP_SCENE, pos, rot_y, Vector3.ONE * sc)
+	_hide_surfaces_with_material(lamp, "Mat_LampFlame")
+	if not dusk:
+		return
+	var lt := OmniLight3D.new()
+	lt.light_color = Color("#FFAA4A")
+	lt.light_energy = energy
+	lt.omni_range = light_range
+	lt.position = pos + Vector3(0.0, 0.5, 0.0)
+	lt.visible = false
+	env_root.add_child(lt)
+	_dusk_lamps.append({"lamp": lamp, "light": lt})
+
+
+## Dusk: Dayê's lamp and the hearth lamp are lit for the climb ahead.
+func _light_dusk_lamps(instant: bool) -> void:
+	for entry in _dusk_lamps:
+		var lamp: Node3D = entry["lamp"]
+		var lt: OmniLight3D = entry["light"]
+		_show_surfaces_with_material(lamp, "Mat_LampFlame")
+		lt.visible = true
+		if not instant:
+			var target: float = lt.light_energy
+			lt.light_energy = 0.0
+			create_tween().tween_property(lt, "light_energy", target, 2.5)
 
 
 func _build_mountain_river() -> void:
@@ -721,7 +693,13 @@ func _build_mountain_river() -> void:
 	var river_mat := ShaderMaterial.new()
 	river_mat.shader = RIVER_SHADER
 	river_mat.set_shader_parameter("flow_speed", 0.62)
-	river_mat.set_shader_parameter("foam_amount", 0.48)
+	river_mat.set_shader_parameter("foam_amount", 0.4)
+	# Cold, slate-coloured snowmelt under an overcast sky rather than a bright turquoise.
+	river_mat.set_shader_parameter("deep_color", Color(0.17, 0.23, 0.27))
+	river_mat.set_shader_parameter("mid_color", Color(0.25, 0.32, 0.36))
+	river_mat.set_shader_parameter("shallow_color", Color(0.36, 0.43, 0.45))
+	river_mat.set_shader_parameter("streak_color", Color(0.52, 0.59, 0.61))
+	river_mat.set_shader_parameter("foam_color", Color(0.78, 0.81, 0.82))
 
 	# Build sloped river ribbon following the stepped terrain elevation from north (z=-25) to south (z=+17)
 	var st := SurfaceTool.new()
@@ -768,6 +746,12 @@ func _build_mountain_river() -> void:
 	river_inst.mesh = river_mesh
 	river_inst.material_override = river_mat
 	env_root.add_child(river_inst)
+	# The river heard along its course, not from everywhere at once.
+	for sz: float in [11.0, -1.0, -13.0]:
+		var sx: float = river_x + sin(sz * 0.14) * 0.75
+		var water := AudioManager.make_spatial_loop("river", -1.0, 32.0)
+		water.position = Vector3(sx, ridge_y(sx, sz) + 0.6, sz)
+		env_root.add_child(water)
 
 	# Mossy Zagros limestone boulders protruding in the rapids & lining both rocky banks
 	var river_boulders: Array[Dictionary] = [
@@ -852,6 +836,16 @@ func _hide_surfaces_with_material(root_node: Node, material_name: String) -> voi
 			var mat := mi.mesh.surface_get_material(i)
 			if mat != null and mat.resource_name == material_name:
 				mi.set_surface_override_material(i, hidden)
+
+
+## Undoes _hide_surfaces_with_material: the named surfaces show their own material again.
+func _show_surfaces_with_material(root_node: Node, material_name: String) -> void:
+	for n in root_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i)
+			if mat != null and mat.resource_name == material_name:
+				mi.set_surface_override_material(i, null)
 
 
 func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: String, one_shot: bool, callback: Callable) -> InteractableZone:
@@ -1029,7 +1023,7 @@ func _on_interact_sirin() -> void:
 					GameState.remove_item("cehter_thyme")
 					GameState.has_tea = true
 					GameState.add_item("mountain_tea")
-					AudioManager.play_choice_chime()
+					AudioManager.play_foley("glass")
 					GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
 				func() -> void:
 					dialogue_box.start_dialogue("sirin_brew_mountain_tea")
@@ -1061,7 +1055,7 @@ func _on_interact_sirin() -> void:
 					GameState.remove_item("cehter_thyme")
 					GameState.has_tea = true
 					GameState.add_item("mountain_tea")
-				AudioManager.play_choice_chime()
+				AudioManager.play_foley("fire")
 				GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
 			func() -> void:
 				if also_brew_tea:
@@ -1100,7 +1094,7 @@ func _on_interact_hesen() -> void:
 		GameState.shared_with_hesen = true
 		GameState.talked_to_hesen = true
 		avin.play_interaction("offer_warmth", _hesen_pos, true, false)
-		AudioManager.play_choice_chime()
+		AudioManager.play_foley("cloth")
 		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		dialogue_box.start_dialogue("bapir_hesen_share")
 	elif not GameState.talked_to_hesen:
@@ -1133,7 +1127,7 @@ func _on_gather_cehter() -> void:
 		func() -> void:
 			GameState.has_thyme = true
 			GameState.add_item("cehter_thyme")
-			AudioManager.play_choice_chime()
+			AudioManager.play_foley("herb")
 			if _cehter_prop != null:
 				_cehter_prop.visible = false
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
@@ -1153,7 +1147,7 @@ func _on_find_tizbi() -> void:
 		func() -> void:
 			GameState.has_tizbi = true
 			GameState.add_item("tizbi")
-			AudioManager.play_choice_chime()
+			AudioManager.play_foley("beads")
 			if _tizbi_prop != null:
 				_tizbi_prop.visible = false
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
@@ -1173,7 +1167,7 @@ func _on_gather_firewood() -> void:
 		func() -> void:
 			GameState.has_wood = true
 			GameState.add_item("firewood")
-			AudioManager.play_choice_chime()
+			AudioManager.play_foley("wood")
 			if _firewood_prop != null:
 				_firewood_prop.visible = false
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true),
@@ -1194,7 +1188,7 @@ func _on_interact_stream() -> void:
 			_spawn_water_splash_burst(avin.global_position + Vector3(-0.55, 0.35, 0.0))
 			GameState.has_water = true
 			GameState.add_item("cold_water")
-			AudioManager.play_choice_chime()
+			AudioManager.play_foley("water")
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 			dialogue_box.start_dialogue("stream_kneel")
 	)
@@ -1243,6 +1237,7 @@ func _ignite_campfire() -> void:
 	if _revived_fire != null:
 		_revived_fire.visible = true
 		_revived_fire.set_process(true)
+		_revived_fire.add_sound(-5.0, 22.0)
 	if _caydan_steam != null:
 		_caydan_steam.emitting = true
 	if _tea_tray_node != null:
@@ -1251,29 +1246,41 @@ func _ignite_campfire() -> void:
 
 
 func _shift_to_dusk_atmosphere(instant: bool = false) -> void:
-	# Deepen the alpine overcast sky toward cool late-afternoon twilight as truck dust rises below,
-	# making the campfire, meşale torches, and brass çira lamps glow with fragile hearth warmth!
+	# The grey day sinks into a cold blue dusk as truck dust rises below; the campfire and
+	# the two lamps lit for the climb are now the only warm light on the ridge.
+	_light_dusk_lamps(instant)
 	if world_env == null or world_env.environment == null:
 		return
 	var env: Environment = world_env.environment
-	var target_amb := Color(0.42, 0.48, 0.58, 1.0)
-	var target_fog := Color(0.42, 0.47, 0.56, 1.0)
-	var target_sun := Color(0.76, 0.72, 0.68, 1.0)
+	var target_amb := Color(0.40, 0.45, 0.56, 1.0)
+	var target_fog := Color(0.36, 0.41, 0.50, 1.0)
+	var target_sun := Color(0.62, 0.64, 0.74, 1.0)
+	const AMB_E: float = 0.46
+	const SUN_E: float = 0.26
 	if instant:
 		env.ambient_light_color = target_amb
-		env.ambient_light_energy = 0.52
+		env.ambient_light_energy = AMB_E
 		env.fog_light_color = target_fog
 		if overcast_sun != null:
 			overcast_sun.light_color = target_sun
-			overcast_sun.light_energy = 0.82
+			overcast_sun.light_energy = SUN_E
 		return
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(env, "ambient_light_color", target_amb, 3.8)
-	tw.tween_property(env, "ambient_light_energy", 0.52, 3.8)
+	tw.tween_property(env, "ambient_light_energy", AMB_E, 3.8)
 	tw.tween_property(env, "fog_light_color", target_fog, 3.8)
 	if overcast_sun != null:
 		tw.tween_property(overcast_sun, "light_color", target_sun, 3.8)
-		tw.tween_property(overcast_sun, "light_energy", 0.82, 3.8)
+		tw.tween_property(overcast_sun, "light_energy", SUN_E, 3.8)
+
+
+## What Avîn answers Dayê about Father comes back on the trail (cairn_memory).
+func _on_dialogue_choice_selected(choice_id: String) -> void:
+	match choice_id:
+		"father_hope":
+			GameState.father_answer = "hope"
+		"father_silence":
+			GameState.father_answer = "silence"
 
 
 func _on_dialogue_finished(node_id: String) -> void:

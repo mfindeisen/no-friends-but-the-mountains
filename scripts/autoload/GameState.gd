@@ -23,82 +23,134 @@ const SAVE_PATH: String = "user://savegame.json"
 ## from the beginning and never touches the real player data.
 var saving_disabled: bool = OS.get_cmdline_user_args().has("--no-save")
 
+## Story flags: name -> [default, chapter]. A chapter start resets its own flags to the
+## defaults; a new game resets all of them.
+const STORY_FLAGS: Dictionary = {
+	"prologue_choice": ["", "prologue"],
+	"prologue_completed": [false, "prologue"],
+	"prologue_escort": ["", "prologue"],
+	"talked_to_daye": [false, "chapter1"],
+	"talked_to_sirin": [false, "chapter1"],
+	"talked_to_rostem": [false, "chapter1"],
+	"talked_to_hesen": [false, "chapter1"],
+	"shared_with_hesen": [false, "chapter1"],
+	"talked_to_gule": [false, "chapter1"],
+	"has_wood": [false, "chapter1"],
+	"has_water": [false, "chapter1"],
+	"has_thyme": [false, "chapter1"],
+	"has_tea": [false, "chapter1"],
+	"has_tizbi": [false, "chapter1"],
+	"has_bread": [false, "chapter1"],
+	"fire_restored": [false, "chapter1"],
+	"daye_fed": [false, "chapter1"],
+	"ridge_dusk_alert": [false, "chapter1"],
+	"father_answer": ["", "chapter1"],
+	"chapter1_completed": [false, "chapter1"],
+	"helped_daye_trail": [false, "chapter2"],
+	"found_cairn": [false, "chapter2"],
+	"cave_fire_lit": [false, "chapter2"],
+	"chapter2_choice": ["", "chapter2"],
+	"chapter2_completed": [false, "chapter2"],
+	"visited_gule_cave": [false, "chapter2"],
+	"sat_with_sirin_cave": [false, "chapter2"],
+	"gave_tizbi": [false, "chapter2"],
+	"daye_in_cave": [false, "chapter2"],
+	"gave_kelim": [false, "chapter2"],
+	"carried_azad": [false, "chapter2"],
+}
+
+## 1: flags at the top level of the save file. 2: flags under "flags".
+const SAVE_VERSION: int = 2
+
+## "kind": "keepsake" for what Avîn brought or keeps for herself (kelîm, photograph, tizbî),
+## "carried" for what she carries for others or for the way (wood, water, bread, tea, the çira).
 const ITEM_CATALOG: Dictionary = {
 	"kelim": {
+		"kind": "keepsake",
 		"name": "Rolled kelîm",
-		"kurdish": "kelîm — Hand-woven wool rug",
+		"kurdish": "kelîm — woven wool rug",
 		"model": "res://assets/models/kelim_rolled.glb",
 		"cam_dist": 1.45,
-		"description": "Two winters at Dayê's loom. Heavy woven wool in crimson, ochre, and faded indigo, carrying the faint scent of cedar smoke and winter rain.",
-		"story_note": "Carried uphill from the family doorstep in 1988."
+		"description": "Two winters on Dayê's loom. It still smells of the room it lay in.",
+		"story_note": "Carried from the doorstep."
 	},
 	"photograph": {
-		"name": "Father's Photograph",
-		"kurdish": "Wêneyê bavê — Vintage paper photograph",
+		"kind": "keepsake",
+		"name": "Father's photograph",
+		"kurdish": "Wêneyê bavê — a paper photograph",
 		"model": "res://assets/models/family_photo.glb",
 		"cam_dist": 1.02,
-		"description": "A worn 1981 paper print of Father standing beside the dry-stone courtyard wall in his olive şal û şapik and checkered cemedanî, before the valley darkened.",
-		"story_note": "Tucked safely beneath your êlek through the night."
-	},
-	"firewood": {
-		"name": "Dry berû Firewood",
-		"kurdish": "Êzingê berû — Zagros dwarf oak",
-		"model": "res://assets/models/firewood_bundle.glb",
-		"cam_dist": 1.25,
-		"description": "Seasoned branches of gnarled Zagros dwarf oak tied with coarse hemp cord—dry enough to wake Xaltîka Şîrîn's dying embers.",
-		"story_note": "Gathered beneath the northern berû oaks on the ridge."
-	},
-	"cold_water": {
-		"name": "Cold Mountain Water",
-		"kurdish": "Ava çiyayê — Zagros spring water",
-		"model": "res://assets/models/water_vessel.glb",
-		"cam_dist": 0.95,
-		"description": "Clear snowmelt drawn from the limestone brook. Cold enough to numb your fingers and wash the ash from your throat.",
-		"story_note": "Drawn at the clear mountain river above the camp."
-	},
-	"nane_tiri": {
-		"name": "Warm nanê tîrî",
-		"kurdish": "nanê tîrî — Traditional thin Kurdish flatbread",
-		"model": "res://assets/models/nane_tiri.glb",
-		"cam_dist": 1.05,
-		"description": "Thin sheets of traditional flatbread baked over Xaltîka Şîrîn's revived embers and folded in clean linen to hold their warmth.",
-		"story_note": "Baked at the ridge campfire for Dayê."
-	},
-	"cehter_thyme": {
-		"name": "Wild Zagros cehter",
-		"kurdish": "cehter — Wild mountain thyme",
-		"model": "res://assets/models/cehter_thyme_bundle.glb",
-		"cam_dist": 0.95,
-		"description": "A fragrant sprig of silvery mountain thyme with dusty-lavender blossoms, gathered among mossy limestone on the far bank of the snowmelt river.",
-		"story_note": "Picked across the shepherd's footbridge for Xaltîka Şîrîn's çaydan."
-	},
-	"mountain_tea": {
-		"name": "Warm çayê çiyayê",
-		"kurdish": "çayê çiyayê — Mountain thyme tea",
-		"model": "res://assets/models/mountain_tea_cup.glb",
-		"cam_dist": 0.72,
-		"description": "Glowing amber black tea steeped with fresh Zagros cehter in a waisted îstîkan glass. Its warm herbal steam softens the mountain chill.",
-		"story_note": "Brewed over the revived campfire to share with Dayê and Bapîr Hesen."
+		"description": "Father by the courtyard wall in 1981, squinting into the sun. One corner is already soft from her thumb.",
+		"story_note": "Under her êlek, against her chest."
 	},
 	"tizbi": {
-		"name": "Shepherd's Olive-Wood tizbî",
-		"kurdish": "tizbî — 33-bead olive-wood prayer beads",
+		"kind": "keepsake",
+		"name": "Olive-wood tizbî",
+		"kurdish": "tizbî — prayer beads",
 		"model": "res://assets/models/carved_tizbi.glb",
 		"cam_dist": 0.85,
-		"description": "Thirty-three hand-turned olive-wood beads polished smooth by decades of thumbprints, strung on worn crimson silk. Left behind in an old stone shelter long before 1988.",
-		"story_note": "Found tucked inside the mossy shepherd's ruin on the western terrace."
+		"description": "Thirty-three olive-wood beads on faded red silk, worn smooth by someone else's fingers.",
+		"story_note": "Found in the old shepherds' wall."
+	},
+	"firewood": {
+		"kind": "carried",
+		"name": "Dry berû wood",
+		"kurdish": "êzing — oak firewood",
+		"model": "res://assets/models/firewood_bundle.glb",
+		"cam_dist": 1.25,
+		"description": "Dead oak branches, dry enough to snap. Enough to wake Xaltîka Şîrîn's embers.",
+		"story_note": "From under the oaks on the ridge."
+	},
+	"cold_water": {
+		"kind": "carried",
+		"name": "Cold water",
+		"kurdish": "ava çiyayê — mountain water",
+		"model": "res://assets/models/water_vessel.glb",
+		"cam_dist": 0.95,
+		"description": "The small copper jug, filled at the stream. The cold makes her fingers ache.",
+		"story_note": "For Dayê's throat."
+	},
+	"nane_tiri": {
+		"kind": "carried",
+		"name": "Warm nanê tîrî",
+		"kurdish": "nanê tîrî — thin flatbread",
+		"model": "res://assets/models/nane_tiri.glb",
+		"cam_dist": 1.05,
+		"description": "Thin bread from the revived embers, folded in a cloth to keep it warm.",
+		"story_note": "For Dayê."
+	},
+	"cehter_thyme": {
+		"kind": "carried",
+		"name": "Wild cehter",
+		"kurdish": "cehter — wild thyme",
+		"model": "res://assets/models/cehter_thyme_bundle.glb",
+		"cam_dist": 0.95,
+		"description": "A handful of wild thyme from the far bank. The smell stays on her hands.",
+		"story_note": "For Xaltîka Şîrîn's çaydan."
+	},
+	"mountain_tea": {
+		"kind": "carried",
+		"name": "Warm çayê çiyayê",
+		"kurdish": "çayê çiyayê — mountain tea",
+		"model": "res://assets/models/mountain_tea_cup.glb",
+		"cam_dist": 1.1,
+		"description": "Black tea with cehter in a small îstîkan glass, too hot to hold for long.",
+		"story_note": "For Dayê and Bapîr Hesen."
 	},
 	"cira_lamp": {
-		"name": "Brass çira Oil Lamp",
-		"kurdish": "çira — Portable Kurdish kerosene oil lamp",
+		"kind": "carried",
+		"name": "Brass çira",
+		"kurdish": "çira — oil lamp",
 		"model": "res://assets/models/cira_hand_lantern.glb",
 		"cam_dist": 0.85,
-		"description": "A dented brass kerosene lamp with a hand-blown hurricane glass chimney. Its warm flame cuts through mountain fog—and must be shielded beneath your shawl when helicopters sweep the ridges.",
-		"story_note": "Carried up the Zagros goat trail toward the shepherd's şikeft."
+		"description": "A dented brass lamp with a glass chimney. When the rotors come, it goes under her shawl.",
+		"story_note": "For the trail up to the cave."
 	},
 }
 
-# Narrative flags defined in GEMINI.md
+# Narrative flags defined in GEMINI.md. Each one is a plain property, so the chapters read and
+# write GameState.<flag> directly; STORY_FLAGS lists them all once with their default and
+# the chapter that resets them, and saving, loading and the resets go through that table.
 var current_chapter: String = "prologue"
 var prologue_choice: String = "" # "kelim", "photograph", or "nothing"
 var prologue_completed: bool = false
@@ -118,16 +170,20 @@ var has_bread: bool = false
 var fire_restored: bool = false
 var daye_fed: bool = false
 var ridge_dusk_alert: bool = false
+var father_answer: String = "" # "hope" or "silence": Avîn's answer when Dayê speaks of Father
 var chapter1_completed: bool = false
 var helped_daye_trail: bool = false
 var found_cairn: bool = false
 var cave_fire_lit: bool = false
 var chapter2_choice: String = "" # "border_pass" or "wait_neighbors"
 var chapter2_completed: bool = false
-var is_cira_covered: bool = false
 var visited_gule_cave: bool = false
 var sat_with_sirin_cave: bool = false
 var gave_tizbi: bool = false # the prayer beads went to Xaltîka Şîrîn in the şikeft
+var daye_in_cave: bool = false # Dayê has let go of Avîn's arm and sits on her bedding in the şikeft
+var gave_kelim: bool = false # Dayê's kelîm went over the sleeping Azad
+var carried_azad: bool = false # empty-handed, Avîn carried Azad to the warm stones
+var is_cira_covered: bool = false
 
 # Keepsakes & Supplies inventory
 var inventory: Array[String] = []
@@ -147,6 +203,9 @@ var ambience_volume: float = 0.85
 var pixel_style_mode: int = 0 # 0 = Cozy Pixel 360p, 1 = Retro 270p, 2 = Soft Miniature HD
 var fullscreen_enabled: bool = false
 var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
+## Furthest chapter reached (0 Prologue, 1 Chapter I, 2 Chapter II): the main menu only
+## offers the chapters up to it. Kept in settings.cfg, so it survives a new game.
+var unlocked_chapter: int = 0
 
 # Save/Load transfer payload
 var _pending_load_data: Dictionary = {}
@@ -155,6 +214,12 @@ var _pending_load_data: Dictionary = {}
 func _ready() -> void:
 	_ensure_input_actions()
 	load_settings()
+	# Saves from before chapters were unlocked still count as having got that far.
+	match String(get_save_summary().get("chapter", "")):
+		"chapter1":
+			unlocked_chapter = maxi(unlocked_chapter, 1)
+		"chapter2":
+			unlocked_chapter = maxi(unlocked_chapter, 2)
 
 
 func _ensure_input_actions() -> void:
@@ -203,6 +268,7 @@ func load_settings() -> void:
 	pixel_style_mode = clampi(int(cfg.get_value("video", "pixel_style_mode", 0)), 0, 2)
 	fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", false))
 	text_speed_mode = clampi(int(cfg.get_value("gameplay", "text_speed_mode", 1)), 0, 2)
+	unlocked_chapter = clampi(int(cfg.get_value("progress", "unlocked_chapter", 0)), 0, 2)
 	_apply_window_mode()
 	audio_settings_changed.emit()
 
@@ -218,6 +284,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "fullscreen", fullscreen_enabled)
 	cfg.set_value("gameplay", "text_speed_mode", text_speed_mode)
 	cfg.set_value("general", "language", Localization.current_language)
+	cfg.set_value("progress", "unlocked_chapter", unlocked_chapter)
 	cfg.save(SETTINGS_PATH)
 
 
@@ -318,39 +385,16 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1)),
 		int(dt.get("hour", 0)), int(dt.get("minute", 0))
 	]
+	var flags: Dictionary = {}
+	for flag_name: String in STORY_FLAGS:
+		flags[flag_name] = get(flag_name)
 	var payload: Dictionary = {
-		"version": 1,
+		"version": SAVE_VERSION,
 		"chapter": current_chapter,
 		"timestamp": stamp,
 		"player_pos": [player_pos.x, player_pos.y, player_pos.z],
 		"player_yaw": player_yaw,
-		"prologue_choice": prologue_choice,
-		"prologue_completed": prologue_completed,
-		"prologue_escort": prologue_escort,
-		"talked_to_daye": talked_to_daye,
-		"talked_to_sirin": talked_to_sirin,
-		"talked_to_rostem": talked_to_rostem,
-		"talked_to_hesen": talked_to_hesen,
-		"shared_with_hesen": shared_with_hesen,
-		"talked_to_gule": talked_to_gule,
-		"has_wood": has_wood,
-		"has_water": has_water,
-		"has_thyme": has_thyme,
-		"has_tea": has_tea,
-		"has_tizbi": has_tizbi,
-		"has_bread": has_bread,
-		"fire_restored": fire_restored,
-		"daye_fed": daye_fed,
-		"ridge_dusk_alert": ridge_dusk_alert,
-		"chapter1_completed": chapter1_completed,
-		"helped_daye_trail": helped_daye_trail,
-		"found_cairn": found_cairn,
-		"cave_fire_lit": cave_fire_lit,
-		"chapter2_choice": chapter2_choice,
-		"chapter2_completed": chapter2_completed,
-		"visited_gule_cave": visited_gule_cave,
-		"sat_with_sirin_cave": sat_with_sirin_cave,
-		"gave_tizbi": gave_tizbi,
+		"flags": flags,
 		"inventory": inventory.duplicate(),
 		"current_objective": current_objective,
 	}
@@ -377,33 +421,13 @@ func load_saved_game() -> bool:
 	var d: Dictionary = parsed
 
 	current_chapter = String(d.get("chapter", "prologue"))
-	prologue_choice = String(d.get("prologue_choice", ""))
-	prologue_completed = bool(d.get("prologue_completed", false))
-	prologue_escort = String(d.get("prologue_escort", ""))
-	talked_to_daye = bool(d.get("talked_to_daye", false))
-	talked_to_sirin = bool(d.get("talked_to_sirin", false))
-	talked_to_rostem = bool(d.get("talked_to_rostem", false))
-	talked_to_hesen = bool(d.get("talked_to_hesen", false))
-	shared_with_hesen = bool(d.get("shared_with_hesen", false))
-	talked_to_gule = bool(d.get("talked_to_gule", false))
-	has_wood = bool(d.get("has_wood", false))
-	has_water = bool(d.get("has_water", false))
-	has_thyme = bool(d.get("has_thyme", false))
-	has_tea = bool(d.get("has_tea", false))
-	has_tizbi = bool(d.get("has_tizbi", false))
-	has_bread = bool(d.get("has_bread", false))
-	fire_restored = bool(d.get("fire_restored", false))
-	daye_fed = bool(d.get("daye_fed", false))
-	ridge_dusk_alert = bool(d.get("ridge_dusk_alert", false))
-	chapter1_completed = bool(d.get("chapter1_completed", false))
-	helped_daye_trail = bool(d.get("helped_daye_trail", false))
-	found_cairn = bool(d.get("found_cairn", false))
-	cave_fire_lit = bool(d.get("cave_fire_lit", false))
-	chapter2_choice = String(d.get("chapter2_choice", ""))
-	chapter2_completed = bool(d.get("chapter2_completed", false))
-	visited_gule_cave = bool(d.get("visited_gule_cave", false))
-	sat_with_sirin_cave = bool(d.get("sat_with_sirin_cave", false))
-	gave_tizbi = bool(d.get("gave_tizbi", false))
+	# Version 1 kept the flags at the top level; version 2 under "flags".
+	var saved_flags: Variant = d.get("flags", d) if int(d.get("version", 1)) >= 2 else d
+	_reset_flags([])
+	if saved_flags is Dictionary:
+		for flag_name: String in STORY_FLAGS:
+			if (saved_flags as Dictionary).has(flag_name):
+				set(flag_name, _flag_value((saved_flags as Dictionary)[flag_name], STORY_FLAGS[flag_name][0]))
 	is_cira_covered = false
 	current_objective = String(d.get("current_objective", ""))
 
@@ -449,36 +473,29 @@ func consume_pending_load() -> Dictionary:
 # ------------------------------------------------------------------
 # CHAPTER STATE & INVENTORY
 # ------------------------------------------------------------------
+## Sets the story flags of the given chapters (all of them for an empty list) to their defaults.
+func _reset_flags(chapters: Array) -> void:
+	for flag_name: String in STORY_FLAGS:
+		var spec: Array = STORY_FLAGS[flag_name]
+		if chapters.is_empty() or chapters.has(spec[1]):
+			set(flag_name, spec[0])
+
+
+## A saved value, converted to the type of the flag's default.
+func _flag_value(value: Variant, default: Variant) -> Variant:
+	if default is bool:
+		return bool(value)
+	if default is int:
+		return int(value)
+	if default is String:
+		return String(value) if value != null else ""
+	return value
+
+
 func reset_prologue() -> void:
 	current_chapter = "prologue"
 	_pending_load_data.clear()
-	prologue_choice = ""
-	prologue_completed = false
-	prologue_escort = ""
-	talked_to_daye = false
-	talked_to_sirin = false
-	talked_to_rostem = false
-	talked_to_hesen = false
-	shared_with_hesen = false
-	talked_to_gule = false
-	has_wood = false
-	has_water = false
-	has_thyme = false
-	has_tea = false
-	has_tizbi = false
-	has_bread = false
-	fire_restored = false
-	daye_fed = false
-	ridge_dusk_alert = false
-	chapter1_completed = false
-	helped_daye_trail = false
-	found_cairn = false
-	cave_fire_lit = false
-	chapter2_choice = ""
-	chapter2_completed = false
-	visited_gule_cave = false
-	sat_with_sirin_cave = false
-	gave_tizbi = false
+	_reset_flags([])
 	is_cira_covered = false
 	inventory.clear()
 	is_dialogue_active = false
@@ -490,24 +507,21 @@ func reset_prologue() -> void:
 	set_objective("Pause at the family doorstep — or flee uphill.")
 
 
+## True once the player has reached chapter `n` (1 or 2), or in a test run (--no-save).
+func is_chapter_unlocked(n: int) -> bool:
+	return saving_disabled or unlocked_chapter >= n
+
+
+func unlock_chapter(n: int) -> void:
+	if n > unlocked_chapter:
+		unlocked_chapter = n
+		save_settings()
+
+
 func start_chapter1_state() -> void:
 	current_chapter = "chapter1"
-	talked_to_daye = false
-	talked_to_sirin = false
-	talked_to_rostem = false
-	talked_to_hesen = false
-	shared_with_hesen = false
-	talked_to_gule = false
-	has_wood = false
-	has_water = false
-	has_thyme = false
-	has_tea = false
-	has_tizbi = false
-	has_bread = false
-	fire_restored = false
-	daye_fed = false
-	ridge_dusk_alert = false
-	chapter1_completed = false
+	unlock_chapter(1)
+	_reset_flags(["chapter1"])
 	is_dialogue_active = false
 	is_inventory_open = false
 	is_pause_open = false
@@ -524,14 +538,8 @@ func start_chapter1_state() -> void:
 
 func start_chapter2_state() -> void:
 	current_chapter = "chapter2"
-	helped_daye_trail = false
-	found_cairn = false
-	cave_fire_lit = false
-	chapter2_choice = ""
-	chapter2_completed = false
-	visited_gule_cave = false
-	sat_with_sirin_cave = false
-	gave_tizbi = false
+	unlock_chapter(2)
+	_reset_flags(["chapter2"])
 	is_cira_covered = false
 	is_dialogue_active = false
 	is_inventory_open = false
@@ -546,7 +554,7 @@ func start_chapter2_state() -> void:
 		add_item("cira_lamp")
 	inventory_changed.emit(inventory)
 	# Replace Chapter I's objective immediately so it never lingers on the new HUD.
-	set_objective("Lead Dayê up the Zagros goat trail toward the şikeft. Press F to cover your çira.")
+	set_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
 
 
 func set_cira_covered(covered: bool) -> void:
@@ -592,6 +600,10 @@ func has_item(item_id: String) -> bool:
 
 func get_item_info(item_id: String) -> Dictionary:
 	return ITEM_CATALOG.get(item_id, {})
+
+
+func is_keepsake(item_id: String) -> bool:
+	return String(ITEM_CATALOG.get(item_id, {}).get("kind", "carried")) == "keepsake"
 
 
 func set_movement_weight(multiplier: float) -> void:

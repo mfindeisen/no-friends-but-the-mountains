@@ -43,6 +43,9 @@ const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_s
 
 ## Avîn's pace while she supports Dapîr Gulê (a share of her walking speed).
 const ESCORT_SPEED: float = 0.55
+## Where Mam Rostem's burning roof comes down across the lane once Avîn has passed
+## (AlleyFireTrigger): from then on the doorstep is out of reach.
+const COLLAPSE_Z: float = -7.4
 ## Where Dapîr Gulê sits against the terrace wall, halfway up the alley (x, z), and
 ## where her grandchildren stand by her (Hêvî at her shoulder, Azad at her feet).
 const GULE_SIT := Vector2(-4.25, -15.6)
@@ -73,6 +76,10 @@ var _pass_reached: bool = false
 var _sway_nodes: Array[Node3D] = []
 var _env_time: float = 0.0
 var _escort: GrandmotherEscort = null
+## Caught in the searchlight below the pass: Avîn crouches until the beam moves on.
+var _searchlight: SearchlightSweep = null
+var _hiding_from_beam: bool = false
+var _way_back_closed: bool = false
 var _ground: GroundKit.Grid = null
 
 
@@ -149,6 +156,8 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 		GameState.set_objective(GameState.current_objective)
 	else:
 		GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+	if avin.global_position.z < -10.5:
+		_close_the_way_back(false)
 
 	_restore_escort_state()
 
@@ -672,6 +681,9 @@ func _build_fires() -> void:
 		f.fire_scale = spec["scale"]
 		f.cast_shadows = spec["shadow"]
 		fires_root.add_child(f)
+		# The big house fires are heard where they burn.
+		if float(spec["energy"]) >= 8.5:
+			f.add_sound(0.0, 34.0)
 
 
 func _build_searchlight() -> void:
@@ -681,7 +693,12 @@ func _build_searchlight() -> void:
 	sl.sweep_center = Vector3(0.0, slope_y(-46.0), -46.0)
 	sl.sweep_span_x = 8.5
 	sl.sweep_span_z = 6.0
+	sl.target = avin
+	sl.is_target_exposed = func() -> bool:
+		return not _hiding_from_beam and GameState.can_player_move()
+	sl.target_spotted.connect(_on_searchlight_spotted)
 	env_root.add_child(sl)
+	_searchlight = sl
 
 
 # Uphill escape line through the alley (x, z): weaves past the bundles, threads the
@@ -865,10 +882,12 @@ func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, cal
 
 
 func _build_story_triggers() -> void:
-	# Note: No DoorstepSkipTrigger — player can always walk back down to collect the kelim or photograph!
+	# Until the alley fire the doorstep stays open (Avîn may go back for the kelîm or the
+	# photograph); there the burning roof comes down behind her and closes it.
 	_add_corridor_trigger("AlleyFireTrigger", -11.5, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.95, 0.55)
 		AudioManager.set_prologue_music_swell(-11.5)
+		await _close_the_way_back(true)
 		_trigger_whisper("alley_fire")
 	)
 	_add_corridor_trigger("GrandmotherPleaTrigger", -13.8, 11.0, _on_grandmother_plea)
@@ -941,6 +960,125 @@ func _on_opening_card_finished() -> void:
 	dialogue_box.start_dialogue("opening")
 
 
+## Mam Rostem's burning roof comes down across the lane behind Avîn: the long beam swings
+## down from the house front, the rest lies there burning. Whatever she did not take
+## from the doorstep stays behind. Built already fallen when a save is restored.
+func _close_the_way_back(animate: bool) -> void:
+	if _way_back_closed:
+		return
+	_way_back_closed = true
+	if GameState.prologue_choice == "":
+		GameState.set_prologue_choice("nothing")
+	if _doorstep_zone != null:
+		_doorstep_zone.available = false
+	var z: float = COLLAPSE_Z
+	var root := Node3D.new()
+	root.name = "AlleyCollapse"
+	env_root.add_child(root)
+
+	var wood := StandardMaterial3D.new()
+	wood.resource_name = "Mat_BeamCharredWood"
+	wood.albedo_color = Color("#3A2A21")
+	wood.emission_enabled = true
+	wood.emission = Color("#8A2E0A")
+	wood.emission_energy_multiplier = 0.55
+
+	# The long beam, hinged at the house front on the left.
+	var hinge := Node3D.new()
+	hinge.position = _flee_point(-4.6, z - 0.3) + Vector3(0.0, 0.12, 0.0)
+	hinge.rotation_degrees.y = 9.0
+	root.add_child(hinge)
+	var swing := Node3D.new()
+	hinge.add_child(swing)
+	swing.add_child(_beam(5.8, 0.16, wood, Vector3(2.9, 0.0, 0.0), Vector3.ZERO))
+
+	# Already lying: a second beam from the right, rubble, and the fire in them.
+	var debris := Node3D.new()
+	debris.name = "Debris"
+	root.add_child(debris)
+	debris.add_child(_beam(4.2, 0.13, wood, Vector3(2.4, slope_y(z) + 0.2, z + 0.35), Vector3(0.0, -12.0, 4.0)))
+	debris.add_child(_beam(2.2, 0.11, wood, Vector3(-1.6, slope_y(z) + 0.1, z + 0.75), Vector3(0.0, 38.0, 0.0)))
+	var rubble_mat := StandardMaterial3D.new()
+	rubble_mat.vertex_color_use_as_albedo = true
+	rubble_mat.roughness = 0.95
+	OrganicFX.apply_ground_detail(rubble_mat, 0.05)
+	var tones: Array[Color] = [Color("#6B5546"), Color("#4A3B32"), Color("#2E2622")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 880811
+	for _i in range(22):
+		var rx: float = rng.randf_range(-4.4, 4.2)
+		var rz: float = z + rng.randf_range(-0.6, 0.9)
+		var chip := MeshInstance3D.new()
+		var sz: float = rng.randf_range(0.16, 0.42)
+		chip.mesh = OrganicFX.flagstone_mesh(rng, Vector2(sz, sz * rng.randf_range(0.7, 1.1)), sz * rng.randf_range(0.45, 0.8))
+		chip.material_override = _tinted_rubble(rubble_mat, tones[rng.randi() % tones.size()])
+		chip.position = _flee_point(rx, rz) + Vector3(0.0, sz * 0.18, 0.0)
+		chip.rotation_degrees = Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0))
+		debris.add_child(chip)
+	for fx: float in [-2.7, 0.3, 3.0]:
+		var f := FIRE_SCENE.instantiate() as FireEmitter
+		f.position = _flee_point(fx, z + 0.2) + Vector3(0.0, 0.15, 0.0)
+		f.base_energy = 3.2
+		f.light_range = 8.0
+		f.fire_scale = 0.55
+		debris.add_child(f)
+
+	# Across the whole lane, wall to wall.
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 4
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(11.0, 2.4, 1.6)
+	cs.shape = box
+	cs.position = Vector3(0.0, slope_y(z) + 1.2, z + 0.1)
+	sb.add_child(cs)
+	root.add_child(sb)
+	WorldStyle.stylize(root)
+
+	# Anyone still below the beam turns off between the houses instead.
+	for v in villagers_root.get_children():
+		if v is FleeingVillager and (v as Node3D).global_position.z > z - 0.8:
+			var at: Vector3 = (v as Node3D).global_position
+			var side: float = -1.0 if at.x < 0.0 else 1.0
+			(v as FleeingVillager).waypoints = PackedVector3Array([_flee_point(side * 5.4, at.z + 1.2)])
+			v.set("_wp_index", 0)
+
+	if not animate:
+		swing.rotation_degrees.z = 3.0
+		return
+	debris.visible = false
+	swing.rotation_degrees.z = 74.0
+	var tw := create_tween()
+	tw.tween_property(swing, "rotation_degrees:z", 3.0, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	debris.visible = true
+	AudioManager.play_foley("wood")
+	AudioManager.play_foley("fire")
+	camera_rig.shake(0.18, 0.55)
+	await get_tree().create_timer(0.5).timeout
+
+
+## A charred roof beam: `length` along its local X, centred at `pos`.
+func _beam(length: float, radius: float, mat: Material, pos: Vector3, rot_deg: Vector3) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees = rot_deg
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius * 1.08
+	cyl.height = length
+	cyl.radial_segments = 7
+	cyl.rings = 1
+	mi.mesh = cyl
+	mi.material_override = null
+	mi.set_surface_override_material(0, mat)
+	mi.rotation_degrees.z = 90.0
+	holder.add_child(mi)
+	return holder
+
+
 func _on_doorstep_interacted() -> void:
 	hud.hide_interact_prompt()
 	avin.play_interaction("inspect_low", Vector3(-3.2, slope_y(4.4), 4.4), true, false)
@@ -969,6 +1107,7 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 				if _doorstep_kelim_node != null:
 					_doorstep_kelim_node.visible = false
 				avin.set_carrying_kelim(true)
+				AudioManager.play_foley("cloth")
 		)
 	elif choice_id == "photograph":
 		_doorstep_zone.available = false
@@ -980,6 +1119,7 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 			func() -> void:
 				if _doorstep_photo_node != null:
 					_doorstep_photo_node.visible = false
+				AudioManager.play_foley("cloth")
 		)
 	else:
 		# If choice_id == "nothing", rise back up and keep _doorstep_zone available!
@@ -1068,6 +1208,29 @@ func _part_from_grandmother() -> void:
 	GameState.is_transitioning = false
 	GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+
+
+## Whoever stands in the beam stops; Mam Rostem calls her down, she drops low where she
+## is and waits until the light moves on. No game over.
+func _on_searchlight_spotted() -> void:
+	if _hiding_from_beam or GameState.is_dialogue_active or GameState.is_transitioning:
+		return
+	_hiding_from_beam = true
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+	avin.stop_cinematic_walk()
+	hud.show_whisper("Mam Rostem", "#8E9683", "Avîn! Down—out of the light!", 4.0)
+	await get_tree().create_timer(0.35).timeout
+	# With Dapîr Gulê on her arm she can only stand still and wait.
+	if not avin.is_supporting():
+		avin.play_interaction("duck_low", avin.global_position + Vector3(0.0, 0.0, -2.0), true, true)
+	if _searchlight != null and _searchlight.is_holding():
+		await _searchlight.target_lost
+	await get_tree().create_timer(1.6).timeout
+	avin.release_interaction_hold()
+	GameState.is_transitioning = false
+	await get_tree().create_timer(2.0).timeout
+	_hiding_from_beam = false
 
 
 func _begin_cinematic_pass_exit() -> void:

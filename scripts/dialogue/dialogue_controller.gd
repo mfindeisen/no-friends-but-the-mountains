@@ -1,8 +1,12 @@
 extends CanvasLayer
 class_name DialogueController
 
-## Data-driven dialogue box with cozy handcrafted pixel-art Kurdish character portraits,
+## Data-driven dialogue box with handcrafted pixel-art Kurdish character portraits,
 ## configurable typewriter reveal speed, and 1-3 narrative choices.
+##
+## A line or a choice may carry a condition, "if": "flag", "!flag", "flag=value",
+## "flag!=value" or "has:item_id" (checked against GameState when the node starts), so
+## one node can hold the echoes of earlier choices.
 
 signal dialogue_finished(node_id: String)
 signal choice_selected(choice_id: String)
@@ -15,6 +19,8 @@ const PORTRAIT_MAP: Dictionary = {
 	"Xaltîka Şîrîn": "res://assets/textures/portraits/portrait_sirin.png",
 	"Mam Rostem": "res://assets/textures/portraits/portrait_rostem.png",
 	"Bapîr Hesen": "res://assets/textures/portraits/portrait_hesen.png",
+	"Dapîr Gulê": "res://assets/textures/portraits/portrait_gule.png",
+	"Hêvî": "res://assets/textures/portraits/portrait_hevi.png",
 	"Fleeing Villager": "res://assets/textures/portraits/portrait_villager.png",
 }
 
@@ -64,8 +70,8 @@ func start_dialogue(node_id: String) -> void:
 		return
 	var entry: Dictionary = _data[node_id]
 	_current_node_id = node_id
-	_lines = entry.get("lines", [])
-	_choices = entry.get("choices", [])
+	_lines = (entry.get("lines", []) as Array).filter(_applies)
+	_choices = (entry.get("choices", []) as Array).filter(_applies)
 	_line_index = 0
 	_showing_choices = false
 	_is_open = true
@@ -73,6 +79,40 @@ func start_dialogue(node_id: String) -> void:
 	_choices_box.visible = false
 	GameState.set_dialogue_active(true)
 	_show_current_line()
+
+
+func _applies(entry: Variant) -> bool:
+	return not (entry is Dictionary) or condition_holds(String((entry as Dictionary).get("if", "")))
+
+
+func condition_holds(cond: String) -> bool:
+	cond = cond.strip_edges()
+	if cond == "":
+		return true
+	if cond.begins_with("has:"):
+		return GameState.has_item(cond.substr(4))
+	if cond.begins_with("!"):
+		return not _truthy(_flag(cond.substr(1)))
+	var neq: int = cond.find("!=")
+	if neq > 0:
+		return str(_flag(cond.substr(0, neq))) != cond.substr(neq + 2)
+	var eq: int = cond.find("=")
+	if eq > 0:
+		return str(_flag(cond.substr(0, eq))) == cond.substr(eq + 1)
+	return _truthy(_flag(cond))
+
+
+func _flag(flag_name: String) -> Variant:
+	if not GameState.STORY_FLAGS.has(flag_name):
+		push_warning("Dialogue condition names an unknown flag: " + flag_name)
+		return null
+	return GameState.get(flag_name)
+
+
+func _truthy(v: Variant) -> bool:
+	if v is String:
+		return v != ""
+	return v != null and bool(v)
 
 
 func _update_portrait(speaker: String) -> void:

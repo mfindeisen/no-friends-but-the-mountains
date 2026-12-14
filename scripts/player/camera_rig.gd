@@ -22,6 +22,9 @@ var _pan_offset_target: Vector3 = Vector3(6.5, 13.8, 15.5)
 var _pan_look_target: Vector3 = Vector3(0.0, 6.2, -16.0)
 var _current_look: Vector3 = Vector3.ZERO
 var _dialogue_t: float = 0.0
+var _shake: float = 0.0
+var _shake_decay: float = 0.0
+var _shake_t: float = 0.0
 
 
 func _ready() -> void:
@@ -61,6 +64,13 @@ func set_target(node: Node3D) -> void:
 		camera.look_at(_current_look, Vector3.UP)
 
 
+## A short jolt (something heavy crashing down nearby), `strength` in metres of screen
+## offset, dying away over `duration` seconds.
+func shake(strength: float, duration: float) -> void:
+	_shake = strength
+	_shake_decay = strength / maxf(duration, 0.05)
+
+
 func begin_pass_cinematic_pan() -> void:
 	_cinematic_pan = true
 
@@ -81,3 +91,8 @@ func _process(delta: float) -> void:
 	global_position = global_position.lerp(desired_pos, 1.0 - exp(-damp * delta))
 	_current_look = _current_look.lerp(desired_look, 1.0 - exp(-damp * 1.4 * delta))
 	camera.look_at(_current_look, Vector3.UP)
+	if _shake > 0.0:
+		_shake = maxf(_shake - _shake_decay * delta, 0.0)
+		_shake_t += delta
+		camera.h_offset = sin(_shake_t * 53.0) * _shake
+		camera.v_offset = cos(_shake_t * 41.0) * _shake * 0.7

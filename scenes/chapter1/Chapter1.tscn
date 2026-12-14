@@ -24,25 +24,25 @@ sky_material = SubResource("ProceduralSkyMaterial_dawn")
 background_mode = 2
 sky = SubResource("Sky_dawn")
 ambient_light_source = 2
-ambient_light_color = Color(0.53, 0.6, 0.69, 1)
-ambient_light_energy = 0.48
+ambient_light_color = Color(0.56, 0.61, 0.68, 1)
+ambient_light_energy = 0.74
 tonemap_mode = 3
 tonemap_exposure = 0.94
 ssao_enabled = true
 ssao_radius = 1.4
 ssao_intensity = 1.6
 adjustment_enabled = true
-adjustment_contrast = 1.1
-adjustment_saturation = 1.16
+adjustment_contrast = 1.04
+adjustment_saturation = 0.84
 glow_enabled = true
 glow_intensity = 0.32
 glow_bloom = 0.12
 fog_enabled = true
 fog_light_color = Color(0.580392, 0.639216, 0.694118, 1)
 fog_light_energy = 0.8
-fog_density = 0.0062
+fog_density = 0.0088
 volumetric_fog_enabled = true
-volumetric_fog_density = 0.0092
+volumetric_fog_density = 0.0135
 volumetric_fog_albedo = Color(0.709804, 0.760784, 0.807843, 1)
 
 [node name="Chapter1" type="Node3D"]
@@ -53,10 +53,11 @@ environment = SubResource("Environment_ridge")
 
 [node name="OvercastSun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.798636, -0.354738, 0.486145, 0, 0.80799, 0.589198, -0.601815, -0.470554, 0.645288, 0, 24, 0)
-light_color = Color(0.95, 0.9, 0.82, 1)
-light_energy = 1.45
+light_color = Color(0.8, 0.84, 0.9, 1)
+light_energy = 0.55
 shadow_enabled = true
-shadow_blur = 3.2
+shadow_opacity = 0.5
+shadow_blur = 6.0
 
 [node name="EnvironmentRoot" type="Node3D" parent="."]
 

@@ -72,6 +72,22 @@ static func build(kind: Kind, rng: RandomNumberGenerator) -> Node3D:
 	return model
 
 
+## A walking rig dressed as one particular character (Dayê, Mam Rostem): the named
+## characters' own models are posed seated or standing and have no leg pivots, so
+## whoever has to walk uses one of the rigs here with that character's colours.
+## `colors` maps material names (Mat_TealKiras, Mat_HairDark, ...) to colours.
+static func build_fixed(kind: Kind, colors: Dictionary, body_scale: float = 1.0) -> Node3D:
+	var packed: PackedScene = WOMAN_MODEL if is_female(kind) and not is_child(kind) else MAN_MODEL
+	if kind == Kind.BOY:
+		packed = BOY_MODEL
+	elif kind == Kind.GIRL:
+		packed = GIRL_MODEL
+	var model := packed.instantiate() as Node3D
+	model.scale = Vector3.ONE * body_scale
+	_recolor(model, colors, {})
+	return model
+
+
 ## Leg length relative to an adult's, including body scale: scales gait speeds and
 ## the sitting/kneeling pelvis heights.
 static func leg_ratio(model: Node3D) -> float:

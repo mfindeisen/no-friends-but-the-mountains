@@ -64,7 +64,7 @@ static func stylize(root: Node) -> void:
 
 
 static func _walk(node: Node) -> void:
-	if node is CharacterBody3D or node is FleeingVillager or node is StrandedVillager or node is GrandmotherEscort or node is GuleFamily:
+	if node is CharacterBody3D or node is FleeingVillager or node is StrandedVillager or node is GrandmotherEscort or node is GuleFamily or node is TrailCompanion:
 		return
 	if node is MeshInstance3D:
 		_stylize_mesh(node as MeshInstance3D)
