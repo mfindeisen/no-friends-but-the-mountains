@@ -1081,5 +1081,5 @@ func _begin_cinematic_pass_exit() -> void:
 
 
 func _on_continue_to_chapter1() -> void:
-	SceneFader.change_scene("res://scenes/chapter1/Chapter1.tscn", Color(0.145, 0.19, 0.245, 1.0))
+	SceneFader.change_scene("res://scenes/chapter1/Chapter1.tscn")
 

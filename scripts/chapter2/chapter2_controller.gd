@@ -116,8 +116,7 @@ func _ready() -> void:
 		chapter_transition.play_opening_card(
 			"Act I  ·  Chapter II",
 			"The Trail to the Şikeft",
-			"The goat path, at dusk",
-			Color(0.08, 0.11, 0.16, 1.0)
+			"The goat path, at dusk"
 		)
 
 

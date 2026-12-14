@@ -6,7 +6,8 @@ extends CanvasLayer
 ## Every chapter / menu change goes through change_scene() so the screen stays covered
 ## from the old scene's last frame until the new scene's own opening veil is drawn.
 
-const DEFAULT_COLOR := Color(0.035, 0.04, 0.055, 1.0)
+## Warm soot black (#14110F), the same as the chapter cards (ChapterTransition.VEIL_COLOR).
+const DEFAULT_COLOR := Color(0.0784, 0.0667, 0.0588, 1.0)
 const SETTLE_FRAMES: int = 3
 
 var _veil: ColorRect

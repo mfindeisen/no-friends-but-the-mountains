@@ -7,6 +7,10 @@ signal opening_card_finished
 signal continue_requested
 signal resume_explore_requested
 
+## Background of every title and end card: warm soot black (#14110F), matching
+## SceneFader.DEFAULT_COLOR so scene changes fade through the same colour.
+const VEIL_COLOR := Color(0.0784, 0.0667, 0.0588, 1.0)
+
 @onready var _veil: ColorRect = $Veil
 @onready var _center: CenterContainer = $Center
 @onready var _kicker: Label = $Center/VBox/KickerLabel
@@ -21,12 +25,12 @@ var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end"
 
 
 func _ready() -> void:
-	_veil.color = Color(0.11, 0.145, 0.195, 1.0)
+	_veil.color = VEIL_COLOR
 	_center.modulate.a = 0.0
 	_footer.visible = false
 
 
-func play_opening_card(kicker: String = "Prologue", title: String = "The Village", subtitle: String = "Zagros, 1988", veil_color: Color = Color(0.065, 0.08, 0.115, 1.0)) -> void:
+func play_opening_card(kicker: String = "Prologue", title: String = "The Village", subtitle: String = "Zagros, 1988", veil_color: Color = VEIL_COLOR) -> void:
 	GameState.is_transitioning = true
 	_end_mode = ""
 	_kicker.text = kicker
@@ -66,10 +70,9 @@ func play_prologue_ending(choice: String) -> void:
 	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
-	# Soft misty pre-dawn slate-blue dissolve (matches Chapter I's opening mist!)
 	_veil.visible = true
 	_center.visible = true
-	_veil.color = Color(0.145, 0.19, 0.245, 0.0)
+	_veil.color = Color(VEIL_COLOR, 0.0)
 	_center.modulate.a = 0.0
 
 	var tw := create_tween()
@@ -97,7 +100,7 @@ func play_chapter1_ending() -> void:
 
 	_veil.visible = true
 	_center.visible = true
-	_veil.color = Color(0.11, 0.145, 0.195, 0.0)
+	_veil.color = Color(VEIL_COLOR, 0.0)
 	_center.modulate.a = 0.0
 
 	var tw := create_tween()
@@ -121,7 +124,7 @@ func play_chapter2_ending(choice: String) -> void:
 
 	_veil.visible = true
 	_center.visible = true
-	_veil.color = Color(0.08, 0.09, 0.13, 0.0)
+	_veil.color = Color(VEIL_COLOR, 0.0)
 	_center.modulate.a = 0.0
 
 	var tw := create_tween()
