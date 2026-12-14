@@ -93,6 +93,8 @@ jobs:
               text = f.read()
           bundle_id = os.environ["BUNDLE_ID"]
           team_id = os.environ.get("APPLE_TEAM_ID", "")
+          if not team_id and os.environ.get("SIGNING_MODE") == "unsigned":
+              team_id = "UNSIGNED00"
           text = re.sub(
               r'application/bundle_identifier="[^"]*"',
               f'application/bundle_identifier="{bundle_id}"',
@@ -137,6 +139,7 @@ jobs:
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
             -derivedDataPath build/derived \
+            DEVELOPMENT_TEAM="" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
