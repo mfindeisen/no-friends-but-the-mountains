@@ -29,7 +29,7 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
 
     env:
@@ -76,11 +76,12 @@ jobs:
           mv ~/godot-ci/templates_tmp/templates/* "$HOME/Library/Application Support/Godot/export_templates/${TEMPLATE_DIR_NAME}/"
           rm -rf ~/godot-ci/templates.tpz ~/godot-ci/templates_tmp
 
-      - name: Verify Godot installation
+      - name: Verify Godot & Xcode installation
         run: |
           GODOT_BIN="$HOME/godot-ci/Godot.app/Contents/MacOS/Godot"
           echo "GODOT_BIN=${GODOT_BIN}" >> "$GITHUB_ENV"
           "${GODOT_BIN}" --version
+          xcodebuild -version
 
       - name: Configure bundle ID and Team ID in export_presets.cfg
         env:
