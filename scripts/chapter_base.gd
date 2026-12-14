@@ -1,0 +1,144 @@
+extends Node3D
+class_name ChapterBase
+
+## Shared base class for chapter controllers (Prologue, Chapter I, Chapter II).
+## Holds common scene node references, prop placement, interactable zone wiring,
+## NPC idle animation binding, save/restore scaffolding, and gentle foliage sway.
+
+const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
+
+@onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var avin: AvinController = $Avin
+@onready var camera_rig: CameraRig = $CameraRig
+@onready var dialogue_box: DialogueController = $DialogueBox
+@onready var hud: GameHUD = $HUD
+@onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
+@onready var chapter_transition: ChapterTransition = $ChapterTransition
+@onready var env_root: Node3D = $EnvironmentRoot
+
+var _ground: GroundKit.Grid = null
+var _sway_nodes: Array[Node3D] = []
+var _npc_animators: Array[HumanoidAnimator] = []
+var _env_time: float = 0.0
+
+
+func _connect_common_signals() -> void:
+	avin.set_camera(camera_rig.camera)
+	camera_rig.set_target(avin)
+	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
+	pause_menu.save_requested.connect(_on_save_requested)
+
+
+func _place_prop(
+	packed: PackedScene,
+	pos: Vector3,
+	rot_deg_y: float = 0.0,
+	scale_vec: Vector3 = Vector3.ONE,
+	add_blocker: Vector3 = Vector3.ZERO
+) -> Node3D:
+	var inst := packed.instantiate() as Node3D
+	inst.position = pos
+	inst.rotation_degrees.y = rot_deg_y
+	inst.scale = scale_vec
+	env_root.add_child(inst)
+	if add_blocker != Vector3.ZERO:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 4
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = add_blocker
+		cs.shape = box
+		cs.position = Vector3(0.0, add_blocker.y * 0.5, 0.0)
+		sb.add_child(cs)
+		inst.add_child(sb)
+	return inst
+
+
+func _add_interact_zone(
+	zone_name: String,
+	pos: Vector3,
+	radius: float,
+	prompt: String,
+	one_shot: bool,
+	callback: Callable,
+	parent: Node = null
+) -> InteractableZone:
+	var zone := INTERACTABLE_SCRIPT.new() as InteractableZone
+	zone.name = zone_name
+	zone.prompt_text = prompt
+	zone.one_shot = one_shot
+	zone.collision_layer = 8
+	zone.collision_mask = 0
+	zone.position = pos
+	var cs := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = radius
+	cs.shape = sph
+	zone.add_child(cs)
+	zone.interacted.connect(callback)
+	var target_parent: Node = parent
+	if target_parent == null:
+		target_parent = get_node_or_null("InteractablesRoot")
+	if target_parent == null:
+		target_parent = env_root
+	target_parent.add_child(zone)
+	return zone
+
+
+func _attach_npc_animator(npc_node: Node3D, style: String) -> HumanoidAnimator:
+	var anim := HumanoidAnimator.new()
+	anim.name = "NpcAnimator"
+	anim.npc_idle_style = style
+	npc_node.add_child(anim)
+	anim.bind_to_model(npc_node)
+	anim.set_look_target(avin)
+	_npc_animators.append(anim)
+	return anim
+
+
+func _on_nearest_interactable_changed(interactable: Node) -> void:
+	if interactable != null and interactable.has_method("get_prompt_text"):
+		hud.show_interact_prompt(String(interactable.call("get_prompt_text")))
+	else:
+		hud.hide_interact_prompt()
+
+
+func _on_save_requested() -> void:
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
+
+
+func _restore_player_transform(saved: Dictionary, fallback_pos: Vector3, ground_y: Callable) -> void:
+	var pos_arr: Variant = saved.get("player_pos", [])
+	if pos_arr is Array and pos_arr.size() >= 3:
+		var px: float = float(pos_arr[0])
+		var pz: float = float(pos_arr[2])
+		var py: float = maxf(float(pos_arr[1]), float(ground_y.call(px, pz)) + 0.15)
+		avin.global_position = Vector3(px, py, pz)
+	else:
+		avin.global_position = fallback_pos
+	avin.visual_root.rotation.y = float(saved.get("player_yaw", 0.0))
+
+
+func _restore_objective(fallback_objective: String) -> void:
+	if GameState.current_objective != "":
+		GameState.set_objective(GameState.current_objective)
+	else:
+		GameState.set_objective(fallback_objective)
+
+
+func _update_npc_idles(delta: float) -> void:
+	for anim in _npc_animators:
+		anim.update_npc_idle(delta)
+
+
+func _update_foliage_sway(
+	time: float,
+	speed: float = 1.45,
+	phase_step: float = 0.7,
+	amplitude: float = 0.025
+) -> void:
+	for i in range(_sway_nodes.size()):
+		var n: Node3D = _sway_nodes[i]
+		if is_instance_valid(n):
+			n.rotation.z = sin(time * speed + float(i) * phase_step) * amplitude

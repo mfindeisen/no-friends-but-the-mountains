@@ -108,7 +108,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dry wood from the oaks, cehter from across the river. I will go, Xaltîk."
+        "text": "I will bring both, Xaltîk. Keep off your feet till I am back."
       }
     ]
   },
@@ -140,7 +140,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "She always put a sprig in the çaydan when the mist came down. Xaltîk will know what to do with it."
+        "text": "She always put a sprig in the çaydan on mornings like this. Xaltîk will know what to do with it."
       }
     ]
   },
@@ -230,7 +230,7 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Old bones complain in any mountain mist, my child. My mulberry tembûr stayed behind by the hearth—so today my throat must carry the old lawik alone."
+        "text": "Old bones complain in this damp air, my child. My mulberry tembûr stayed behind by the hearth—so today my throat must carry the old lawik alone."
       }
     ],
     "choices": [
@@ -367,7 +367,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Sit beside me for a moment, Avîn. Break it in two. The smoke is behind us, the mist is quiet, and we are still here together."
+        "text": "Sit beside me for a moment, Avîn. Break it in two. The smoke is behind us, the air is quiet, and we are still here together."
       }
     ],
     "next": "daye_father"
@@ -539,7 +539,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Avîn—look down past the bend in the gorge. Thin dust rising along the valley road. Military trucks moving again before nightfall."
+        "text": "Avîn—look down past the bend. Thin dust rising along the valley road. Military trucks moving again before nightfall."
       },
       {
         "speaker": "Avîn",
@@ -549,7 +549,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Not yet—the cloud cover hides us. But once the mist clears after dark, this open ledge is too exposed. Above the northern oaks there is an old shepherd's cave—a şikeft my father showed me forty years ago."
+        "text": "Not yet—the cloud cover hides us. But once the sky clears after dark, this open ledge is too exposed. Above the northern oaks there is an old shepherd's cave—a şikeft my father showed me forty years ago."
       }
     ],
     "choices": [
@@ -579,7 +579,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Slow steps, a covered çira lamp, and your hand steady on her arm. We will rest at every limestone switchback—no one gets left behind tonight."
+        "text": "Slow steps, a covered çira lamp, and your hand steady on her arm. We will rest at every turn—no one gets left behind tonight."
       }
     ]
   }

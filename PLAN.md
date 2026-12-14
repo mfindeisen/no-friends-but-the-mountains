@@ -182,10 +182,12 @@ Ziel: Klang trägt die Atmosphäre. Heute ist er der größte ungenutzte Hebel.
 - [ ] **5.4 Giftgas indirekt einbinden** (siehe E3).
   - Ein bis zwei Stellen, an denen es in Worten vorkommt: ein Gerücht, eine Erzählung über ein anderes Dorf, etwas von weitem Gesehenes. Kandidaten sind Mam Rostem am Abgrund und der Rat in der Höhle.
   - Möglichst mit einem Anker aus dem Buch oder der Recherche (5.0). Keine Bilder, keine Erklärung, eine Andeutung reicht.
-- [ ] **5.5 Dialoge gegen GEMINI.md §2 prüfen.**
+- [x] **5.5 Dialoge gegen GEMINI.md §2 prüfen.**
+  - *Umgesetzt:* `limestone`, `mist` und `gorge` aus allen Dialogen in [prologue.json](dialogue/prologue.json), [chapter1.json](dialogue/chapter1.json) und [chapter2.json](dialogue/chapter2.json) gestrichen und auftrags-wiederholende Antwort bei Şîrîn umgeschrieben; `de`, `ku` und `ckb` nachgezogen.
   - Landschaftswörter in Dialogen streichen (limestone, mist, gorge).
   - Zeilen umschreiben, die nur einen Auftrag wiederholen, etwa „Dry wood from the oaks, cehter from across the river. I will go, Xaltîk.“
-- [ ] **5.6 Deutsche Übersetzung glätten**, zum Beispiel „Halte an der Türschwelle der Familie inne“ und „Lass das Hoftor offen“ (das verschiebt den Sinn).
+- [x] **5.6 Deutsche Übersetzung glätten**, zum Beispiel „Halte an der Türschwelle der Familie inne“ und „Lass das Hoftor offen“ (das verschiebt den Sinn).
+  - *Umgesetzt:* 18 Stellen in [localization/de/strings.json](localization/de/strings.json) geglättet (u. a. Hoftor, Türschwelle, Unterstand, deutsche Anführungszeichen im Intro, Inventar-Meldungen und Wortstellung bei Hinweisen).
 - [ ] **5.7 Prüfung durch Muttersprachler organisieren.**
   - Kurmancî-Begriffe und Gegenstandsnamen (etwa „Wêneyê bavê“, „çayê çiyayê“), die ku- und ckb-Übersetzungen und kulturelle Details.
   - Dazu ein Sensitivity-Read durch kurdische Leser. Fragenkatalog vorbereiten.
@@ -200,10 +202,12 @@ Ziel: Klang trägt die Atmosphäre. Heute ist er der größte ungenutzte Hebel.
   - Heute steht jedes Flag viermal in [GameState.gd](scripts/autoload/GameState.gd): Deklaration, Speichern, Laden, Zurücksetzen.
   - Künftig ein Dictionary mit Standardwerten, Reset-Listen pro Kapitel und `version` im Spielstand.
   - Bestehende Spielstände der Version 1 weiter lesen können.
-- [ ] **6.2 Gemeinsame Basisklasse `ChapterBase`.**
+- [x] **6.2 Gemeinsame Basisklasse `ChapterBase`.**
+  - *Umgesetzt:* [scripts/chapter_base.gd](scripts/chapter_base.gd) mit gemeinsamen Node-Referenzen, `_connect_common_signals`, `_place_prop`, `_add_interact_zone`, `_attach_npc_animator`, `_on_nearest_interactable_changed`, `_on_save_requested`, `_restore_player_transform`, `_restore_objective`, `_update_npc_idles` und `_update_foliage_sway`. Alle drei Controller erben davon.
   - Darin: `_place_prop`, `_add_interact_zone`, `_attach_npc_animator`, `_on_nearest_interactable_changed`, das Grundgerüst zum Wiederherstellen und das Wiegen der Pflanzen.
   - Die drei Controller (900 bis 1300 Zeilen) erben davon.
-- [ ] **6.3 Automatische Tests.**
+- [x] **6.3 Automatische Tests.**
+  - *Umgesetzt:* [tools/run_tests.tscn](tools/run_tests.tscn) / [tools/run_tests.gd](tools/run_tests.gd) (Headless-Lauf mit `-- --no-save`, 128 Assertions über alle Dialog-IDs/Bedingungen, Prolog, Kapitel I, Kapitel II bis zur Abschlusskarte sowie v2- und v1-Speichern/Laden-Rundreise) und [tools/capture_screenshots.gd](tools/capture_screenshots.gd) (ohne Projektklassen beim Namen).
   - Ein Durchlauf ohne Fenster mit `-- --no-save`: Pro Kapitel werden Interaktionen per Skript ausgelöst bis zur Abschlusskarte. Geprüft werden Dialog-IDs, Flags und eine Rundreise Speichern/Laden.
   - Dazu das Screenshot-Skript als `tools/capture_screenshots.gd` ins Repo übernehmen. Wichtig: darin keine Projektklassen beim Namen nennen, sonst bleiben die Szenen schwarz.
 - [x] **6.4 Werkzeuge.**

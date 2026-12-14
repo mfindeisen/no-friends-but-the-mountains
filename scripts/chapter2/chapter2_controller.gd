@@ -1,4 +1,4 @@
-extends Node3D
+extends ChapterBase
 class_name Chapter2Controller
 
 ## Act I — Chapter II: The Trail to the Şikeft (1988)
@@ -17,6 +17,9 @@ const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.g
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
 const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
+const PISTACHIO_SCENE: PackedScene = preload("res://assets/models/zagros_pistachio_scrub.glb")
+const JUNIPER_SCENE: PackedScene = preload("res://assets/models/zagros_juniper_ledge.glb")
+const DEADWOOD_SCENE: PackedScene = preload("res://assets/models/zagros_deadwood_branches.glb")
 const SHRUB_THYME_SCENE: PackedScene = preload("res://assets/models/zagros_shrub_thyme.glb")
 const STONE_RUIN_SCENE: PackedScene = preload("res://assets/models/stone_ruin_arch.glb")
 const CIRA_LAMP_SCENE: PackedScene = preload("res://assets/models/kurdish_cira_lamp.glb")
@@ -30,7 +33,6 @@ const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const HESEN_SCENE: PackedScene = preload("res://assets/models/bapir_hesen.glb")
 
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
-const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
 ## Where Dapîr Gulê sits in the şikeft (the cave floor is flat at trail_y(-54)).
 const GULE_CAVE_POS := Vector3(-3.1, 9.6, -56.9)
@@ -67,20 +69,10 @@ const SIRIN_COLORS: Dictionary = {
 	"Mat_Skin_Avin": Color("#DEBA9B"),
 }
 
-@onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var dusk_light: DirectionalLight3D = $DuskMoonLight
-@onready var avin: AvinController = $Avin
-@onready var camera_rig: CameraRig = $CameraRig
-@onready var dialogue_box: DialogueController = $DialogueBox
-@onready var hud: GameHUD = $HUD
-@onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
-@onready var chapter_transition: ChapterTransition = $ChapterTransition
-@onready var env_root: Node3D = $EnvironmentRoot
-var _ground: GroundKit.Grid = null
 @onready var npcs_root: Node3D = $NPCsRoot
 @onready var interactables_root: Node3D = $InteractablesRoot
 
-var _npc_animators: Array[HumanoidAnimator] = []
 ## Dayê on the trail (arm in arm with Avîn) until she sits down in the şikeft.
 var _daye: TrailCompanion = null
 var _daye_cave_node: Node3D = null
@@ -103,13 +95,11 @@ var _cave_fire: FireEmitter = null
 var _cave_warm_light: OmniLight3D = null
 var _cave_cira_prop: Node3D = null
 var _cave_tea_prop: Node3D = null
-var _sway_nodes: Array[Node3D] = []
 var _cave_cutaway_mats: Array[ShaderMaterial] = []
 var _cave_cut_strength: float = 0.0
 
 var _searchlight_warned: bool = false
 var _entered_cave: bool = false
-var _env_time: float = 0.0
 var _default_cam_offset := Vector3(8.2, 9.8, 11.2)
 var _cave_cam_offset := Vector3(3.8, 4.3, 8.6)
 
@@ -130,13 +120,9 @@ func _ready() -> void:
 
 	avin.set_carrying_kelim(false)
 	avin.set_holding_cira(not GameState.cave_fire_lit)
-	avin.set_camera(camera_rig.camera)
-	camera_rig.set_target(avin)
-
-	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
+	_connect_common_signals()
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
-	pause_menu.save_requested.connect(_on_save_requested)
 	GameState.cira_covered_changed.connect(_on_cira_covered_changed)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
@@ -161,15 +147,11 @@ func _ready() -> void:
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:
-	var pos_arr: Variant = saved.get("player_pos", [])
-	if pos_arr is Array and pos_arr.size() >= 3:
-		var px: float = float(pos_arr[0])
-		var pz: float = float(pos_arr[2])
-		var py: float = maxf(float(pos_arr[1]), trail_y(pz) + 0.15)
-		avin.global_position = Vector3(px, py, pz)
-	else:
-		avin.global_position = Vector3(trail_center_x(7.5), trail_y(7.5) + 0.15, 7.5)
-	avin.visual_root.rotation.y = float(saved.get("player_yaw", 0.0))
+	_restore_player_transform(
+		saved,
+		Vector3(trail_center_x(7.5), trail_y(7.5) + 0.15, 7.5),
+		func(_x: float, z: float) -> float: return trail_y(z)
+	)
 
 	_rostem_to_post(true)
 	# Saves from before Dayê walked with Avîn (version 1) only know where Avîn stood.
@@ -184,14 +166,7 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 		_cairn_zone.available = false
 	if GameState.cave_fire_lit:
 		_activate_cave_sanctuary_visuals(true)
-	if GameState.current_objective != "":
-		GameState.set_objective(GameState.current_objective)
-	else:
-		GameState.set_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
-
-
-func _on_save_requested() -> void:
-	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
+	_restore_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
 
 
 ## Gentle S-curve mountain goat path meandering uphill from z = +9 to the cave mouth at z = -55.
@@ -251,19 +226,20 @@ func _build_trail_terrain() -> void:
 
 			verts.append(Vector3(vx, vy, vz))
 
-			var path_stone := Color("#6E6B64")
-			var cold_slate := Color("#464D56")
-			var moss_edge := Color("#3D493B")
-			var cave_dark := Color("#323438")
+			# Dry, pale, chalky-warm sedimentary limestone & marl so twilight never turns it into blue-black slate.
+			var path_stone := Color("#B8AE9E")
+			var limestone_scree := Color("#9E9383")
+			var marl_dust := Color("#8F7E6A")
+			var cave_floor := Color("#746B60")
 
 			var edge_t: float = clampf((absf(dx) - 2.1) / 3.2, 0.0, 1.0)
-			var col: Color = path_stone.lerp(cold_slate, edge_t)
+			var col: Color = path_stone.lerp(limestone_scree, edge_t)
 			if dx < -2.2 and dx > -6.0:
-				col = col.lerp(moss_edge, 0.35)
+				col = col.lerp(marl_dust, 0.42)
 			# Wildness for GroundKit: the goat trail itself and the cave floor stay bare.
 			col.a = edge_t
 			if vz < -54.0 and absf(dx) < 5.5:
-				col = cave_dark
+				col = cave_floor
 				col.a = 0.0
 			colors.append(col)
 
@@ -284,12 +260,12 @@ func _build_trail_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	# Night trail: cold scree with dark mountain grass between the rocks.
+	# Twilight limestone trail: dry pale scree & marl with sparse late-summer mountain grass.
 	mesh.surface_set_material(0, GroundKit.terrain_material({
-		"grass_color": Color("#3B4A3A"),
-		"grass_amount": 0.7,
-		"dark_mul": Vector3(0.76, 0.78, 0.84),
-		"light_mul": Vector3(1.16, 1.16, 1.12),
+		"grass_color": Color("#6F6C53"),
+		"grass_amount": 0.40,
+		"dark_mul": Vector3(0.84, 0.82, 0.78),
+		"light_mul": Vector3(1.12, 1.09, 1.02),
 		"macro_size": 12.0,
 	}))
 	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
@@ -319,13 +295,13 @@ func _scatter_ground_life() -> void:
 	rng.seed = 1990
 	var near_trail := func(x: float, z: float) -> float:
 		return clampf(1.0 - (absf(x - trail_center_x(z)) - 7.0) / 6.0, 0.0, 1.0)
-	GroundKit.scatter_tufts(env_root, _ground, rng, 2200, [
-		[GroundKit.Tuft.DRY_GRASS, 4.0, Color("#8E8A74")],
-		[GroundKit.Tuft.GRASS, 3.0, Color("#5E7058")],
-		[GroundKit.Tuft.THORN, 2.5, Color("#77806A")],
+	GroundKit.scatter_tufts(env_root, _ground, rng, 1900, [
+		[GroundKit.Tuft.DRY_GRASS, 5.5, Color("#ADA184")],
+		[GroundKit.Tuft.GRASS, 1.8, Color("#76795C")],
+		[GroundKit.Tuft.THORN, 2.8, Color("#8E886D")],
 	], func(x: float, z: float) -> float: return _ground.wild_at(x, z) * near_trail.call(x, z))
-	GroundKit.scatter_pebbles(env_root, _ground, rng, 1500, [Color("#6A6D72"), Color("#565A60"), Color("#7C7A74"), Color("#4A4E55")],
-		func(x: float, z: float) -> float: return (0.3 + 0.7 * _ground.wild_at(x, z)) * near_trail.call(x, z))
+	GroundKit.scatter_pebbles(env_root, _ground, rng, 1800, [Color("#C8BEB0"), Color("#B6A996"), Color("#A69986"), Color("#D4C9B6")],
+		func(x: float, z: float) -> float: return (0.32 + 0.68 * _ground.wild_at(x, z)) * near_trail.call(x, z))
 
 
 func _build_trail_boundaries() -> void:
@@ -369,31 +345,11 @@ func _build_trail_boundaries() -> void:
 		env_root.add_child(sb)
 
 
-func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, sc: Vector3 = Vector3.ONE, blocker: Vector3 = Vector3.ZERO) -> Node3D:
-	var inst := packed.instantiate() as Node3D
-	inst.position = pos
-	inst.rotation_degrees.y = rot_deg_y
-	inst.scale = sc
-	env_root.add_child(inst)
-	if blocker != Vector3.ZERO:
-		var sb := StaticBody3D.new()
-		sb.collision_layer = 4
-		sb.collision_mask = 0
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = blocker
-		cs.shape = box
-		cs.position = Vector3(0.0, blocker.y * 0.5, 0.0)
-		sb.add_child(cs)
-		inst.add_child(sb)
-	return inst
-
-
 func _build_goat_trail_environment() -> void:
-	# Stepping stones guiding the player's çira light along the narrow limestone goat trail
+	# Stepping stones guiding the player's çira light along the unpaved limestone goat trail
 	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("#7C7A74")
-	stone_mat.roughness = 0.92
+	stone_mat.albedo_color = Color("#C8BEB0")
+	stone_mat.roughness = 0.96
 	OrganicFX.apply_ground_detail(stone_mat, 0.06)
 	stone_mat.vertex_color_use_as_albedo = true
 	var rng := RandomNumberGenerator.new()
@@ -425,7 +381,7 @@ func _build_goat_trail_environment() -> void:
 		var lx: float = trail_center_x(lz) - 1.7 + float(i) * 1.7
 		_place_prop(ROCK_SCENE, Vector3(lx, trail_y(lz) - 0.22, lz), 15.0 + float(i) * 55.0, Vector3(1.25, 0.32, 0.85))
 
-	# Weathered limestone rock outcrops, windswept berû oaks, shepherd ruins & thyme shrubs flanking the trail
+	# Weathered limestone rock outcrops, windswept berû oaks, wild pistachio, ledge juniper & deadwood flanking the trail
 	for i in range(13):
 		var rz: float = 4.0 - float(i) * 4.4
 		var cx: float = trail_center_x(rz)
@@ -435,20 +391,28 @@ func _build_goat_trail_environment() -> void:
 			var oak_sc: PackedScene = GNARLED_OAK_SCENE if (i % 4 == 0) else OAK_SCENE
 			var oak_inst: Node3D = _place_prop(oak_sc, Vector3(cx - 5.4, ry + 0.8, rz - 1.2), float(i * 53), Vector3(1.05, 1.05, 1.05))
 			_sway_nodes.append(oak_inst)
+			if i % 4 == 0:
+				_place_prop(DEADWOOD_SCENE, Vector3(cx - 4.1, ry + 0.15, rz - 0.4), float(i * 41), Vector3(0.92, 0.92, 0.92))
+		elif i % 3 == 0:
+			var pist_inst: Node3D = _place_prop(PISTACHIO_SCENE, Vector3(cx - 4.6, ry + 0.45, rz - 0.8), float(i * 73), Vector3(0.92, 0.92, 0.92))
+			_sway_nodes.append(pist_inst)
 		if i % 3 == 1:
 			var sh_inst: Node3D = _place_prop(SHRUB_THYME_SCENE, Vector3(cx + 2.8, ry - 0.1, rz), float(i * 61), Vector3(0.95, 0.95, 0.95))
 			_sway_nodes.append(sh_inst)
+		elif i % 4 == 2:
+			var jun_inst: Node3D = _place_prop(JUNIPER_SCENE, Vector3(cx + 3.1, ry - 0.18, rz - 0.6), float(i * 83), Vector3(0.92, 0.92, 0.92))
+			_sway_nodes.append(jun_inst)
 
 	# Crumbling old shepherd stone windbreak near the searchlight crouch ledge
 	_place_prop(STONE_RUIN_SCENE, Vector3(trail_center_x(-29.5) - 2.6, trail_y(-29.5), -29.5), 22.0, Vector3(1.05, 1.05, 1.05))
 
-	# Monumental Zagros limestone cliff walls & peaks towering in the cold twilight mist
+	# Layered Zagros limestone cliff escarpments & broad folded ridges in the twilight mist
 	var peaks: Array[Dictionary] = [
-		{"scene": CLIFF_WALL, "pos": Vector3(-22.0, 4.0, -18.0), "rot": 82.0,  "sc": Vector3(1.8, 2.5, 1.6)},
-		{"scene": CLIFF_WALL, "pos": Vector3(-20.0, 8.0, -48.0), "rot": 78.0,  "sc": Vector3(2.0, 2.8, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-18.0, 8.0, -96.0), "rot": 18.0,  "sc": Vector3(2.8, 3.2, 2.4)},
-		{"scene": MTN_PEAK,   "pos": Vector3(24.0, 4.0, -104.0), "rot": -24.0, "sc": Vector3(3.1, 3.4, 2.6)},
-		{"scene": CLIFF_WALL, "pos": Vector3(44.0, -14.0, -24.0),"rot": -88.0, "sc": Vector3(2.4, 2.8, 2.0)},
+		{"scene": CLIFF_WALL, "pos": Vector3(-24.0, 3.0, -18.0), "rot": 82.0,  "sc": Vector3(1.9, 1.8, 1.5)},
+		{"scene": CLIFF_WALL, "pos": Vector3(-22.0, 7.0, -48.0), "rot": 78.0,  "sc": Vector3(2.0, 2.0, 1.6)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-20.0, 6.0, -100.0), "rot": 14.0, "sc": Vector3(2.6, 2.2, 2.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(28.0, 3.0, -108.0), "rot": -18.0, "sc": Vector3(2.8, 2.4, 2.1)},
+		{"scene": CLIFF_WALL, "pos": Vector3(48.0, -14.0, -24.0),"rot": -88.0, "sc": Vector3(2.4, 2.0, 1.7)},
 	]
 	for p in peaks:
 		_place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
@@ -616,35 +580,6 @@ func _build_searchlight() -> void:
 	sl.target_spotted.connect(_on_searchlight_spotted)
 	env_root.add_child(sl)
 	_searchlight = sl
-
-
-func _attach_npc_animator(npc_node: Node3D, style: String) -> HumanoidAnimator:
-	var anim := HumanoidAnimator.new()
-	anim.name = "NpcAnimator"
-	anim.npc_idle_style = style
-	npc_node.add_child(anim)
-	anim.bind_to_model(npc_node)
-	anim.set_look_target(avin)
-	_npc_animators.append(anim)
-	return anim
-
-
-func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: String, one_shot: bool, callback: Callable) -> InteractableZone:
-	var zone := INTERACTABLE_SCRIPT.new() as InteractableZone
-	zone.name = zone_name
-	zone.prompt_text = prompt
-	zone.one_shot = one_shot
-	zone.collision_layer = 8
-	zone.collision_mask = 0
-	zone.position = pos
-	var cs := CollisionShape3D.new()
-	var sph := SphereShape3D.new()
-	sph.radius = radius
-	cs.shape = sph
-	zone.add_child(cs)
-	zone.interacted.connect(callback)
-	interactables_root.add_child(zone)
-	return zone
 
 
 func _build_npcs_and_interactables() -> void:
@@ -823,12 +758,8 @@ func _build_trail_triggers() -> void:
 
 func _process(delta: float) -> void:
 	_env_time += delta
-	for anim in _npc_animators:
-		anim.update_npc_idle(delta)
-	for i in range(_sway_nodes.size()):
-		var n: Node3D = _sway_nodes[i]
-		if is_instance_valid(n):
-			n.rotation.z = sin(_env_time * 1.55 + float(i) * 0.7) * 0.025
+	_update_npc_idles(delta)
+	_update_foliage_sway(_env_time, 1.55, 0.7, 0.025)
 
 	# Smoothly transition elevated camera down into intimate cave framing when Avîn enters the şikeft!
 	var in_cave_now: bool = avin != null and avin.global_position.z < -53.0
@@ -852,13 +783,6 @@ func _on_cira_covered_changed(covered: bool) -> void:
 
 func _on_opening_card_finished() -> void:
 	dialogue_box.start_dialogue("trail_opening")
-
-
-func _on_nearest_interactable_changed(interactable: Node) -> void:
-	if interactable != null and interactable.has_method("get_prompt_text"):
-		hud.show_interact_prompt(String(interactable.call("get_prompt_text")))
-	else:
-		hud.hide_interact_prompt()
 
 
 ## Below the rock step the pair stops: Dayê sinks down on her heels to get her breath

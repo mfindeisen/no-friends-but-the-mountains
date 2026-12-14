@@ -379,7 +379,7 @@ func get_save_summary() -> Dictionary:
 	}
 
 
-func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = false) -> bool:
+func build_save_payload(player_pos: Vector3, player_yaw: float = 0.0) -> Dictionary:
 	var dt: Dictionary = Time.get_datetime_dict_from_system()
 	var stamp: String = "%04d-%02d-%02d %02d:%02d" % [
 		int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1)),
@@ -388,7 +388,7 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 	var flags: Dictionary = {}
 	for flag_name: String in STORY_FLAGS:
 		flags[flag_name] = get(flag_name)
-	var payload: Dictionary = {
+	return {
 		"version": SAVE_VERSION,
 		"chapter": current_chapter,
 		"timestamp": stamp,
@@ -398,6 +398,11 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"inventory": inventory.duplicate(),
 		"current_objective": current_objective,
 	}
+
+
+func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = false) -> bool:
+	var payload: Dictionary = build_save_payload(player_pos, player_yaw)
+	var stamp: String = String(payload.get("timestamp", ""))
 	if saving_disabled:
 		print("[no-save] skipped writing ", SAVE_PATH)
 		return true
@@ -412,14 +417,7 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 	return true
 
 
-func load_saved_game() -> bool:
-	if not has_save_game():
-		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
-	if not (parsed is Dictionary):
-		return false
-	var d: Dictionary = parsed
-
+func apply_save_payload(d: Dictionary) -> String:
 	current_chapter = String(d.get("chapter", "prologue"))
 	# Version 1 kept the flags at the top level; version 2 under "flags".
 	var saved_flags: Variant = d.get("flags", d) if int(d.get("version", 1)) >= 2 else d
@@ -456,6 +454,16 @@ func load_saved_game() -> bool:
 		target_scene = "res://scenes/chapter1/Chapter1.tscn"
 	elif current_chapter == "chapter2":
 		target_scene = "res://scenes/chapter2/Chapter2.tscn"
+	return target_scene
+
+
+func load_saved_game() -> bool:
+	if not has_save_game():
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not (parsed is Dictionary):
+		return false
+	var target_scene: String = apply_save_payload(parsed as Dictionary)
 	SceneFader.change_scene(target_scene)
 	return true
 

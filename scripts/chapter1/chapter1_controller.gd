@@ -1,4 +1,4 @@
-extends Node3D
+extends ChapterBase
 class_name Chapter1Controller
 
 ## Act I — Chapter I: The Ridge
@@ -42,23 +42,16 @@ const KUZE_JUGS_SCENE: PackedScene = preload("res://assets/models/copper_kuze_ju
 const FLEEING_BUNDLES_SCENE: PackedScene = preload("res://assets/models/fleeing_bundles_suitcase.glb")
 const CAMP_TARP_SCENE: PackedScene = preload("res://assets/models/camp_tarp_shelter.glb")
 const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
+const PISTACHIO_SCENE: PackedScene = preload("res://assets/models/zagros_pistachio_scrub.glb")
+const JUNIPER_SCENE: PackedScene = preload("res://assets/models/zagros_juniper_ledge.glb")
+const DEADWOOD_SCENE: PackedScene = preload("res://assets/models/zagros_deadwood_branches.glb")
 const SHRUB_THYME_SCENE: PackedScene = preload("res://assets/models/zagros_shrub_thyme.glb")
 const STONE_RUIN_SCENE: PackedScene = preload("res://assets/models/stone_ruin_arch.glb")
 
 const RIVER_SHADER: Shader = preload("res://assets/shaders/alpine_river.gdshader")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
-const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 
-@onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var overcast_sun: DirectionalLight3D = $OvercastSun
-@onready var avin: AvinController = $Avin
-@onready var camera_rig: CameraRig = $CameraRig
-@onready var dialogue_box: DialogueController = $DialogueBox
-@onready var hud: GameHUD = $HUD
-@onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
-@onready var chapter_transition: ChapterTransition = $ChapterTransition
-@onready var env_root: Node3D = $EnvironmentRoot
-var _ground: GroundKit.Grid = null
 @onready var npcs_root: Node3D = $NPCsRoot
 @onready var interactables_root: Node3D = $InteractablesRoot
 
@@ -78,7 +71,6 @@ var _sirin_zone: InteractableZone = null
 var _rostem_zone: InteractableZone = null
 var _hesen_zone: InteractableZone = null
 var _gule_zone: InteractableZone = null
-var _npc_animators: Array[HumanoidAnimator] = []
 var _daye_animator: HumanoidAnimator = null
 var _sirin_animator: HumanoidAnimator = null
 var _rostem_animator: HumanoidAnimator = null
@@ -88,8 +80,6 @@ var _sirin_pos: Vector3 = Vector3.ZERO
 var _rostem_pos: Vector3 = Vector3.ZERO
 var _hesen_pos: Vector3 = Vector3.ZERO
 var _gule_pos: Vector3 = Vector3.ZERO
-var _sway_nodes: Array[Node3D] = []
-var _ember_time: float = 0.0
 ## Çira lamps that stay cold by day and are lit when the dusk falls: {lamp, light}.
 var _dusk_lamps: Array[Dictionary] = []
 
@@ -109,13 +99,9 @@ func _ready() -> void:
 	WorldStyle.stylize(self)
 
 	avin.set_carrying_kelim(false)
-	avin.set_camera(camera_rig.camera)
-	camera_rig.set_target(avin)
-
-	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
+	_connect_common_signals()
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
-	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter2)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
@@ -132,15 +118,11 @@ func _ready() -> void:
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:
-	var pos_arr: Variant = saved.get("player_pos", [])
-	if pos_arr is Array and pos_arr.size() >= 3:
-		var px: float = float(pos_arr[0])
-		var pz: float = float(pos_arr[2])
-		var py: float = maxf(float(pos_arr[1]), ridge_y(px, pz) + 0.15)
-		avin.global_position = Vector3(px, py, pz)
-	else:
-		avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
-	avin.visual_root.rotation.y = float(saved.get("player_yaw", 0.0))
+	_restore_player_transform(
+		saved,
+		Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2),
+		func(x: float, z: float) -> float: return ridge_y(x, z)
+	)
 
 	if GameState.has_wood or GameState.fire_restored:
 		if _firewood_prop != null:
@@ -170,14 +152,7 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	if GameState.ridge_dusk_alert:
 		_shift_to_dusk_atmosphere(true)
 
-	if GameState.current_objective != "":
-		GameState.set_objective(GameState.current_objective)
-	else:
-		GameState.set_objective("Speak with Dayê under the makeshift shelter.")
-
-
-func _on_save_requested() -> void:
-	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
+	_restore_objective("Speak with Dayê under the makeshift shelter.")
 
 
 ## Stepped Zagros limestone ridge height profile with a wide carved western river gorge
@@ -230,31 +205,32 @@ func _build_ridge_terrain() -> void:
 
 			verts.append(Vector3(vx, vy, vz))
 
-			var limestone := Color("#7B7F82")
-			# Trodden camp earth: a cold grey-brown, not a sunny ochre.
-			var ochre := Color("#86817A")
-			var moss := Color("#4D5945")
-			var wet_stone := Color("#434C52")
+			# Sun-baked Iraqi Kurdistan limestone, buff earth, and marl bands (late summer / early autumn).
+			var limestone := Color("#C4BBA9")
+			var ochre := Color("#B2A189")
+			var marl := Color("#9E8E76")
+			var dry_lichen := Color("#838068")
+			var bank_stone := Color("#92897B")
 
 			var camp_dist: float = Vector2(vx - 0.5, vz - 2.0).length()
 			var path_t: float = clampf(1.0 - camp_dist / 10.5, 0.0, 1.0)
-			var col: Color = limestone.lerp(ochre, path_t * 0.62)
+			var col: Color = limestone.lerp(ochre, path_t * 0.65)
 
-			var moss_zone: float = clampf((-vz - 2.5) / 9.0, 0.0, 1.0) * clampf(1.0 - absf(vx + 3.0) / 13.0, 0.0, 1.0)
-			col = col.lerp(moss, moss_zone * 0.62)
+			var slope_zone: float = clampf((-vz - 2.5) / 9.0, 0.0, 1.0) * clampf(1.0 - absf(vx + 3.0) / 13.0, 0.0, 1.0)
+			col = col.lerp(marl, slope_zone * 0.55)
 
-			# Wet dark limestone & moss along the wide river gorge banks
+			# Dry weathered limestone slabs along the stream banks, with only sparse muted olive-lichen
 			var dx_river: float = absf(vx - (-12.6))
 			if dx_river < 4.5:
 				var wet_t: float = clampf(1.0 - dx_river / 4.5, 0.0, 1.0)
-				col = col.lerp(wet_stone, wet_t * 0.78)
-			elif dx_river < 6.4:
-				col = col.lerp(moss, 0.45)
+				col = col.lerp(bank_stone, wet_t * 0.68)
+			elif dx_river < 6.2:
+				col = col.lerp(dry_lichen, 0.30)
 
 			if vx > 14.0:
-				col = col.darkened(0.28)
-			# Wildness for GroundKit: the trampled camp floor and the wet river bed
-			# stay bare, the open ledge grows grass.
+				col = col.darkened(0.22)
+			# Wildness for GroundKit: the trampled camp floor and stream bed stay bare,
+			# open limestone ledges carry dry late-summer tufts and scree.
 			var wild: float = clampf(1.0 - path_t * 1.35, 0.0, 1.0)
 			if dx_river < 2.6:
 				wild *= 0.15
@@ -278,13 +254,13 @@ func _build_ridge_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	# Overcast morning ledge: cold, greyed alpine grass on the open ground, bare
-	# trodden earth at the camp.
+	# Overcast late-summer morning ledge: dry sun-baked limestone & buff earth,
+	# sparse parched steppe grass on flat open ground.
 	mesh.surface_set_material(0, GroundKit.terrain_material({
-		"grass_color": Color("#5A6150"),
-		"grass_amount": 1.0,
-		"dark_mul": Vector3(0.82, 0.83, 0.87),
-		"light_mul": Vector3(1.0, 1.01, 1.02),
+		"grass_color": Color("#827B58"),
+		"grass_amount": 0.42,
+		"dark_mul": Vector3(0.86, 0.84, 0.80),
+		"light_mul": Vector3(1.06, 1.04, 0.99),
 		"macro_size": 13.0,
 	}))
 	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
@@ -307,21 +283,39 @@ func _build_ridge_terrain() -> void:
 	ground.add_child(body)
 
 
-## Cold alpine grass and thorn cushions on the open ledge, only the odd flower;
-## pebbles and scree along the river and below the cliffs.
+## Dry late-summer steppe grass and thorny cushions across the open limestone ledge;
+## a noticeably greener, denser narrow riparian band along the snowmelt stream banks;
+## fractured pale limestone pebbles and talus scree along the stream and cliff bases.
 func _scatter_ground_life() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1989
-	GroundKit.scatter_tufts(env_root, _ground, rng, 3000, [
-		[GroundKit.Tuft.GRASS, 6.0, Color("#717B5F")],
-		[GroundKit.Tuft.DRY_GRASS, 3.5, Color("#9E977F")],
-		[GroundKit.Tuft.FLOWERS, 0.2, Color("#6F7A58")],
-		[GroundKit.Tuft.THORN, 1.4, Color("#848469")],
+	# 1. Open semi-arid limestone forest-steppe: parched straw-tan, bleached-gold & thorny scrub
+	GroundKit.scatter_tufts(env_root, _ground, rng, 2100, [
+		[GroundKit.Tuft.DRY_GRASS, 6.5, Color("#B8A47A")],
+		[GroundKit.Tuft.DRY_GRASS, 2.5, Color("#C4B28A")],
+		[GroundKit.Tuft.GRASS, 1.4, Color("#6E7554")],
+		[GroundKit.Tuft.THORN, 2.4, Color("#8E886D")],
 	])
-	var near_river := func(x: float, z: float) -> float:
-		return clampf(1.0 - (absf(x + 12.6) - 1.8) / 4.0, 0.0, 1.0)
-	GroundKit.scatter_pebbles(env_root, _ground, rng, 1100, [Color("#8A8C8C"), Color("#6F7377"), Color("#9C9484"), Color("#5E6266")],
-		func(x: float, z: float) -> float: return 0.18 + 0.82 * near_river.call(x, z))
+	# 2. Narrow riparian green band along the snowmelt stream (x = -12.6, banks at 1.9..5.6m)
+	var riparian_band := func(x: float, z: float) -> float:
+		var d: float = absf(x - (-12.6))
+		if d < 1.9 or d > 5.8:
+			return 0.0
+		var t: float = 1.0 - absf(d - 3.4) / 2.4
+		return clampf(t, 0.0, 1.0) * (0.35 + 0.65 * _ground.wild_at(x, z))
+	GroundKit.scatter_tufts(env_root, _ground, rng, 650, [
+		[GroundKit.Tuft.GRASS, 5.2, Color("#64744F")],
+		[GroundKit.Tuft.GRASS, 2.4, Color("#768463")],
+		[GroundKit.Tuft.FLOWERS, 2.2, Color("#7F8A73")], # wild cehter & dusty-lavender stream herbs
+		[GroundKit.Tuft.DRY_GRASS, 1.2, Color("#9F9670")],
+	], riparian_band, Vector2(0.36, 0.58), 0.78, 6, 0.65)
+	var near_river_or_cliff := func(x: float, z: float) -> float:
+		var r: float = clampf(1.0 - (absf(x + 12.6) - 1.8) / 4.0, 0.0, 1.0)
+		var west_talus: float = clampf((-x - 19.0) / 5.0, 0.0, 1.0)
+		var north_talus: float = clampf((-z - 12.0) / 6.0, 0.0, 1.0)
+		return clampf(maxf(r, maxf(west_talus, north_talus)), 0.0, 1.0)
+	GroundKit.scatter_pebbles(env_root, _ground, rng, 1500, [Color("#CFC6B6"), Color("#BEB3A0"), Color("#C7B599"), Color("#A59987")],
+		func(x: float, z: float) -> float: return 0.22 + 0.78 * near_river_or_cliff.call(x, z))
 
 
 func _build_ridge_boundaries() -> void:
@@ -391,26 +385,6 @@ func _build_ridge_boundaries() -> void:
 		cs.rotation.z = ang
 		deck_body.add_child(cs)
 	env_root.add_child(deck_body)
-
-
-func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, sc: Vector3 = Vector3.ONE, blocker: Vector3 = Vector3.ZERO) -> Node3D:
-	var inst := packed.instantiate() as Node3D
-	inst.position = pos
-	inst.rotation_degrees.y = rot_deg_y
-	inst.scale = sc
-	env_root.add_child(inst)
-	if blocker != Vector3.ZERO:
-		var sb := StaticBody3D.new()
-		sb.collision_layer = 4
-		sb.collision_mask = 0
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = blocker
-		cs.shape = box
-		cs.position = Vector3(0.0, blocker.y * 0.5, 0.0)
-		sb.add_child(cs)
-		inst.add_child(sb)
-	return inst
 
 
 func _build_camp_and_environment() -> void:
@@ -483,6 +457,29 @@ func _build_camp_and_environment() -> void:
 
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
 	_firewood_prop = _place_prop(FIREWOOD_SCENE, wood_pos, 26.0, Vector3(1.15, 1.15, 1.15))
+
+	# Fallen dry oak deadwood collecting naturally beneath the northern berû oaks & rock overhangs
+	var deadwood_spots: Array[Dictionary] = [
+		{"pos": Vector3(-2.6, ridge_y(-2.6, -12.1), -12.1), "rot": 18.0,  "sc": Vector3(0.95, 0.95, 0.95)},
+		{"pos": Vector3(4.8, ridge_y(4.8, -12.2), -12.2),   "rot": -64.0, "sc": Vector3(1.05, 1.0, 1.05)},
+		{"pos": Vector3(-5.2, ridge_y(-5.2, -14.2), -14.2), "rot": 112.0, "sc": Vector3(0.90, 0.90, 0.90)},
+		{"pos": Vector3(-21.8, ridge_y(-21.8, 5.6), 5.6),   "rot": -28.0, "sc": Vector3(0.92, 0.92, 0.92)},
+	]
+	for dw in deadwood_spots:
+		_place_prop(DEADWOOD_SCENE, dw["pos"], dw["rot"], dw["sc"])
+
+	# Speckled forest-steppe secondary flora: wild pistachio scrub & hardy ledge juniper on rocky rims
+	var steppe_scrub: Array[Dictionary] = [
+		{"scene": PISTACHIO_SCENE, "pos": Vector3(8.8, ridge_y(8.8, -9.8), -9.8),     "rot": 22.0,  "sc": Vector3(0.92, 0.92, 0.92)},
+		{"scene": PISTACHIO_SCENE, "pos": Vector3(-7.6, ridge_y(-7.6, -11.2), -11.2), "rot": -55.0, "sc": Vector3(0.88, 0.88, 0.88)},
+		{"scene": PISTACHIO_SCENE, "pos": Vector3(-21.6, ridge_y(-21.6, -1.8), -1.8), "rot": 110.0, "sc": Vector3(0.96, 0.92, 0.96)},
+		{"scene": JUNIPER_SCENE,   "pos": Vector3(10.4, ridge_y(10.4, 4.6), 4.6),     "rot": -85.0, "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": JUNIPER_SCENE,   "pos": Vector3(9.8, ridge_y(9.8, -11.4), -11.4),   "rot": 35.0,  "sc": Vector3(1.0, 1.0, 1.0)},
+		{"scene": JUNIPER_SCENE,   "pos": Vector3(-22.0, ridge_y(-22.0, 2.2), 2.2),   "rot": 145.0, "sc": Vector3(0.90, 0.90, 0.90)},
+	]
+	for ss in steppe_scrub:
+		var ss_inst: Node3D = _place_prop(ss["scene"], ss["pos"], ss["rot"], ss["sc"])
+		_sway_nodes.append(ss_inst)
 
 	# --- Stepped Limestone Rocks & Windbreak Wall ---
 	var rock_spots: Array[Dictionary] = [
@@ -588,7 +585,7 @@ func _build_cozy_ridge_details() -> void:
 		var t_inst: Node3D = _place_prop(f_scene, Vector3(pt.x, ridge_y(pt.x, pt.y), pt.y), float(i * 41), Vector3(s, s, s))
 		_sway_nodes.append(t_inst)
 
-	# Only a couple of late flowers, tucked against rock and water.
+	# Sparse dry mountain thistles tucked against shaded stream rocks.
 	var flower_pts: Array[Vector2] = [
 		Vector2(-7.8, -5.2), Vector2(-1.2, -10.4),
 	]
@@ -600,8 +597,8 @@ func _build_cozy_ridge_details() -> void:
 
 	# Handcrafted limestone stepping stones connecting the camp landmarks
 	var step_mat := StandardMaterial3D.new()
-	step_mat.albedo_color = Color("#8E918F")
-	step_mat.roughness = 0.90
+	step_mat.albedo_color = Color("#CBC1B0")
+	step_mat.roughness = 0.96
 	OrganicFX.apply_ground_detail(step_mat, 0.06)
 	var paths: Array[Array] = [
 		[Vector2(-0.6, 7.2), Vector2(-2.2, 5.5), Vector2(-3.8, 4.2)], # Entry -> Daye shelter
@@ -799,28 +796,25 @@ func _build_mountain_river() -> void:
 
 
 func _build_zagros_mountains() -> void:
-	# Monumental layered Zagros limestone peaks & canyon cliffs rising into alpine mist!
+	# Continuous parallel folded Zagros anticlinal ridges & stepped limestone plateaus
+	# framing an open, wide mountain valley (Amedi / Barzan / Rawanduz geology).
 	var formations: Array[Dictionary] = [
-		# Steep cliff wall rising immediately west of the rushing river (matches Act I Concept Art!)
-		# Their flat moss apron is hidden ("no_apron"): it would cut across the walkable
-		# west terrace as a smooth green ramp; the terrain's own slope meets the rock instead.
-		{"scene": CLIFF_WALL, "pos": Vector3(-34.0, 2.0, -14.0),  "rot": 84.0,   "sc": Vector3(1.9, 2.5, 1.7), "no_apron": true},
-		{"scene": CLIFF_WALL, "pos": Vector3(-32.0, 0.0, 12.0),   "rot": 92.0,   "sc": Vector3(1.6, 2.0, 1.5), "no_apron": true},
-		# Towering central & northern Zagros limestone massifs behind the camp
-		{"scene": MTN_PEAK,   "pos": Vector3(-16.0, 2.0, -68.0),  "rot": 14.0,   "sc": Vector3(2.3, 2.7, 2.0)},
-		{"scene": MTN_PEAK,   "pos": Vector3(18.0, 0.0, -76.0),   "rot": -18.0,  "sc": Vector3(2.6, 3.0, 2.2)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-56.0, 4.0, -56.0),  "rot": 44.0,   "sc": Vector3(2.4, 2.8, 2.1)},
-		# Distant far-horizon alpine giants receding into pale mist
-		{"scene": MTN_PEAK,   "pos": Vector3(-4.0, 4.0, -138.0),  "rot": -8.0,   "sc": Vector3(3.6, 4.0, 3.0)},
-		{"scene": MTN_PEAK,   "pos": Vector3(72.0, -6.0, -118.0), "rot": -32.0,  "sc": Vector3(3.2, 3.5, 2.6)},
-		# Opposite canyon cliff wall rising across the misty eastern valley beyond Mam Rostem
-		{"scene": CLIFF_WALL, "pos": Vector3(58.0, -16.0, -24.0), "rot": -88.0,  "sc": Vector3(2.4, 2.8, 2.0)},
-		{"scene": CLIFF_WALL, "pos": Vector3(62.0, -18.0, 10.0),  "rot": -96.0,  "sc": Vector3(2.2, 2.6, 1.9)},
+		# Layered sedimentary limestone escarpment rising west of the mountain stream
+		{"scene": CLIFF_WALL, "pos": Vector3(-36.0, 1.5, -14.0),  "rot": 84.0,   "sc": Vector3(1.9, 1.7, 1.5)},
+		{"scene": CLIFF_WALL, "pos": Vector3(-34.0, 0.0, 14.0),   "rot": 92.0,   "sc": Vector3(1.7, 1.5, 1.4)},
+		# Broad parallel folded limestone ridges & terraced plateaus behind the camp
+		{"scene": MTN_PEAK,   "pos": Vector3(-22.0, 1.5, -72.0),  "rot": 12.0,   "sc": Vector3(2.2, 2.0, 1.8)},
+		{"scene": MTN_PEAK,   "pos": Vector3(26.0, -1.0, -82.0),  "rot": -14.0,  "sc": Vector3(2.4, 2.1, 1.9)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-64.0, 3.0, -56.0),  "rot": 38.0,   "sc": Vector3(2.1, 1.9, 1.8)},
+		# Distant parallel Zagros fold ranges receding across the wide valley into pale mist
+		{"scene": MTN_PEAK,   "pos": Vector3(-4.0, 3.0, -144.0),  "rot": -6.0,   "sc": Vector3(3.2, 2.6, 2.4)},
+		{"scene": MTN_PEAK,   "pos": Vector3(78.0, -6.0, -124.0), "rot": -24.0,  "sc": Vector3(2.9, 2.4, 2.2)},
+		# Opposite stepped limestone escarpment across the open eastern valley beyond Mam Rostem
+		{"scene": CLIFF_WALL, "pos": Vector3(64.0, -15.0, -24.0), "rot": -88.0,  "sc": Vector3(2.3, 1.9, 1.7)},
+		{"scene": CLIFF_WALL, "pos": Vector3(68.0, -17.0, 12.0),  "rot": -94.0,  "sc": Vector3(2.2, 1.8, 1.6)},
 	]
 	for fm in formations:
-		var inst: Node3D = _place_prop(fm["scene"], fm["pos"], fm["rot"], fm["sc"])
-		if fm.get("no_apron", false):
-			_hide_surfaces_with_material(inst, "Mat_ZagrosAlpineMoss")
+		_place_prop(fm["scene"], fm["pos"], fm["rot"], fm["sc"])
 
 
 ## Makes every surface using the named material invisible (alpha-scissor discard, so
@@ -846,35 +840,6 @@ func _show_surfaces_with_material(root_node: Node, material_name: String) -> voi
 			var mat := mi.mesh.surface_get_material(i)
 			if mat != null and mat.resource_name == material_name:
 				mi.set_surface_override_material(i, null)
-
-
-func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: String, one_shot: bool, callback: Callable) -> InteractableZone:
-	var zone := INTERACTABLE_SCRIPT.new() as InteractableZone
-	zone.name = zone_name
-	zone.prompt_text = prompt
-	zone.one_shot = one_shot
-	zone.collision_layer = 8
-	zone.collision_mask = 0
-	zone.position = pos
-	var cs := CollisionShape3D.new()
-	var sph := SphereShape3D.new()
-	sph.radius = radius
-	cs.shape = sph
-	zone.add_child(cs)
-	zone.interacted.connect(callback)
-	interactables_root.add_child(zone)
-	return zone
-
-
-func _attach_npc_animator(npc_node: Node3D, style: String) -> HumanoidAnimator:
-	var anim := HumanoidAnimator.new()
-	anim.name = "NpcAnimator"
-	anim.npc_idle_style = style
-	npc_node.add_child(anim)
-	anim.bind_to_model(npc_node)
-	anim.set_look_target(avin)
-	_npc_animators.append(anim)
-	return anim
 
 
 func _build_npcs_and_interactables() -> void:
@@ -950,27 +915,15 @@ func _build_npcs_and_interactables() -> void:
 
 
 func _process(delta: float) -> void:
-	_ember_time += delta
+	_env_time += delta
 	if _dying_ember_light != null and _dying_ember_light.visible:
-		_dying_ember_light.light_energy = 0.65 + 0.25 * sin(_ember_time * 4.5)
-	for anim in _npc_animators:
-		anim.update_npc_idle(delta)
-	# Gentle alpine breeze swaying beru oaks, tufts, and wildflowers
-	for i in range(_sway_nodes.size()):
-		var n: Node3D = _sway_nodes[i]
-		if is_instance_valid(n):
-			n.rotation.z = sin(_ember_time * 1.35 + float(i) * 0.65) * 0.022
+		_dying_ember_light.light_energy = 0.65 + 0.25 * sin(_env_time * 4.5)
+	_update_npc_idles(delta)
+	_update_foliage_sway(_env_time, 1.35, 0.65, 0.022)
 
 
 func _on_opening_card_finished() -> void:
 	dialogue_box.start_dialogue("ridge_opening")
-
-
-func _on_nearest_interactable_changed(interactable: Node) -> void:
-	if interactable != null and interactable.has_method("get_prompt_text"):
-		hud.show_interact_prompt(String(interactable.call("get_prompt_text")))
-	else:
-		hud.hide_interact_prompt()
 
 
 func _on_interact_daye() -> void:

@@ -1,0 +1,406 @@
+extends Node
+
+## Automated headless smoke & narrative test suite for "no friends but the mountains".
+## Run with:
+##   Godot_v4.7.2-stable_win64_console.exe --headless --path . res://tools/run_tests.tscn -- --no-save
+
+var _failures: Array[String] = []
+var _checks: int = 0
+
+
+func _ready() -> void:
+	if not GameState.saving_disabled:
+		push_error("Run automated tests with `-- --no-save` so real player saves are never touched.")
+		get_tree().quit(1)
+		return
+	Engine.time_scale = 16.0
+	_run_all.call_deferred()
+
+
+func _assert(cond: bool, msg: String) -> void:
+	_checks += 1
+	if not cond:
+		_failures.append(msg)
+		push_error("FAIL: " + msg)
+
+
+func _run_all() -> void:
+	print("=== Automated Test Suite: no friends but the mountains ===")
+	_test_dialogue_integrity()
+	await _test_prologue_flow()
+	await _test_chapter1_flow()
+	await _test_chapter2_flow()
+	await _test_save_load_roundtrip()
+
+	Engine.time_scale = 1.0
+	if _failures.is_empty():
+		print("PASS: All %d assertions passed." % _checks)
+		get_tree().quit(0)
+	else:
+		print("FAIL: %d/%d assertions failed:" % [_failures.size(), _checks])
+		for f in _failures:
+			print("  - " + f)
+		get_tree().quit(1)
+
+
+func _load_chapter(scene_path: String) -> Node:
+	var packed := load(scene_path) as PackedScene
+	_assert(packed != null, "Failed to load scene: " + scene_path)
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	add_child(inst)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return inst
+
+
+func _unload_chapter(node: Node) -> void:
+	if is_instance_valid(node):
+		node.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _wait_until(pred: Callable, timeout_real_sec: float = 4.0) -> bool:
+	var start_ms: int = Time.get_ticks_msec()
+	while not bool(pred.call()):
+		if float(Time.get_ticks_msec() - start_ms) / 1000.0 > timeout_real_sec:
+			return false
+		await get_tree().process_frame
+	return true
+
+
+func _finish_dialogue(dlg: DialogueController, choices: Array[int] = []) -> void:
+	var ok := await _wait_until(func() -> bool: return dlg._is_open, 2.0)
+	if not ok:
+		return
+	var choice_cursor: int = 0
+	var guard: int = 0
+	while dlg._is_open and guard < 60:
+		guard += 1
+		if dlg._showing_choices:
+			var idx: int = choices[choice_cursor] if choice_cursor < choices.size() else 0
+			choice_cursor += 1
+			dlg._pick_choice(idx)
+		else:
+			dlg._body_label.visible_characters = -1
+			dlg._on_line_fully_revealed()
+			if not dlg._showing_choices:
+				dlg._line_index += 1
+				dlg._show_current_line()
+		await get_tree().process_frame
+
+
+# ------------------------------------------------------------------
+# 0. Static dialogue ID & condition integrity
+# ------------------------------------------------------------------
+func _test_dialogue_integrity() -> void:
+	print("[0] Checking dialogue JSONs, conditions, and script references...")
+	var chapter_pairs: Array[Dictionary] = [
+		{"json": "res://dialogue/prologue.json", "script": "res://scripts/prologue/prologue_controller.gd"},
+		{"json": "res://dialogue/chapter1.json", "script": "res://scripts/chapter1/chapter1_controller.gd"},
+		{"json": "res://dialogue/chapter2.json", "script": "res://scripts/chapter2/chapter2_controller.gd"},
+	]
+	var re := RegEx.new()
+	re.compile("start_dialogue\\(\"([a-zA-Z0-9_]+)\"\\)")
+
+	for pair in chapter_pairs:
+		var json_path: String = pair["json"]
+		var raw: String = FileAccess.get_file_as_string(json_path)
+		var parsed: Variant = JSON.parse_string(raw)
+		_assert(parsed is Dictionary, "Valid JSON dictionary: " + json_path)
+		if not (parsed is Dictionary):
+			continue
+		var data: Dictionary = parsed
+		for node_id: String in data.keys():
+			var entry: Dictionary = data[node_id]
+			var follow: String = String(entry.get("next", ""))
+			if follow != "":
+				_assert(data.has(follow), "%s:%s -> missing 'next' node '%s'" % [json_path, node_id, follow])
+			for line in entry.get("lines", []):
+				if line is Dictionary:
+					_check_condition(String(line.get("if", "")), "%s:%s" % [json_path, node_id])
+			for ch in entry.get("choices", []):
+				if ch is Dictionary:
+					_check_condition(String(ch.get("if", "")), "%s:%s" % [json_path, node_id])
+					var ch_next: String = String(ch.get("next", ""))
+					if ch_next != "":
+						_assert(data.has(ch_next), "%s:%s choice -> missing 'next' node '%s'" % [json_path, node_id, ch_next])
+
+		var src: String = FileAccess.get_file_as_string(pair["script"])
+		for m in re.search_all(src):
+			var target_id: String = m.get_string(1)
+			_assert(data.has(target_id), "%s calls missing dialogue node '%s'" % [pair["script"], target_id])
+
+	var intro_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dialogue/intro.json"))
+	_assert(intro_parsed is Dictionary and (intro_parsed as Dictionary).get("pages", []).size() >= 5, "intro.json has pages")
+
+
+func _check_condition(cond: String, where: String) -> void:
+	cond = cond.strip_edges()
+	if cond == "":
+		return
+	if cond.begins_with("has:"):
+		var item_id: String = cond.substr(4)
+		_assert(GameState.ITEM_CATALOG.has(item_id), "%s unknown item in condition '%s'" % [where, cond])
+		return
+	var flag_name: String = cond
+	if flag_name.begins_with("!"):
+		flag_name = flag_name.substr(1)
+	var neq: int = flag_name.find("!=")
+	if neq > 0:
+		flag_name = flag_name.substr(0, neq)
+	else:
+		var eq: int = flag_name.find("=")
+		if eq > 0:
+			flag_name = flag_name.substr(0, eq)
+	_assert(GameState.STORY_FLAGS.has(flag_name), "%s unknown flag in condition '%s'" % [where, cond])
+
+
+# ------------------------------------------------------------------
+# 1. Prologue end-to-end
+# ------------------------------------------------------------------
+func _test_prologue_flow() -> void:
+	print("[1] Running Prologue end-to-end...")
+	var p := await _load_chapter("res://scenes/prologue/Prologue.tscn") as PrologueController
+	if p == null:
+		return
+
+	# Wait for opening card to finish and opening dialogue to appear
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	await _finish_dialogue(p.dialogue_box)
+	_assert(not GameState.is_dialogue_active, "Prologue opening dialogue closed")
+
+	# Doorstep interaction -> pick kelîm (index 0)
+	p._doorstep_zone.trigger_interact()
+	await _finish_dialogue(p.dialogue_box, [0])
+	_assert(GameState.prologue_choice == "kelim", "Prologue choice recorded as kelim")
+	_assert(GameState.has_item("kelim"), "Kelîm added to inventory")
+	_assert(not p._doorstep_zone.available, "Doorstep zone disabled after taking kelîm")
+
+	# Alley collapse behind Avîn
+	p._close_the_way_back(false)
+	_assert(p._way_back_closed, "Prologue alley closed behind Avîn")
+
+	# Dapîr Gulê plea & escort
+	p._on_grandmother_plea()
+	await _finish_dialogue(p.dialogue_box)
+	await _wait_until(func() -> bool: return GameState.prologue_escort == "escorting", 2.0)
+	_assert(GameState.prologue_escort == "escorting", "Dapîr Gulê escort started")
+
+	# Farewell below the crest
+	p._part_from_grandmother()
+	await _finish_dialogue(p.dialogue_box)
+	_assert(GameState.prologue_escort == "done", "Dapîr Gulê escort completed")
+
+	# Mountain pass exit -> end card
+	p._begin_cinematic_pass_exit()
+	await _finish_dialogue(p.dialogue_box)
+	await _wait_until(func() -> bool: return p.chapter_transition._end_mode == "prologue_end", 3.0)
+	_assert(GameState.prologue_completed, "Prologue completed flag set")
+	_assert(p.chapter_transition._end_mode == "prologue_end", "Prologue end card reached")
+
+	await _unload_chapter(p)
+
+
+# ------------------------------------------------------------------
+# 2. Chapter I end-to-end
+# ------------------------------------------------------------------
+func _test_chapter1_flow() -> void:
+	print("[2] Running Chapter I end-to-end...")
+	GameState.prologue_choice = "kelim"
+	var c1 := await _load_chapter("res://scenes/chapter1/Chapter1.tscn") as Chapter1Controller
+	if c1 == null:
+		return
+
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	await _finish_dialogue(c1.dialogue_box)
+
+	# Dayê first talk
+	c1._daye_zone.trigger_interact()
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.talked_to_daye, "Chapter I: talked_to_daye set")
+
+	# Dapîr Gulê (sets Hêvî's promise flag)
+	c1._gule_zone.trigger_interact()
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.talked_to_gule, "Chapter I: talked_to_gule set")
+
+	# Bapîr Hesen
+	c1._hesen_zone.trigger_interact()
+	await _finish_dialogue(c1.dialogue_box, [0])
+	_assert(GameState.talked_to_hesen, "Chapter I: talked_to_hesen set")
+
+	# Gather firewood, cehter, tizbî, water
+	c1._firewood_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.has_wood, 2.0)
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.has_wood and GameState.has_item("firewood"), "Chapter I: firewood gathered")
+
+	c1._cehter_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.has_thyme, 2.0)
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.has_thyme and GameState.has_item("cehter_thyme"), "Chapter I: cehter gathered")
+
+	c1._tizbi_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.has_tizbi, 2.0)
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.has_tizbi and GameState.has_item("tizbi"), "Chapter I: tizbî found")
+
+	c1._stream_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.has_water, 2.0)
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.has_water and GameState.has_item("cold_water"), "Chapter I: stream water collected")
+
+	# Return to Xaltîka Şîrîn -> fire restored + bread + tea
+	c1._sirin_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.fire_restored, 2.0)
+	await _finish_dialogue(c1.dialogue_box)
+	_assert(GameState.fire_restored, "Chapter I: campfire restored")
+	_assert(GameState.has_bread and GameState.has_tea, "Chapter I: bread and mountain tea received")
+
+	# Bring bread & tea to Dayê -> chains into daye_father -> pick silence (index 1)
+	c1._daye_zone.trigger_interact()
+	await _finish_dialogue(c1.dialogue_box, [1])
+	_assert(GameState.daye_fed, "Chapter I: daye_fed set")
+	_assert(GameState.father_answer == "silence", "Chapter I: father_answer recorded as silence")
+	_assert(GameState.ridge_dusk_alert, "Chapter I: dusk alert triggered after father talk")
+
+	# Mam Rostem dusk warning -> end card
+	c1._rostem_zone.trigger_interact()
+	await _finish_dialogue(c1.dialogue_box, [0])
+	await _wait_until(func() -> bool: return c1.chapter_transition._end_mode == "chapter1_end", 3.0)
+	_assert(GameState.chapter1_completed, "Chapter I: chapter1_completed flag set")
+	_assert(c1.chapter_transition._end_mode == "chapter1_end", "Chapter I: end card reached")
+
+	await _unload_chapter(c1)
+
+
+# ------------------------------------------------------------------
+# 3. Chapter II end-to-end
+# ------------------------------------------------------------------
+func _test_chapter2_flow() -> void:
+	print("[3] Running Chapter II end-to-end...")
+	# Carry over kelîm, tizbî, talked_to_gule, father_answer="silence" from Chapter I
+	var c2 := await _load_chapter("res://scenes/chapter2/Chapter2.tscn") as Chapter2Controller
+	if c2 == null:
+		return
+
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(GameState.has_item("cira_lamp"), "Chapter II: cira_lamp in inventory")
+
+	# Rock step with Dayê
+	c2._begin_daye_step()
+	await _wait_until(func() -> bool: return c2.dialogue_box._is_open, 2.0)
+	await _finish_dialogue(c2.dialogue_box)
+	await _wait_until(func() -> bool: return GameState.helped_daye_trail, 2.0)
+	_assert(GameState.helped_daye_trail, "Chapter II: helped_daye_trail set")
+
+	# Mam Rostem scout
+	c2._rostem_scout_zone.trigger_interact()
+	await _finish_dialogue(c2.dialogue_box)
+
+	# Cairn memory
+	c2._cairn_zone.trigger_interact()
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(GameState.found_cairn, "Chapter II: found_cairn set")
+
+	# Seat Dayê in cave & light cave hearth
+	c2._seat_daye_in_cave()
+	_assert(GameState.daye_in_cave, "Chapter II: daye_in_cave set")
+	c2._cave_hearth_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.cave_fire_lit, 2.0)
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(GameState.cave_fire_lit, "Chapter II: cave_fire_lit set")
+
+	# Sit with Xaltîka Şîrîn (hands over tizbî)
+	c2._sirin_cave_zone.trigger_interact()
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(GameState.sat_with_sirin_cave and GameState.gave_tizbi, "Chapter II: tizbî given to Şîrîn")
+	_assert(not GameState.has_item("tizbi"), "Chapter II: tizbî removed from inventory")
+
+	# Sit with Dapîr Gulê
+	c2._gule_cave_zone.trigger_interact()
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(GameState.visited_gule_cave, "Chapter II: visited_gule_cave set")
+
+	# Lay Dayê's kelîm over Azad
+	_assert(c2._azad_zone.available, "Chapter II: Azad zone available for kelîm")
+	c2._azad_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.gave_kelim, 2.0)
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(GameState.gave_kelim, "Chapter II: gave_kelim set")
+	_assert(not GameState.has_item("kelim"), "Chapter II: kelîm removed from inventory")
+
+	# Cave council -> wait_neighbors (index 1) -> Act I end card
+	c2._rostem_cave_zone.trigger_interact()
+	await _finish_dialogue(c2.dialogue_box, [1])
+	await _wait_until(func() -> bool: return c2.chapter_transition._end_mode == "chapter2_end", 3.0)
+	_assert(GameState.chapter2_choice == "wait_neighbors", "Chapter II: council choice recorded")
+	_assert(GameState.chapter2_completed, "Chapter II: chapter2_completed set")
+	_assert(c2.chapter_transition._end_mode == "chapter2_end", "Chapter II: end card reached")
+
+	await _unload_chapter(c2)
+
+
+# ------------------------------------------------------------------
+# 4. Save / Load round-trip (in-memory JSON, never touches user://savegame.json)
+# ------------------------------------------------------------------
+func _test_save_load_roundtrip() -> void:
+	print("[4] Running Save/Load round-trip (v2 & v1 compatibility)...")
+
+	# Set up mid-Chapter I state and serialize through JSON
+	GameState.reset_prologue()
+	GameState.prologue_choice = "photograph"
+	GameState.start_chapter1_state()
+	GameState.talked_to_daye = true
+	GameState.has_wood = true
+	GameState.fire_restored = true
+	GameState.has_tizbi = true
+	GameState.add_item("tizbi")
+	GameState.add_item("nane_tiri")
+	GameState.set_objective("Test round-trip objective")
+
+	var saved_pos := Vector3(-1.0, 0.5, 5.5)
+	var payload := GameState.build_save_payload(saved_pos, 1.25)
+	var raw_json: String = JSON.stringify(payload)
+	var parsed: Dictionary = JSON.parse_string(raw_json)
+
+	# Wipe state completely, then restore via apply_save_payload + reload Chapter1
+	GameState.reset_prologue()
+	_assert(not GameState.fire_restored and not GameState.has_item("tizbi"), "State wiped before restore")
+	var target_scene: String = GameState.apply_save_payload(parsed)
+	_assert(target_scene == "res://scenes/chapter1/Chapter1.tscn", "Round-trip targets Chapter1.tscn")
+
+	var c1 := await _load_chapter(target_scene) as Chapter1Controller
+	if c1 != null:
+		_assert(GameState.prologue_choice == "photograph", "Restore preserved prologue_choice")
+		_assert(GameState.fire_restored and GameState.has_tizbi, "Restore preserved Chapter I flags")
+		_assert(GameState.has_item("tizbi") and GameState.has_item("photograph"), "Restore preserved inventory")
+		_assert(GameState.current_objective == "Test round-trip objective", "Restore preserved objective")
+		_assert(not c1._firewood_zone.available and not c1._tizbi_zone.available, "Restore disabled collected zones")
+		_assert(absf(c1.avin.global_position.x - saved_pos.x) < 0.05, "Restore preserved player X")
+		_assert(absf(c1.avin.global_position.z - saved_pos.z) < 0.05, "Restore preserved player Z")
+		await _unload_chapter(c1)
+
+	# Verify Version 1 legacy save compatibility (flags at top level)
+	var v1_payload: Dictionary = {
+		"version": 1,
+		"chapter": "chapter2",
+		"player_pos": [0.0, 9.6, -55.0],
+		"player_yaw": 0.4,
+		"prologue_choice": "nothing",
+		"found_cairn": true,
+		"inventory": ["cira_lamp"],
+		"current_objective": "Legacy v1 objective",
+	}
+	var v1_scene: String = GameState.apply_save_payload(v1_payload)
+	_assert(v1_scene == "res://scenes/chapter2/Chapter2.tscn", "v1 save targets Chapter2.tscn")
+	var c2 := await _load_chapter(v1_scene) as Chapter2Controller
+	if c2 != null:
+		_assert(GameState.found_cairn, "v1 save restored found_cairn")
+		_assert(GameState.helped_daye_trail and GameState.daye_in_cave, "v1 save inferred trail & cave state from z")
+		_assert(not c2._cairn_zone.available, "v1 save disabled cairn zone")
+		await _unload_chapter(c2)

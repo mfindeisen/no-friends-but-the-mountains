@@ -1,4 +1,4 @@
-extends Node3D
+extends ChapterBase
 class_name PrologueController
 
 ## Act 0 — Prologue: The Village (1988)
@@ -8,7 +8,9 @@ class_name PrologueController
 
 const HOUSE_EYWAN: PackedScene = preload("res://assets/models/kurdish_house.glb")
 const HOUSE_TOWER: PackedScene = preload("res://assets/models/kurdish_house_stone_tower.glb")
+const HOUSE_TOWER_BURNED: PackedScene = preload("res://assets/models/kurdish_house_stone_tower_burned.glb")
 const HOUSE_HUT: PackedScene = preload("res://assets/models/kurdish_house_low_hut.glb")
+const HOUSE_HUT_BURNED: PackedScene = preload("res://assets/models/kurdish_house_low_hut_burned.glb")
 const HOUSE_TERRACE: PackedScene = preload("res://assets/models/kurdish_house_terrace.glb")
 const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
 const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
@@ -32,13 +34,17 @@ const WOODEN_LADDER_SCENE: PackedScene = preload("res://assets/models/kurdish_wo
 const DRIED_POM_SCENE: PackedScene = preload("res://assets/models/dried_pomegranates_peppers.glb")
 const FLEEING_BUNDLES_SCENE: PackedScene = preload("res://assets/models/fleeing_bundles_suitcase.glb")
 const POM_TREE_SCENE: PackedScene = preload("res://assets/models/zagros_pomegranate_tree.glb")
+const POPLAR_SCENE: PackedScene = preload("res://assets/models/zagros_poplar_spindar.glb")
+const WALNUT_SCENE: PackedScene = preload("res://assets/models/zagros_orchard_walnut.glb")
 const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
+const PISTACHIO_SCENE: PackedScene = preload("res://assets/models/zagros_pistachio_scrub.glb")
+const JUNIPER_SCENE: PackedScene = preload("res://assets/models/zagros_juniper_ledge.glb")
+const DEADWOOD_SCENE: PackedScene = preload("res://assets/models/zagros_deadwood_branches.glb")
 const SHRUB_THYME_SCENE: PackedScene = preload("res://assets/models/zagros_shrub_thyme.glb")
 const STONE_RUIN_SCENE: PackedScene = preload("res://assets/models/stone_ruin_arch.glb")
 
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVillager.tscn")
-const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
 
 ## Avîn's pace while she supports Dapîr Gulê (a share of her walking speed).
@@ -53,15 +59,7 @@ const GULE_KIDS: Array[Vector2] = [Vector2(-3.95, -14.75), Vector2(-2.55, -16.35
 ## Below the crest the three go on alone along these points (x, z) and fade out.
 const GULE_CREST: Array[Vector2] = [Vector2(0.1, -48.0), Vector2(0.0, -53.0), Vector2(0.0, -58.0)]
 
-@onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var moon_light: DirectionalLight3D = $MoonLight
-@onready var avin: AvinController = $Avin
-@onready var camera_rig: CameraRig = $CameraRig
-@onready var dialogue_box: DialogueController = $DialogueBox
-@onready var hud: GameHUD = $HUD
-@onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
-@onready var chapter_transition: ChapterTransition = $ChapterTransition
-@onready var env_root: Node3D = $EnvironmentRoot
 @onready var fires_root: Node3D = $FiresRoot
 @onready var villagers_root: Node3D = $VillagersRoot
 @onready var triggers_root: Node3D = $TriggersRoot
@@ -73,14 +71,18 @@ var _doorstep_zone: InteractableZone = null
 var _dialogue_data: Dictionary = {}
 var _rubble_mats: Dictionary = {}
 var _pass_reached: bool = false
-var _sway_nodes: Array[Node3D] = []
-var _env_time: float = 0.0
 var _escort: GrandmotherEscort = null
 ## Caught in the searchlight below the pass: Avîn crouches until the beam moves on.
 var _searchlight: SearchlightSweep = null
 var _hiding_from_beam: bool = false
 var _way_back_closed: bool = false
-var _ground: GroundKit.Grid = null
+## Burning house nodes kept so roof/window fires and the animated roof collapse align
+## directly in each house's local space.
+var _burning_houses: Dictionary = {}
+var _roof_collapsed: bool = false
+var _tower_roof_parts: Dictionary = {}
+var _tower_roof_fire: FireEmitter = null
+var _tower_window_fires: Array[FireEmitter] = []
 
 
 func _ready() -> void:
@@ -105,13 +107,9 @@ func _ready() -> void:
 	_build_story_triggers()
 	WorldStyle.stylize(self)
 
-	avin.set_camera(camera_rig.camera)
-	camera_rig.set_target(avin)
-
-	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
+	_connect_common_signals()
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
-	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter1)
 
@@ -127,15 +125,11 @@ func _ready() -> void:
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:
-	var pos_arr: Variant = saved.get("player_pos", [])
-	if pos_arr is Array and pos_arr.size() >= 3:
-		var px: float = float(pos_arr[0])
-		var pz: float = float(pos_arr[2])
-		var py: float = maxf(float(pos_arr[1]), slope_y(pz) + 0.15)
-		avin.global_position = Vector3(px, py, pz)
-	else:
-		avin.global_position = Vector3(0.0, slope_y(8.0) + 0.15, 8.0)
-	avin.visual_root.rotation.y = float(saved.get("player_yaw", 0.0))
+	_restore_player_transform(
+		saved,
+		Vector3(0.0, slope_y(8.0) + 0.15, 8.0),
+		func(_x: float, z: float) -> float: return slope_y(z)
+	)
 
 	if GameState.prologue_choice == "kelim":
 		if _doorstep_kelim_node != null:
@@ -152,10 +146,9 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	else:
 		avin.set_carrying_kelim(false)
 
-	if GameState.current_objective != "":
-		GameState.set_objective(GameState.current_objective)
-	else:
-		GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+	_restore_objective("Flee uphill through the burning village toward the mountain pass.")
+	if avin.global_position.z < -4.0:
+		_collapse_tower_roof(false)
 	if avin.global_position.z < -10.5:
 		_close_the_way_back(false)
 
@@ -184,10 +177,6 @@ func _restore_escort_state() -> void:
 				_escort = null
 			elif z < -12.8:
 				_on_grandmother_plea.call_deferred()
-
-
-func _on_save_requested() -> void:
-	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, false)
 
 
 static func slope_y(z: float) -> float:
@@ -233,8 +222,9 @@ func _build_terrain() -> void:
 			verts.append(Vector3(vx, vy, vz))
 
 			var pass_t: float = clampf((-vz - 36.0) / 22.0, 0.0, 1.0)
-			var road_col: Color = Color("#3D342E").lerp(Color("#5C6166"), pass_t)
-			var verge_col: Color = Color("#2A2B2E").lerp(Color("#4A4F54"), pass_t)
+			# Sun-baked dry limestone & dusty earth: retains chalky-warm undertone even at night.
+			var road_col: Color = Color("#5A4F44").lerp(Color("#8E8375"), pass_t)
+			var verge_col: Color = Color("#4B443C").lerp(Color("#7A7063"), pass_t)
 			var col_mix: float = clampf((dist_from_road - 2.6) / 4.0, 0.0, 1.0)
 			var col: Color = road_col.lerp(verge_col, col_mix)
 			col.a = col_mix # wildness for GroundKit: trodden alley 0, verges 1
@@ -257,12 +247,12 @@ func _build_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	# Burnt-out village alley: worn dark earth, ash-pale dust, sparse dry grass.
+	# Burnt-out village alley: dry late-summer earth, chalky limestone dust, sparse dry grass.
 	mesh.surface_set_material(0, GroundKit.terrain_material({
-		"grass_color": Color("#3E4030"),
-		"grass_amount": 0.55,
-		"dark_mul": Vector3(0.74, 0.72, 0.76),
-		"light_mul": Vector3(1.14, 1.10, 1.04),
+		"grass_color": Color("#59543D"),
+		"grass_amount": 0.38,
+		"dark_mul": Vector3(0.80, 0.78, 0.75),
+		"light_mul": Vector3(1.12, 1.09, 1.02),
 	}))
 	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
 	_scatter_ground_life()
@@ -291,12 +281,12 @@ func _scatter_ground_life() -> void:
 	rng.seed = 1988
 	var near_alley := func(x: float, z: float) -> float:
 		return clampf(1.0 - (absf(x) - 9.0) / 8.0, 0.0, 1.0)
-	GroundKit.scatter_tufts(env_root, _ground, rng, 2600, [
-		[GroundKit.Tuft.DRY_GRASS, 5.0, Color("#8C7F5C")],
-		[GroundKit.Tuft.GRASS, 3.0, Color("#5E6644")],
-		[GroundKit.Tuft.THORN, 1.5, Color("#6F6A4E")],
+	GroundKit.scatter_tufts(env_root, _ground, rng, 2200, [
+		[GroundKit.Tuft.DRY_GRASS, 6.0, Color("#A4946E")],
+		[GroundKit.Tuft.GRASS, 1.8, Color("#6C6B4B")],
+		[GroundKit.Tuft.THORN, 2.0, Color("#817A5C")],
 	], func(x: float, z: float) -> float: return _ground.wild_at(x, z) * near_alley.call(x, z))
-	GroundKit.scatter_pebbles(env_root, _ground, rng, 900, [Color("#4E4842"), Color("#433E3A"), Color("#5C544A"), Color("#3A3634")],
+	GroundKit.scatter_pebbles(env_root, _ground, rng, 1000, [Color("#9E9282"), Color("#897E70"), Color("#B0A28C"), Color("#786E62")],
 		func(x: float, z: float) -> float: return (0.35 + 0.65 * _ground.wild_at(x, z)) * near_alley.call(x, z))
 
 
@@ -320,32 +310,12 @@ func _build_corridor_boundaries() -> void:
 		env_root.add_child(sb)
 
 
-func _place_prop(packed: PackedScene, pos: Vector3, rot_deg_y: float = 0.0, scale_vec: Vector3 = Vector3.ONE, add_blocker: Vector3 = Vector3.ZERO) -> Node3D:
-	var inst := packed.instantiate() as Node3D
-	inst.position = pos
-	inst.rotation_degrees.y = rot_deg_y
-	inst.scale = scale_vec
-	env_root.add_child(inst)
-	if add_blocker != Vector3.ZERO:
-		var sb := StaticBody3D.new()
-		sb.collision_layer = 4
-		sb.collision_mask = 0
-		var cs := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = add_blocker
-		cs.shape = box
-		cs.position = Vector3(0.0, add_blocker.y * 0.5, 0.0)
-		sb.add_child(cs)
-		inst.add_child(sb)
-	return inst
-
-
 func _build_village_props() -> void:
 	# --- Beat 1: Family Courtyard (z = 10 to 2) ---
 	# Main 2-story Family House with timber eywan veranda & kelim on left
 	_place_prop(HOUSE_EYWAN, Vector3(-6.8, slope_y(4.5), 4.5), -90.0, Vector3.ONE, Vector3(6.0, 4.4, 4.8))
-	# Low single-story dry-stone kox hut with banger roller across courtyard right
-	_place_prop(HOUSE_HUT, Vector3(6.6, slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05), Vector3(4.6, 3.0, 3.6))
+	# Low single-story dry-stone kox hut across courtyard right (already burning & half-collapsed)
+	_burning_houses["courtyard_hut"] = _place_prop(HOUSE_HUT_BURNED, Vector3(6.6, slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05), Vector3(4.6, 3.0, 3.6))
 	# Clay tanur bread oven beside the low hut
 	_place_prop(TANUR_SCENE, Vector3(3.5, slope_y(5.8), 5.8), -25.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
 	# Dry-stone courtyard walls
@@ -366,44 +336,41 @@ func _build_village_props() -> void:
 	_doorstep_light.position = Vector3(-2.9, slope_y(4.3) + 1.4, 4.3)
 	env_root.add_child(_doorstep_light)
 
-	_doorstep_zone = INTERACTABLE_SCRIPT.new() as InteractableZone
-	_doorstep_zone.name = "DoorstepChoiceZone"
-	_doorstep_zone.prompt_text = "Pause at the family doorstep"
 	# Keep available if player walks past and returns, or chooses nothing and changes mind!
-	_doorstep_zone.one_shot = false
-	_doorstep_zone.collision_layer = 8
-	_doorstep_zone.collision_mask = 0
-	_doorstep_zone.position = Vector3(-2.6, slope_y(4.3) + 0.9, 4.3)
-	var dz_shape := CollisionShape3D.new()
-	var dz_sphere := SphereShape3D.new()
-	dz_sphere.radius = 2.65
-	dz_shape.shape = dz_sphere
-	_doorstep_zone.add_child(dz_shape)
-	_doorstep_zone.interacted.connect(_on_doorstep_interacted)
-	triggers_root.add_child(_doorstep_zone)
+	_doorstep_zone = _add_interact_zone(
+		"DoorstepChoiceZone",
+		Vector3(-2.6, slope_y(4.3) + 0.9, 4.3),
+		2.65,
+		"Pause at the family doorstep",
+		false,
+		_on_doorstep_interacted,
+		triggers_root
+	)
 
 	# --- Beat 2: Varied Hawraman Stepped Amphitheater Alley (4 distinct house types!) ---
 	var house_placements: Array[Dictionary] = [
-		# Front corridor terraces (alternating tower, terrace, hut, eywan — zero copy-paste!)
-		{"scene": HOUSE_TOWER,   "pos": Vector3(-7.0, slope_y(-3.8) + 0.4, -3.8),   "rot": -82.0, "sc": Vector3(1.0, 1.0, 1.0),   "blk": Vector3(4.3, 5.4, 4.0)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(7.6, slope_y(-2.8) + 0.5, -2.8),    "rot": 94.0,  "sc": Vector3(0.98, 1.0, 0.98), "blk": Vector3(6.4, 4.8, 4.8)},
+		# Front corridor terraces (burning houses use half-collapsed variants or roof damage)
+		{"key": "alley_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-7.0, slope_y(-3.8) + 0.4, -3.8), "rot": -82.0, "sc": Vector3(1.0, 1.0, 1.0), "blk": Vector3(4.3, 5.4, 4.0)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(7.6, slope_y(-2.8) + 0.5, -2.8), "rot": 94.0, "sc": Vector3(0.98, 1.0, 0.98), "blk": Vector3(6.4, 4.8, 4.8)},
 		{"scene": HOUSE_TERRACE, "pos": Vector3(-7.8, slope_y(-12.5) + 0.6, -12.5), "rot": -94.0, "sc": Vector3(1.02, 1.05, 1.0), "blk": Vector3(6.4, 4.8, 4.8)},
-		{"scene": HOUSE_HUT,     "pos": Vector3(6.8, slope_y(-11.0) + 0.4, -11.0),  "rot": 82.0,  "sc": Vector3(1.08, 1.05, 1.0), "blk": Vector3(4.8, 3.0, 3.8)},
-		{"scene": HOUSE_EYWAN,   "pos": Vector3(-7.6, slope_y(-21.5) + 0.5, -21.5), "rot": -86.0, "sc": Vector3(0.95, 1.02, 0.95),"blk": Vector3(6.0, 4.4, 4.8)},
-		{"scene": HOUSE_TOWER,   "pos": Vector3(7.2, slope_y(-19.5) + 0.5, -19.5),  "rot": 98.0,  "sc": Vector3(1.04, 1.08, 1.04),"blk": Vector3(4.4, 5.6, 4.2)},
-		{"scene": HOUSE_HUT,     "pos": Vector3(-6.8, slope_y(-29.5) + 0.4, -29.5), "rot": -78.0, "sc": Vector3(1.0, 1.0, 1.0),   "blk": Vector3(4.6, 3.0, 3.6)},
+		{"key": "mid_hut", "scene": HOUSE_HUT_BURNED, "pos": Vector3(6.8, slope_y(-11.0) + 0.4, -11.0), "rot": 82.0, "sc": Vector3(1.08, 1.05, 1.0), "blk": Vector3(4.8, 3.0, 3.8)},
+		{"key": "upper_eywan", "scene": HOUSE_EYWAN, "pos": Vector3(-7.6, slope_y(-21.5) + 0.5, -21.5), "rot": -86.0, "sc": Vector3(0.95, 1.02, 0.95), "blk": Vector3(6.0, 4.4, 4.8)},
+		{"scene": HOUSE_TOWER, "pos": Vector3(7.2, slope_y(-19.5) + 0.5, -19.5), "rot": 98.0, "sc": Vector3(1.04, 1.08, 1.04), "blk": Vector3(4.4, 5.6, 4.2)},
+		{"scene": HOUSE_HUT, "pos": Vector3(-6.8, slope_y(-29.5) + 0.4, -29.5), "rot": -78.0, "sc": Vector3(1.0, 1.0, 1.0), "blk": Vector3(4.6, 3.0, 3.6)},
 
 		# Second & third stacked Hawraman hillside amphitheater tiers (roof of lower = terrace of upper!)
-		{"scene": HOUSE_EYWAN,   "pos": Vector3(-13.8, slope_y(-1.0) + 3.6, -1.0),  "rot": -85.0, "sc": Vector3(1.0, 1.05, 1.0),  "blk": Vector3.ZERO},
-		{"scene": HOUSE_TOWER,   "pos": Vector3(-14.2, slope_y(-10.0) + 4.0, -10.0),"rot": -92.0, "sc": Vector3(1.05, 1.1, 1.05), "blk": Vector3.ZERO},
-		{"scene": HOUSE_HUT,     "pos": Vector3(-13.5, slope_y(-18.5) + 3.8, -18.5),"rot": -80.0, "sc": Vector3(1.1, 1.05, 1.1),  "blk": Vector3.ZERO},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(14.0, slope_y(-7.5) + 3.7, -7.5),   "rot": 96.0,  "sc": Vector3(1.05, 1.05, 1.05),"blk": Vector3.ZERO},
-		{"scene": HOUSE_EYWAN,   "pos": Vector3(14.5, slope_y(-17.0) + 4.1, -17.0), "rot": 88.0,  "sc": Vector3(1.0, 1.0, 1.0),   "blk": Vector3.ZERO},
-		{"scene": HOUSE_TOWER,   "pos": Vector3(-20.5, slope_y(-13.0) + 7.2, -13.0),"rot": -84.0, "sc": Vector3(1.1, 1.15, 1.1),  "blk": Vector3.ZERO},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(20.5, slope_y(-12.5) + 7.0, -12.5), "rot": 92.0,  "sc": Vector3(1.08, 1.1, 1.08), "blk": Vector3.ZERO},
+		{"scene": HOUSE_EYWAN, "pos": Vector3(-13.8, slope_y(-1.0) + 3.6, -1.0), "rot": -85.0, "sc": Vector3(1.0, 1.05, 1.0), "blk": Vector3.ZERO},
+		{"key": "hill_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-14.2, slope_y(-10.0) + 4.0, -10.0), "rot": -92.0, "sc": Vector3(1.05, 1.1, 1.05), "blk": Vector3.ZERO},
+		{"scene": HOUSE_HUT, "pos": Vector3(-13.5, slope_y(-18.5) + 3.8, -18.5), "rot": -80.0, "sc": Vector3(1.1, 1.05, 1.1), "blk": Vector3.ZERO},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(14.0, slope_y(-7.5) + 3.7, -7.5), "rot": 96.0, "sc": Vector3(1.05, 1.05, 1.05), "blk": Vector3.ZERO},
+		{"scene": HOUSE_EYWAN, "pos": Vector3(14.5, slope_y(-17.0) + 4.1, -17.0), "rot": 88.0, "sc": Vector3(1.0, 1.0, 1.0), "blk": Vector3.ZERO},
+		{"scene": HOUSE_TOWER, "pos": Vector3(-20.5, slope_y(-13.0) + 7.2, -13.0), "rot": -84.0, "sc": Vector3(1.1, 1.15, 1.1), "blk": Vector3.ZERO},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(20.5, slope_y(-12.5) + 7.0, -12.5), "rot": 92.0, "sc": Vector3(1.08, 1.1, 1.08), "blk": Vector3.ZERO},
 	]
 	for hp in house_placements:
-		_place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"], hp["blk"])
+		var inst: Node3D = _place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"], hp["blk"])
+		if hp.has("key"):
+			_burning_houses[String(hp["key"])] = inst
 
 	for z_wall in [-0.5, -8.5, -17.5, -25.0, -33.0]:
 		_place_prop(WALL_SCENE, Vector3(-4.5, slope_y(z_wall), z_wall), 90.0)
@@ -458,14 +425,25 @@ func _build_cozy_village_details() -> void:
 	_sway_nodes.append(pom_courtyard)
 
 	# 2. Hanging woven Kurdish kelîm rugs draped over village balconies & walls
-	_place_prop(HANGING_KELIM_SCENE, Vector3(-3.92, slope_y(4.5) + 1.55, 4.5), 90.0, Vector3(1.05, 1.05, 1.05))
-	_place_prop(HANGING_KELIM_SCENE, Vector3(4.45, slope_y(-2.8) + 1.45, -2.8), -86.0, Vector3(1.0, 1.0, 1.0))
-	_place_prop(HANGING_KELIM_SCENE, Vector3(-4.55, slope_y(-12.5) + 1.50, -12.5), 86.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(HANGING_KELIM_SCENE, Vector3(-4.52, slope_y(4.5) + 1.48, 3.65), 90.0, Vector3(1.0, 1.0, 1.0))
+	_place_prop(HANGING_KELIM_SCENE, Vector3(5.35, slope_y(-2.8) + 1.48, -2.10), -86.0, Vector3(1.0, 1.0, 1.0))
+	_place_prop(HANGING_KELIM_SCENE, Vector3(-5.55, slope_y(-12.5) + 1.50, -11.75), 86.0, Vector3(1.0, 1.0, 1.0))
 
-	# 3. Arched carved limestone village spring (kanî) with copper jugs & soft oil lamp along the lower alley
+	# 3. Arched carved limestone village spring (kanî) with copper jugs, soft oil lamp & tall spîndar poplars
 	_place_prop(STONE_KANI_SCENE, Vector3(4.35, slope_y(0.25), 0.25), -84.0, Vector3(1.0, 1.0, 1.0), Vector3(1.4, 1.6, 1.8))
 	_place_prop(KUZE_JUGS_SCENE, Vector3(3.65, slope_y(1.15), 1.15), 40.0, Vector3(0.95, 0.95, 0.95))
 	_place_prop(CIRA_LAMP_SCENE, Vector3(3.95, slope_y(0.25) + 0.50, 0.25), -40.0, Vector3(1.05, 1.05, 1.05))
+	# Slender spîndar poplars and terraced baxçe orchard trees along the village spring & lower terraces
+	var village_trees: Array[Dictionary] = [
+		{"scene": POPLAR_SCENE, "pos": Vector3(6.4, slope_y(1.8), 1.8),     "rot": 15.0,  "sc": Vector3(0.95, 1.02, 0.95)},
+		{"scene": POPLAR_SCENE, "pos": Vector3(7.2, slope_y(-1.2), -1.2),   "rot": -42.0, "sc": Vector3(0.88, 0.92, 0.88)},
+		{"scene": POPLAR_SCENE, "pos": Vector3(-7.4, slope_y(6.2), 6.2),    "rot": 65.0,  "sc": Vector3(0.92, 0.96, 0.92)},
+		{"scene": WALNUT_SCENE, "pos": Vector3(8.4, slope_y(6.5), 6.5),     "rot": -28.0, "sc": Vector3(0.92, 0.90, 0.92)},
+		{"scene": WALNUT_SCENE, "pos": Vector3(-8.2, slope_y(-5.5), -5.5),  "rot": 48.0,  "sc": Vector3(0.88, 0.86, 0.88)},
+	]
+	for vt in village_trees:
+		var vt_inst: Node3D = _place_prop(vt["scene"], vt["pos"], vt["rot"], vt["sc"])
+		_sway_nodes.append(vt_inst)
 	var kani_lt := OmniLight3D.new()
 	kani_lt.light_color = Color("#FFAE48")
 	kani_lt.light_energy = 1.65
@@ -492,6 +470,19 @@ func _build_cozy_village_details() -> void:
 	var pass_oak_r: Node3D = _place_prop(GNARLED_OAK_SCENE, Vector3(6.2, slope_y(-53.0), -53.0), -135.0, Vector3(1.25, 1.2, 1.25))
 	_sway_nodes.append(pass_oak_l)
 	_sway_nodes.append(pass_oak_r)
+	# Secondary Zagros forest-steppe flora on the rocky pass: wild pistachio scrub, ledge juniper & fallen oak deadwood
+	var pass_scrub: Array[Dictionary] = [
+		{"scene": PISTACHIO_SCENE, "pos": Vector3(5.6, slope_y(-38.2), -38.2),  "rot": 35.0,  "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": PISTACHIO_SCENE, "pos": Vector3(-6.4, slope_y(-49.8), -49.8), "rot": -75.0, "sc": Vector3(1.05, 1.0, 1.05)},
+		{"scene": JUNIPER_SCENE,   "pos": Vector3(-4.9, slope_y(-40.5), -40.5), "rot": 18.0,  "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": JUNIPER_SCENE,   "pos": Vector3(5.1, slope_y(-50.2), -50.2),  "rot": -120.0,"sc": Vector3(1.0, 1.0, 1.0)},
+		{"scene": DEADWOOD_SCENE,  "pos": Vector3(-5.1, slope_y(-44.6), -44.6), "rot": 42.0,  "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": DEADWOOD_SCENE,  "pos": Vector3(5.3, slope_y(-54.2), -54.2),  "rot": -60.0, "sc": Vector3(1.0, 1.0, 1.0)},
+	]
+	for ps in pass_scrub:
+		var ps_inst: Node3D = _place_prop(ps["scene"], ps["pos"], ps["rot"], ps["sc"])
+		if ps["scene"] != DEADWOOD_SCENE:
+			_sway_nodes.append(ps_inst)
 
 	# Authentic 1988 Kurdish night lighting: traditional brass çira oil lamps on dry-stone walls
 	# and a hand-wrapped oak torch (meşale) by the upper alley — zero fairytale street-lamp posts,
@@ -533,7 +524,7 @@ func _build_cozy_village_details() -> void:
 		var t_inst: Node3D = _place_prop(sh_scene, Vector3(c.x, slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
 		_sway_nodes.append(t_inst)
 
-	# Restrained wildflowers only in the home courtyard & mountain pass edge
+	# Sparse dry mountain thistles & dusty-lavender steppe herbs at courtyard wall & pass rocks
 	var flower_coords: Array[Vector2] = [
 		Vector2(-3.4, 7.6), Vector2(3.4, 4.6), Vector2(-3.9, -51.5), Vector2(3.8, -54.5),
 	]
@@ -546,8 +537,8 @@ func _build_cozy_village_details() -> void:
 func _build_cobblestone_path() -> void:
 	# Handcrafted weathered Zagros limestone stepping slabs guiding the eye uphill
 	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("#5A5652")
-	stone_mat.roughness = 0.92
+	stone_mat.albedo_color = Color("#9A9082")
+	stone_mat.roughness = 0.96
 	OrganicFX.apply_ground_detail(stone_mat, 0.06)
 	stone_mat.vertex_color_use_as_albedo = true
 	var rng := RandomNumberGenerator.new()
@@ -649,31 +640,68 @@ func _build_global_embers() -> void:
 
 
 func _build_zagros_backdrop_mountains() -> void:
-	# Monumental dark Zagros peaks rising high behind the burning village & mountain pass
+	# Continuous folded Zagros limestone escarpments & broad flat-topped anticlinal ridges
+	# framing the open mountain valley above the burning village & pass.
 	var peaks: Array[Dictionary] = [
-		{"scene": CLIFF_WALL, "pos": Vector3(-38.0, 4.0, -34.0),  "rot": 78.0,   "sc": Vector3(1.8, 2.0, 1.6)},
-		{"scene": CLIFF_WALL, "pos": Vector3(40.0, 3.0, -40.0),   "rot": -82.0,  "sc": Vector3(1.9, 2.1, 1.6)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-48.0, 2.0, -98.0),  "rot": 22.0,   "sc": Vector3(2.2, 2.4, 2.0)},
-		{"scene": MTN_PEAK,   "pos": Vector3(6.0, 4.0, -125.0),   "rot": -12.0,  "sc": Vector3(2.8, 3.1, 2.4)},
-		{"scene": MTN_PEAK,   "pos": Vector3(64.0, 0.0, -104.0),  "rot": -28.0,  "sc": Vector3(2.4, 2.6, 2.2)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-68.0, 6.0, -68.0),  "rot": 58.0,   "sc": Vector3(2.0, 2.2, 1.9)},
-		{"scene": MTN_PEAK,   "pos": Vector3(72.0, 4.0, -62.0),   "rot": -55.0,  "sc": Vector3(2.1, 2.2, 1.9)},
+		{"scene": CLIFF_WALL, "pos": Vector3(-42.0, 3.0, -34.0),  "rot": 78.0,   "sc": Vector3(1.9, 1.5, 1.5)},
+		{"scene": CLIFF_WALL, "pos": Vector3(44.0, 2.0, -40.0),   "rot": -82.0,  "sc": Vector3(2.0, 1.6, 1.5)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-56.0, 2.0, -104.0), "rot": 18.0,   "sc": Vector3(2.2, 1.9, 1.8)},
+		{"scene": MTN_PEAK,   "pos": Vector3(8.0, 3.0, -132.0),   "rot": -8.0,   "sc": Vector3(2.6, 2.2, 2.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(72.0, 0.0, -108.0),  "rot": -22.0,  "sc": Vector3(2.3, 1.9, 1.9)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-76.0, 4.0, -68.0),  "rot": 52.0,   "sc": Vector3(1.9, 1.7, 1.7)},
+		{"scene": MTN_PEAK,   "pos": Vector3(78.0, 3.0, -64.0),   "rot": -48.0,  "sc": Vector3(2.0, 1.7, 1.7)},
 	]
 	for p in peaks:
 		_place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
 
 
 func _build_fires() -> void:
-	var fire_specs: Array[Dictionary] = [
-		{"pos": Vector3(6.6, slope_y(6.4) + 3.0, 6.4),       "energy": 7.5, "range": 18.0, "scale": 1.1, "shadow": false},
-		{"pos": Vector3(-7.0, slope_y(-3.8) + 5.2, -3.8),    "energy": 8.5, "range": 20.0, "scale": 1.2, "shadow": true},
-		{"pos": Vector3(7.4, slope_y(-11.0) + 3.2, -11.0),   "energy": 9.0, "range": 22.0, "scale": 1.35, "shadow": true},
-		{"pos": Vector3(-7.6, slope_y(-21.5) + 4.4, -21.5),  "energy": 8.0, "range": 20.0, "scale": 1.25, "shadow": false},
-		{"pos": Vector3(-13.8, slope_y(-10.0) + 8.6, -10.0), "energy": 9.5, "range": 24.0, "scale": 1.5, "shadow": false},
-		{"pos": Vector3(3.5, slope_y(5.8) + 1.0, 5.8),       "energy": 2.4, "range": 7.5,  "scale": 0.4, "shadow": false},
-		{"pos": Vector3(-2.6, slope_y(-28.0) + 0.5, -28.0),  "energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
+	# 1. Courtyard right low hut (half-collapsed roof cavity + front & side window flames)
+	if _burning_houses.has("courtyard_hut"):
+		var hut: Node3D = _burning_houses["courtyard_hut"]
+		_attach_roof_fire(hut, Vector3(0.22, 2.48, -0.18), 7.5, 18.0, 1.05, false)
+		_attach_window_fire(hut, Vector3(0.92, 1.68, -1.78), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.68), 3.4, 9.5, 0.72)
+		_attach_window_fire(hut, Vector3(-2.33, 1.72, 0.15), Vector3(-1.0, 0.0, 0.0), Vector2(0.54, 0.62), 2.4, 7.5, 0.58)
+
+	# 2. First left stone tower (roof starts cracked & smoking, then collapses live as Avîn walks past!)
+	if _burning_houses.has("alley_tower"):
+		var tower: Node3D = _burning_houses["alley_tower"]
+		_tower_roof_fire = _attach_roof_fire(tower, Vector3(0.05, 4.65, -0.12), 5.6, 18.0, 1.15, true, true)
+		_tower_window_fires = [
+			_attach_window_fire(tower, Vector3(-0.85, 3.82, -1.72), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.74), 4.2, 11.0, 0.78),
+			_attach_window_fire(tower, Vector3(0.88, 3.82, -1.72), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.74), 4.0, 11.0, 0.74),
+			_attach_window_fire(tower, Vector3(1.05, 1.55, -2.00), Vector3(0.0, 0.0, -1.0), Vector2(0.46, 0.50), 2.2, 7.0, 0.50),
+		]
+		_build_collapsible_tower_roof(tower)
+
+	# 3. Mid-alley right low hut (half-collapsed roof + front window fire)
+	if _burning_houses.has("mid_hut"):
+		var mhut: Node3D = _burning_houses["mid_hut"]
+		_attach_roof_fire(mhut, Vector3(0.22, 2.48, -0.18), 9.0, 22.0, 1.30, true, true)
+		_attach_window_fire(mhut, Vector3(0.92, 1.68, -1.78), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.68), 3.8, 10.5, 0.75)
+
+	# 4. Upper-alley left eywan house (upper & lower window flames + charred roof debris on upper roof)
+	if _burning_houses.has("upper_eywan"):
+		var eywan: Node3D = _burning_houses["upper_eywan"]
+		_attach_roof_fire(eywan, Vector3(-0.35, 4.78, -0.12), 8.0, 20.0, 1.22, false)
+		_attach_window_fire(eywan, Vector3(-1.55, 3.66, -1.14), Vector3(0.0, 0.0, -1.0), Vector2(0.62, 0.74), 3.6, 10.5, 0.74)
+		_attach_window_fire(eywan, Vector3(0.75, 3.66, -1.14), Vector3(0.0, 0.0, -1.0), Vector2(0.62, 0.74), 3.4, 10.0, 0.70)
+		_attach_window_fire(eywan, Vector3(1.35, 1.80, -2.04), Vector3(0.0, 0.0, -1.0), Vector2(0.64, 0.74), 3.2, 9.5, 0.68)
+		_build_charred_roof_debris(eywan, Vector3(-0.35, 4.78, -0.12))
+
+	# 5. Upper hillside stone tower (half-collapsed roof + glowing upper windows)
+	if _burning_houses.has("hill_tower"):
+		var htower: Node3D = _burning_houses["hill_tower"]
+		_attach_roof_fire(htower, Vector3(0.05, 4.65, -0.12), 9.5, 24.0, 1.45, false, true)
+		_attach_window_fire(htower, Vector3(-0.85, 3.82, -1.72), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.74), 3.8, 12.0, 0.78)
+		_attach_window_fire(htower, Vector3(0.88, 3.82, -1.72), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.74), 3.5, 11.5, 0.72)
+
+	# Ground-level fires: courtyard tanûr & burning rubble beside the overturned cart
+	var ground_fires: Array[Dictionary] = [
+		{"pos": Vector3(3.5, slope_y(5.8) + 1.0, 5.8),      "energy": 2.4, "range": 7.5,  "scale": 0.4,  "shadow": false},
+		{"pos": Vector3(-2.6, slope_y(-28.0) + 0.5, -28.0), "energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
 	]
-	for spec in fire_specs:
+	for spec in ground_fires:
 		var f := FIRE_SCENE.instantiate() as FireEmitter
 		f.position = spec["pos"]
 		f.base_energy = spec["energy"]
@@ -681,9 +709,258 @@ func _build_fires() -> void:
 		f.fire_scale = spec["scale"]
 		f.cast_shadows = spec["shadow"]
 		fires_root.add_child(f)
-		# The big house fires are heard where they burn.
-		if float(spec["energy"]) >= 8.5:
-			f.add_sound(0.0, 34.0)
+
+
+func _attach_roof_fire(
+	house: Node3D,
+	local_pos: Vector3,
+	energy: float,
+	light_range: float,
+	scale_f: float,
+	shadow: bool,
+	with_sound: bool = false
+) -> FireEmitter:
+	var f := FIRE_SCENE.instantiate() as FireEmitter
+	f.position = local_pos
+	f.base_energy = energy
+	f.light_range = light_range
+	f.fire_scale = scale_f
+	f.cast_shadows = shadow
+	house.add_child(f)
+	if with_sound:
+		f.add_sound(0.0, 34.0)
+	return f
+
+
+func _attach_window_fire(
+	house: Node3D,
+	local_pos: Vector3,
+	outward: Vector3,
+	win_size: Vector2,
+	energy: float,
+	light_range: float,
+	scale_f: float
+) -> FireEmitter:
+	var f := FIRE_SCENE.instantiate() as FireEmitter
+	f.position = local_pos
+	f.window_mode = true
+	f.outward_dir = outward
+	f.window_size = win_size
+	f.base_energy = energy
+	f.light_range = light_range
+	f.fire_scale = scale_f
+	f.cast_shadows = false
+	house.add_child(f)
+	return f
+
+
+## Charred broken dar beams & scorched earthen chunks on an intact house's burning roof.
+func _build_charred_roof_debris(house: Node3D, center: Vector3) -> void:
+	var root := Node3D.new()
+	root.name = "CharredRoofDebris"
+	root.position = center
+	house.add_child(root)
+
+	var wood := StandardMaterial3D.new()
+	wood.resource_name = "Mat_CharredTimber"
+	wood.albedo_color = Color("#261D18")
+	wood.emission_enabled = true
+	wood.emission = Color("#8A2E0A")
+	wood.emission_energy_multiplier = 0.45
+
+	var earth := StandardMaterial3D.new()
+	earth.resource_name = "Mat_ScorchedEarth"
+	earth.albedo_color = Color("#3D322B")
+	earth.roughness = 0.98
+
+	root.add_child(_beam(2.6, 0.085, wood, Vector3(-0.35, 0.14, 0.18), Vector3(8.0, 24.0, -14.0)))
+	root.add_child(_beam(2.3, 0.075, wood, Vector3(0.45, 0.16, -0.25), Vector3(-6.0, -32.0, 16.0)))
+	root.add_child(_beam(1.8, 0.070, wood, Vector3(0.10, 0.08, 0.55), Vector3(4.0, 72.0, -9.0)))
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 198899
+	for _i in range(8):
+		var mi := MeshInstance3D.new()
+		var s: float = rng.randf_range(0.28, 0.58)
+		mi.mesh = OrganicFX.flagstone_mesh(rng, Vector2(s, s * rng.randf_range(0.7, 1.1)), rng.randf_range(0.14, 0.24))
+		mi.set_surface_override_material(0, earth)
+		var ang: float = rng.randf() * TAU
+		var rad: float = rng.randf_range(0.75, 1.35)
+		mi.position = Vector3(cos(ang) * rad, rng.randf_range(0.05, 0.14), sin(ang) * rad)
+		mi.rotation_degrees = Vector3(rng.randf_range(-20.0, 20.0), rng.randf_range(0.0, 360.0), rng.randf_range(-20.0, 20.0))
+		root.add_child(mi)
+
+
+## Pre-collapse roof section covering the breach of the first burning stone tower
+## (Blender breach center (0.05, 0.12), z_top = 4.93 -> Godot local (0.05, 4.93, -0.12)).
+## Sits cracked & sagging until Avîn walks past for the first time, then caves inward.
+func _build_collapsible_tower_roof(tower: Node3D) -> void:
+	var root := Node3D.new()
+	root.name = "CollapsibleRoof"
+	root.position = Vector3(0.05, 4.93, -0.12)
+	tower.add_child(root)
+
+	var roof_mat := StandardMaterial3D.new()
+	roof_mat.resource_name = "Mat_ScorchedEarth"
+	roof_mat.albedo_color = Color("#5A4B3E")
+	roof_mat.roughness = 0.98
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.resource_name = "Mat_CharredTimber"
+	wood_mat.albedo_color = Color("#2C211B")
+	wood_mat.emission_enabled = true
+	wood_mat.emission = Color("#8A2E0A")
+	wood_mat.emission_energy_multiplier = 0.42
+
+	# Left & right earthen roof halves hinged at the breach edges so they fold inward.
+	var left_hinge := Node3D.new()
+	left_hinge.name = "LeftRoofHinge"
+	left_hinge.position = Vector3(-1.26, 0.13, 0.0)
+	root.add_child(left_hinge)
+	var left_slab := MeshInstance3D.new()
+	var lb := BoxMesh.new()
+	lb.size = Vector3(1.28, 0.24, 2.22)
+	left_slab.mesh = lb
+	left_slab.set_surface_override_material(0, roof_mat)
+	left_slab.position = Vector3(0.64, 0.0, 0.0)
+	left_hinge.add_child(left_slab)
+
+	var right_hinge := Node3D.new()
+	right_hinge.name = "RightRoofHinge"
+	right_hinge.position = Vector3(1.26, 0.13, 0.0)
+	root.add_child(right_hinge)
+	var right_slab := MeshInstance3D.new()
+	var rb := BoxMesh.new()
+	rb.size = Vector3(1.28, 0.24, 2.22)
+	right_slab.mesh = rb
+	right_slab.set_surface_override_material(0, roof_mat)
+	right_slab.position = Vector3(-0.64, 0.0, 0.0)
+	right_hinge.add_child(right_slab)
+
+	# Front broken parapet section that tips forward/down when the roof gives way.
+	var front_rim := MeshInstance3D.new()
+	front_rim.name = "FrontParapetChunk"
+	var fb := BoxMesh.new()
+	fb.size = Vector3(2.35, 0.24, 0.24)
+	front_rim.mesh = fb
+	front_rim.set_surface_override_material(0, roof_mat)
+	front_rim.position = Vector3(0.0, 0.34, -1.16)
+	root.add_child(front_rim)
+
+	# Two dar beams spanning the breach that snap & tilt downward during the collapse.
+	var beam_a: Node3D = _beam(2.55, 0.08, wood_mat, Vector3(-0.42, -0.02, -0.05), Vector3(0.0, 90.0, 0.0))
+	var beam_b: Node3D = _beam(2.55, 0.08, wood_mat, Vector3(0.42, -0.02, -0.05), Vector3(0.0, 90.0, 0.0))
+	root.add_child(beam_a)
+	root.add_child(beam_b)
+
+	# One-shot ash/dust plume that bursts upward on impact.
+	var dust := GPUParticles3D.new()
+	dust.name = "CollapseDustBurst"
+	dust.amount = 28
+	dust.lifetime = 2.6
+	dust.one_shot = true
+	dust.explosiveness = 0.88
+	dust.emitting = false
+	dust.local_coords = false
+	dust.position = Vector3(0.0, 0.15, 0.0)
+	var dproc := ParticleProcessMaterial.new()
+	dproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	dproc.emission_box_extents = Vector3(1.15, 0.15, 1.05)
+	dproc.direction = Vector3(0.1, 1.0, -0.25)
+	dproc.spread = 42.0
+	dproc.initial_velocity_min = 1.6
+	dproc.initial_velocity_max = 3.6
+	dproc.gravity = Vector3(0.25, -0.4, -0.15)
+	dproc.scale_min = 0.75
+	dproc.scale_max = 1.55
+	dproc.scale_curve = OrganicFX.billow_curve()
+	var dgrad := Gradient.new()
+	dgrad.offsets = PackedFloat32Array([0.0, 0.18, 0.65, 1.0])
+	dgrad.colors = PackedColorArray([
+		Color("#C96B35", 0.0),
+		Color("#7A523B", 0.90),
+		Color("#3E3735", 0.65),
+		Color("#242328", 0.0),
+	])
+	var dgrad_tex := GradientTexture1D.new()
+	dgrad_tex.gradient = dgrad
+	dproc.color_ramp = dgrad_tex
+	dust.process_material = dproc
+	dust.draw_pass_1 = OrganicFX.soft_puff_mesh(1.65)
+	root.add_child(dust)
+
+	_tower_roof_parts = {
+		"left_hinge": left_hinge,
+		"right_hinge": right_hinge,
+		"front_rim": front_rim,
+		"beam_a": beam_a,
+		"beam_b": beam_b,
+		"dust": dust,
+	}
+
+
+## Caves in the first burning stone tower's earthen roof as Avîn walks past it
+## for the first time, flaring the roof cavity and upper window flames.
+func _collapse_tower_roof(animate: bool) -> void:
+	if _roof_collapsed or _tower_roof_parts.is_empty():
+		return
+	_roof_collapsed = true
+
+	var left_hinge: Node3D = _tower_roof_parts["left_hinge"]
+	var right_hinge: Node3D = _tower_roof_parts["right_hinge"]
+	var front_rim: Node3D = _tower_roof_parts["front_rim"]
+	var beam_a: Node3D = _tower_roof_parts["beam_a"]
+	var beam_b: Node3D = _tower_roof_parts["beam_b"]
+	var dust: GPUParticles3D = _tower_roof_parts["dust"]
+
+	if not animate:
+		left_hinge.rotation_degrees.z = -38.0
+		left_hinge.position.y = -0.34
+		right_hinge.rotation_degrees.z = 36.0
+		right_hinge.position.y = -0.38
+		front_rim.position = Vector3(0.12, -0.30, -0.92)
+		front_rim.rotation_degrees = Vector3(24.0, 8.0, -14.0)
+		beam_a.position = Vector3(-0.38, -0.36, -0.18)
+		beam_a.rotation_degrees = Vector3(22.0, 84.0, -12.0)
+		beam_b.position = Vector3(0.46, -0.28, -0.45)
+		beam_b.rotation_degrees = Vector3(-18.0, 98.0, 16.0)
+		if _tower_roof_fire != null:
+			_tower_roof_fire.base_energy = 9.2
+		return
+
+	# Phase 1: timber groan & slight sag before the beams give way
+	AudioManager.play_foley("wood")
+	var pre := create_tween().set_parallel(true)
+	pre.tween_property(left_hinge, "rotation_degrees:z", -5.5, 0.20)
+	pre.tween_property(right_hinge, "rotation_degrees:z", 4.5, 0.20)
+	pre.tween_property(front_rim, "position:y", 0.28, 0.20)
+	await pre.finished
+
+	# Phase 2: roof slabs fold inward into the burning room & beams snap down
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(left_hinge, "rotation_degrees:z", -38.0, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(left_hinge, "position:y", -0.34, 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(right_hinge, "rotation_degrees:z", 36.0, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(right_hinge, "position:y", -0.38, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(front_rim, "position", Vector3(0.12, -0.30, -0.92), 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(front_rim, "rotation_degrees", Vector3(24.0, 8.0, -14.0), 0.50)
+	tw.tween_property(beam_a, "position", Vector3(-0.38, -0.36, -0.18), 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(beam_a, "rotation_degrees", Vector3(22.0, 84.0, -12.0), 0.46)
+	tw.tween_property(beam_b, "position", Vector3(0.46, -0.28, -0.45), 0.52).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(beam_b, "rotation_degrees", Vector3(-18.0, 98.0, 16.0), 0.52)
+	await tw.finished
+
+	# Phase 3: impact dust cloud, spark shower, window flame surge & camera jolt
+	dust.restart()
+	AudioManager.play_foley("wood")
+	AudioManager.play_foley("fire")
+	camera_rig.shake(0.15, 0.48)
+	if _tower_roof_fire != null:
+		_tower_roof_fire.base_energy = 9.2
+		_tower_roof_fire.trigger_collapse_flare(2.0)
+	for wf in _tower_window_fires:
+		if wf != null:
+			wf.trigger_collapse_flare(1.5)
 
 
 func _build_searchlight() -> void:
@@ -882,6 +1159,11 @@ func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, cal
 
 
 func _build_story_triggers() -> void:
+	# As Avîn first walks past the burning stone tower on the left (roof squarely in frame),
+	# its earthen roof caves in with sparks, dust and a window flame surge.
+	_add_corridor_trigger("RoofCollapseTrigger", -2.8, 11.0, func() -> void:
+		_collapse_tower_roof(true)
+	)
 	# Until the alley fire the doorstep stays open (Avîn may go back for the kelîm or the
 	# photograph); there the burning roof comes down behind her and closes it.
 	_add_corridor_trigger("AlleyFireTrigger", -11.5, 11.0, func() -> void:
@@ -923,11 +1205,7 @@ func _build_story_triggers() -> void:
 func _process(delta: float) -> void:
 	_env_time += delta
 	_update_fleeing_villagers()
-	# Gentle mountain wind swaying oaks, tufts & wildflowers
-	for i in range(_sway_nodes.size()):
-		var n: Node3D = _sway_nodes[i]
-		if is_instance_valid(n):
-			n.rotation.z = sin(_env_time * 1.45 + float(i) * 0.7) * 0.025
+	_update_foliage_sway(_env_time, 1.45, 0.7, 0.025)
 
 	# Smoothly shift night fog & moonlight toward cool pre-dawn alpine mist near the pass
 	if avin != null and world_env != null and world_env.environment != null:
@@ -1083,13 +1361,6 @@ func _on_doorstep_interacted() -> void:
 	hud.hide_interact_prompt()
 	avin.play_interaction("inspect_low", Vector3(-3.2, slope_y(4.4), 4.4), true, false)
 	dialogue_box.start_dialogue("doorstep_choice")
-
-
-func _on_nearest_interactable_changed(interactable: Node) -> void:
-	if interactable != null and interactable.has_method("get_prompt_text"):
-		hud.show_interact_prompt(String(interactable.call("get_prompt_text")))
-	else:
-		hud.hide_interact_prompt()
 
 
 func _on_dialogue_choice_selected(choice_id: String) -> void:

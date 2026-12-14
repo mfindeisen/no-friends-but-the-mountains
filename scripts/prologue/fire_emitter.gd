@@ -12,14 +12,21 @@ const EMBER_BED_SHADER: Shader = preload("res://assets/shaders/pixel_ember_bed.g
 @export var light_range: float = 16.0
 @export var fire_scale: float = 1.0
 @export var cast_shadows: bool = false
+## When true, builds a vertical glowing window-interior backing and jets flames/smoke
+## outward along `outward_dir` before curling upward along the facade.
+@export var window_mode: bool = false
+@export var outward_dir: Vector3 = Vector3(0.0, 0.0, -1.0)
+@export var window_size: Vector2 = Vector2(0.62, 0.74)
 
 var _light: OmniLight3D
 var _phase: float = 0.0
 var _flicker_noise := FastNoiseLite.new()
 var _burst: GPUParticles3D
 var _burst_timer: float = 0.0
-## Brief flare of the light after a spark burst.
+## Brief flare of the light after a spark burst or roof collapse.
 var _flare: float = 0.0
+var _flame_particles: GPUParticles3D
+var _smoke_particles: GPUParticles3D
 
 
 ## Its crackle, heard around it: AudioManager's fire loop as a spatial source.
@@ -35,11 +42,57 @@ func _ready() -> void:
 	_flicker_noise.fractal_octaves = 2
 	_burst_timer = randf_range(2.0, 7.0)
 	_build_light()
-	_build_ember_bed()
+	if window_mode:
+		_build_window_glow()
+	else:
+		_build_ember_bed()
 	_build_flames()
 	_build_embers()
 	_build_burst()
 	_build_smoke()
+
+
+## Fires an immediate spark burst & bright light flare (e.g. when a burning roof caves in).
+func trigger_collapse_flare(boost: float = 1.75) -> void:
+	_flare = maxf(_flare, boost)
+	if _burst != null:
+		_burst.restart()
+
+
+## Pulsing fire-lit interior pane tucked inside a recessed window opening.
+func _build_window_glow() -> void:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.frequency = 0.045
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	var tex := NoiseTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.seamless = true
+	tex.normalize = true
+	tex.noise = noise
+	var mat := ShaderMaterial.new()
+	mat.shader = EMBER_BED_SHADER
+	mat.set_shader_parameter("noise_tex", tex)
+	mat.set_shader_parameter("seed", randf())
+	mat.set_shader_parameter("pixels", 18.0)
+	mat.set_shader_parameter("char_color", Color(0.26, 0.08, 0.03))
+	mat.set_shader_parameter("glow_low", Color(0.92, 0.28, 0.06))
+	mat.set_shader_parameter("glow_high", Color(1.0, 0.72, 0.24))
+	mat.set_shader_parameter("energy", 2.6)
+	var quad := QuadMesh.new()
+	quad.size = window_size
+	quad.material = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "WindowGlow"
+	mi.mesh = quad
+	var out: Vector3 = outward_dir.normalized()
+	mi.position = out * 0.03
+	# Orient the quad's +Z normal to face `outward_dir`.
+	if absf(out.dot(Vector3.UP)) < 0.99:
+		mi.look_at_from_position(mi.position, mi.position - out, Vector3.UP)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 ## Charcoal bed with pulsing cracks under the flames, so the fire sits on something
@@ -123,26 +176,39 @@ func _build_light() -> void:
 	_light.omni_range = light_range
 	_light.omni_attenuation = 1.4
 	_light.shadow_enabled = cast_shadows
-	_light.position = Vector3(0.0, 0.9 * fire_scale, 0.0)
+	if window_mode:
+		_light.position = outward_dir.normalized() * 0.55 + Vector3(0.0, 0.12, 0.0)
+	else:
+		_light.position = Vector3(0.0, 0.9 * fire_scale, 0.0)
 	add_child(_light)
 
 
 func _build_flames() -> void:
 	var particles := GPUParticles3D.new()
 	particles.name = "FlameParticles"
-	particles.amount = int(28 * fire_scale)
-	particles.lifetime = 1.15
+	particles.amount = maxi(8, int((16 if window_mode else 28) * fire_scale))
+	particles.lifetime = 0.78 if window_mode else 1.15
 	particles.preprocess = 1.0
-	particles.local_coords = false
+	particles.local_coords = window_mode
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(0.95 * fire_scale, 0.15, 0.95 * fire_scale)
-	proc.direction = Vector3(0.15, 1.0, -0.1)
-	proc.spread = 18.0
-	proc.initial_velocity_min = 1.2 * fire_scale
-	proc.initial_velocity_max = 2.6 * fire_scale
-	proc.gravity = Vector3(0.4, 0.8, -0.3)
+	if window_mode:
+		var out: Vector3 = outward_dir.normalized()
+		proc.emission_box_extents = Vector3(window_size.x * 0.34, window_size.y * 0.22, window_size.x * 0.34)
+		proc.direction = (out * 0.68 + Vector3(0.0, 0.78, 0.0)).normalized()
+		proc.spread = 22.0
+		proc.initial_velocity_min = 0.9 * fire_scale
+		proc.initial_velocity_max = 1.8 * fire_scale
+		proc.gravity = Vector3(0.0, 2.2, 0.0) - out * 0.35
+		particles.position = out * 0.10 + Vector3(0.0, 0.05, 0.0)
+	else:
+		proc.emission_box_extents = Vector3(0.95 * fire_scale, 0.15, 0.95 * fire_scale)
+		proc.direction = Vector3(0.15, 1.0, -0.1)
+		proc.spread = 18.0
+		proc.initial_velocity_min = 1.2 * fire_scale
+		proc.initial_velocity_max = 2.6 * fire_scale
+		proc.gravity = Vector3(0.4, 0.8, -0.3)
 	proc.scale_min = 0.55
 	proc.scale_max = 1.0
 	proc.scale_curve = OrganicFX.taper_curve(0.18)
@@ -162,26 +228,37 @@ func _build_flames() -> void:
 	particles.process_material = proc
 
 	# Pixel-art flame tongues (16x16 sheet, nearest filtered, dithered fade).
-	particles.draw_pass_1 = OrganicFX.pixel_flame_mesh(1.15 * fire_scale)
+	particles.draw_pass_1 = OrganicFX.pixel_flame_mesh((0.85 if window_mode else 1.15) * fire_scale)
 	add_child(particles)
+	_flame_particles = particles
 
 
 func _build_embers() -> void:
 	var particles := GPUParticles3D.new()
 	particles.name = "EmberParticles"
-	particles.amount = int(36 * fire_scale)
-	particles.lifetime = 3.2
+	particles.amount = maxi(6, int((14 if window_mode else 36) * fire_scale))
+	particles.lifetime = 2.4 if window_mode else 3.2
 	particles.preprocess = 2.0
-	particles.local_coords = false
+	particles.local_coords = window_mode
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(1.4 * fire_scale, 0.3, 1.4 * fire_scale)
-	proc.direction = Vector3(0.35, 1.0, -0.25)
-	proc.spread = 32.0
-	proc.initial_velocity_min = 1.4
-	proc.initial_velocity_max = 3.2
-	proc.gravity = Vector3(0.65, 0.35, -0.4)
+	if window_mode:
+		var out: Vector3 = outward_dir.normalized()
+		proc.emission_box_extents = Vector3(0.32, 0.28, 0.32)
+		proc.direction = (out * 0.65 + Vector3(0.0, 0.85, 0.0)).normalized()
+		proc.spread = 36.0
+		proc.initial_velocity_min = 0.9
+		proc.initial_velocity_max = 2.1
+		proc.gravity = Vector3(0.0, 0.65, 0.0)
+		particles.position = out * 0.14
+	else:
+		proc.emission_box_extents = Vector3(1.4 * fire_scale, 0.3, 1.4 * fire_scale)
+		proc.direction = Vector3(0.35, 1.0, -0.25)
+		proc.spread = 32.0
+		proc.initial_velocity_min = 1.4
+		proc.initial_velocity_max = 3.2
+		proc.gravity = Vector3(0.65, 0.35, -0.4)
 	proc.scale_min = 0.06
 	proc.scale_max = 0.14
 	proc.color = Color("#F2A93B")
@@ -203,24 +280,37 @@ func _build_embers() -> void:
 func _build_smoke() -> void:
 	var particles := GPUParticles3D.new()
 	particles.name = "SmokeParticles"
-	particles.amount = int(34 * fire_scale)
-	particles.lifetime = 7.0
+	particles.amount = maxi(8, int((16 if window_mode else 34) * fire_scale))
+	particles.lifetime = 4.2 if window_mode else 7.0
 	particles.preprocess = 3.0
-	particles.local_coords = false
-	particles.position = Vector3(0.0, 0.8 * fire_scale, 0.0)
+	particles.local_coords = window_mode
+	if window_mode:
+		var out: Vector3 = outward_dir.normalized()
+		particles.position = out * 0.18 + Vector3(0.0, window_size.y * 0.38, 0.0)
+	else:
+		particles.position = Vector3(0.0, 0.8 * fire_scale, 0.0)
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	proc.emission_box_extents = Vector3(1.1 * fire_scale, 0.25, 1.1 * fire_scale)
-	proc.direction = Vector3(0.28, 1.0, -0.18)
-	proc.spread = 22.0
-	proc.initial_velocity_min = 1.1
-	proc.initial_velocity_max = 2.1
-	proc.gravity = Vector3(0.55, 0.2, -0.3)
+	if window_mode:
+		var out: Vector3 = outward_dir.normalized()
+		proc.emission_box_extents = Vector3(0.28, 0.12, 0.28)
+		proc.direction = (out * 0.55 + Vector3(0.0, 1.0, 0.0)).normalized()
+		proc.spread = 24.0
+		proc.initial_velocity_min = 0.75
+		proc.initial_velocity_max = 1.45
+		proc.gravity = Vector3(0.0, 0.55, 0.0)
+	else:
+		proc.emission_box_extents = Vector3(1.1 * fire_scale, 0.25, 1.1 * fire_scale)
+		proc.direction = Vector3(0.28, 1.0, -0.18)
+		proc.spread = 22.0
+		proc.initial_velocity_min = 1.1
+		proc.initial_velocity_max = 2.1
+		proc.gravity = Vector3(0.55, 0.2, -0.3)
 	# Puffs stay modest: the camera looks down on the fires, so big puffs rising
 	# towards it would cover the alley.
-	proc.scale_min = 0.5 * fire_scale
-	proc.scale_max = 1.05 * fire_scale
+	proc.scale_min = (0.38 if window_mode else 0.5) * fire_scale
+	proc.scale_max = (0.78 if window_mode else 1.05) * fire_scale
 	proc.scale_curve = OrganicFX.billow_curve()
 
 	var grad := Gradient.new()
@@ -239,8 +329,9 @@ func _build_smoke() -> void:
 	particles.process_material = proc
 
 	# Pixel-art smoke puffs (four 16x16 variants) that erode from the rim as they thin.
-	particles.draw_pass_1 = OrganicFX.soft_puff_mesh(1.8)
+	particles.draw_pass_1 = OrganicFX.soft_puff_mesh(1.25 if window_mode else 1.8)
 	add_child(particles)
+	_smoke_particles = particles
 
 
 func _process(delta: float) -> void:

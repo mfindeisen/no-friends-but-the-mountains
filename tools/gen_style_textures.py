@@ -108,36 +108,47 @@ def foliage() -> None:
 
 
 # ----------------------------------------------------------------------------
-# Rock: broad tonal patches, a few cracks with a lit lower lip, speckles.
+# Rock: stratified Zagros sedimentary limestone — horizontal bedding planes,
+# marl bands, vertical stress fractures, and dry chalky speckles.
 # ----------------------------------------------------------------------------
 def rock() -> None:
     rng = random.Random(4157)
     n = value_noise(rng, 4)
     n2 = value_noise(rng, 8)
     img = blank(0.0)
+    # Bed heights (y-positions) for horizontal sedimentary limestone strata.
+    strata_lines = [7, 17, 26, 38, 49, 59]
     for y in range(N):
         for x in range(N):
-            v = n[y][x] * 0.65 + n2[y][x] * 0.35
-            # Faint horizontal strata (Zagros limestone is bedded).
-            v += 0.08 * math.sin((y + 6 * n[y][x]) / N * math.tau * 5)
-            img[y][x] = 0.80 if v < 0.40 else (0.88 if v < 0.58 else 0.95)
-    for _ in range(9):
+            v = n[y][x] * 0.55 + n2[y][x] * 0.45
+            # Distinct horizontal sedimentary beds (limestone + softer marl bands).
+            v += 0.14 * math.sin((y + 3.0 * n[y][x]) / N * math.tau * 6)
+            img[y][x] = 0.82 if v < 0.36 else (0.90 if v < 0.62 else 0.97)
+    # Crisp horizontal bedding-plane crevices with a chalky lit lower lip.
+    for sy in strata_lines:
+        y = sy
+        for x in range(N):
+            if rng.random() < 0.14:
+                y = (y + rng.choice((-1, 1))) % N
+            if rng.random() < 0.88:
+                put(img, x, y, 0.64)
+                put(img, x, y + 1, 1.0)
+    # Vertical stress fractures breaking limestone beds into blocky slabs.
+    for i, sy in enumerate(strata_lines):
+        next_sy = strata_lines[(i + 1) % len(strata_lines)]
+        bed_h = (next_sy - sy) % N
+        for _ in range(rng.randint(2, 4)):
+            fx = rng.randrange(N)
+            for dy in range(1, max(2, bed_h)):
+                put(img, fx, sy + dy, 0.66)
+                put(img, fx + 1, sy + dy, 0.98)
+                if rng.random() < 0.2:
+                    fx += rng.choice((-1, 1))
+    # Dry chalky speckles and dust pits.
+    for _ in range(85):
         x, y = rng.randrange(N), rng.randrange(N)
-        length = rng.randint(6, 16)
-        dx = rng.choice((-1, 1))
-        for _ in range(length):
-            put(img, x, y, 0.58)
-            put(img, x, y + 1, 1.0)
-            if rng.random() < 0.55:
-                x += dx
-            else:
-                y += rng.choice((-1, 1, 1))
-            if rng.random() < 0.12:
-                dx = -dx
-    for _ in range(70):
-        x, y = rng.randrange(N), rng.randrange(N)
-        put(img, x, y, rng.choice((0.70, 0.74, 1.0)))
-    save(img, "rock_detail.png", warm=0.05)
+        put(img, x, y, rng.choice((0.74, 0.78, 1.0)))
+    save(img, "rock_detail.png", warm=0.07)
 
 
 # ----------------------------------------------------------------------------
@@ -188,10 +199,11 @@ def cloth() -> None:
 
 # ----------------------------------------------------------------------------
 # Ground tufts: 4 RGBA sprites (16x16) side by side, drawn bottom-centred.
-#   0 green grass   1 tall dry grass with seed heads
-#   2 grass with poppies and saffron flowers   3 thorny cushion (gevan/astragalus)
-# Grey pixels are tinted per instance by the shader; saturated pixels (flowers)
-# keep their own colour.
+#   0 dry-season / riparian grass   1 tall parched straw grass with seed heads
+#   2 wild cehter / dry mountain thistle (muted dusty-lavender, no bright flowers)
+#   3 thorny steppe cushion (gevan / astragalus)
+# Grey pixels are tinted per instance by the shader; subtly saturated pixels
+# (dusty-lavender cehter/thistle tips) keep their own muted colour.
 # ----------------------------------------------------------------------------
 def tufts() -> None:
     S = 16
@@ -246,23 +258,24 @@ def tufts() -> None:
                 px[ox + tx, ty + dy] = g(1.0)
     outline(ox)
 
-    # 2: grass with flowers
+    # 2: wild cehter / dry mountain thistle (silvery-green stems + muted dusty-lavender tips)
     rng = random.Random(13)
     ox = S * 2
     for b in range(8):
-        x0 = rng.randint(5, 10)
-        blade(ox, rng, x0, rng.randint(4, 8), (x0 - 7.5) * 0.45, rng.uniform(0.66, 0.95))
-    flowers = [((196, 52, 40), (5, 6)), ((222, 170, 52), (10, 8)), ((196, 52, 40), (8, 4))]
-    for col, (fx, fy) in flowers:
-        for x, y in ((fx, fy - 1), (fx - 1, fy), (fx + 1, fy), (fx, fy + 1)):
-            px[ox + x, y] = col + (255,)
-        px[ox + fx, fy] = (250, 226, 120, 255)
+        x0 = rng.randint(4, 11)
+        blade(ox, rng, x0, rng.randint(4, 8), (x0 - 7.5) * 0.45, rng.uniform(0.68, 0.94))
+    # Muted dusty-lavender cehter / dried thistle buds (low saturation, never bright wildflowers)
+    buds = [((154, 136, 158), (5, 7)), ((146, 130, 152), (10, 8)), ((162, 146, 166), (8, 5))]
+    for col, (fx, fy) in buds:
+        for x, y in ((fx, fy), (fx - 1, fy + 1), (fx + 1, fy + 1)):
+            if 0 <= x < S and 0 <= y < S:
+                px[ox + x, y] = col + (255,)
         for y in range(fy + 2, S):
             if px[ox + fx, y][3] == 0:
-                px[ox + fx, y] = g(0.75)
+                px[ox + fx, y] = g(0.72)
     outline(ox)
 
-    # 3: thorny cushion: low dome, spiky rim, a few pale blossoms
+    # 3: thorny cushion (gevan / astragalus): low dome, spiky rim, dry straw-grey tips
     rng = random.Random(21)
     ox = S * 3
     cx, cy, rx, ry = 7.5, 12.5, 6.2, 4.4
@@ -283,7 +296,7 @@ def tufts() -> None:
             px[ox + x, y] = g(0.85)
     for _ in range(4):
         x, y = rng.randint(4, 11), rng.randint(9, 12)
-        px[ox + x, y] = (236, 214, 232, 255)
+        px[ox + x, y] = (206, 196, 174, 255)
     outline(ox)
 
     os.makedirs(OUT_DIR, exist_ok=True)

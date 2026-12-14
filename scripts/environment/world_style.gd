@@ -33,7 +33,7 @@ enum Kind { NONE, FOLIAGE, STONE, WOOD, EARTH, CLOTH }
 const KIND_KEYS: Array = [
 	[Kind.FOLIAGE, ["foliage", "grass", "leaf", "moss", "shrub", "sage", "thyme"]],
 	[Kind.CLOTH, ["tarp", "blanket", "wool", "burlap", "goathair", "linen", "felt", "bohce"]],
-	[Kind.STONE, ["limestone", "stone", "rock", "strata", "slate", "cave", "cairn", "soot", "hearth"]],
+	[Kind.STONE, ["limestone", "stone", "rock", "strata", "slate", "cave", "cairn", "soot", "hearth", "marl", "scree", "talus", "dolomite", "crevice", "lichen"]],
 	[Kind.WOOD, ["wood", "bark", "timber", "oak", "pole", "post", "firewood", "plank"]],
 	[Kind.EARTH, ["plaster", "earthen", "roof", "clay", "mud", "ash", "terracotta"]],
 ]

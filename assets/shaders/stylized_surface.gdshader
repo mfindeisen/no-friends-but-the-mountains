@@ -10,8 +10,8 @@ render_mode diffuse_lambert, specular_disabled;
 uniform vec4 albedo : source_color = vec4(0.6, 0.6, 0.6, 1.0);
 uniform sampler2D detail_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float texel_m = 0.09;
-uniform vec3 top_tint : source_color = vec3(1.08, 1.06, 1.0);
-uniform vec3 under_tint : source_color = vec3(0.84, 0.88, 1.0);
+uniform vec3 top_tint : source_color = vec3(1.07, 1.05, 0.99);
+uniform vec3 under_tint : source_color = vec3(0.88, 0.85, 0.80);
 uniform vec3 emission_color : source_color = vec3(0.0);
 
 varying vec3 v_wp;

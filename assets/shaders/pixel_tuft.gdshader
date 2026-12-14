@@ -37,7 +37,7 @@ void fragment() {
 	vec2 uv = vec2((UV.x + v_frame) / frames, UV.y);
 	vec4 t = texture(sheet, uv);
 	float sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
-	ALBEDO = mix(t.rgb * COLOR.rgb, t.rgb, step(0.18, sat));
+	ALBEDO = mix(t.rgb * COLOR.rgb, t.rgb, step(0.07, sat));
 	ALPHA = t.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 1.0;
