@@ -2,46 +2,87 @@ extends Node
 
 ## Atmospheric audio & music manager for "no friends but the mountains".
 ## Respects live Master, Music, and Ambience/SFX volume sliders from GameState.
+## Music tracks, footsteps, foley and the ambience loops come from tools/gen_audio.py
+## (except the two .wav themes).
 
-const THEME_MENU_PATH: String = "res://assets/audio/theme_maqam_kurd.wav"
-const THEME_PROLOGUE_PATH: String = "res://assets/audio/theme_prologue_village.wav"
+## Ambience beds and the spatial sources in the scenes; its volume is the ambience slider.
 const AMBIENCE_BUS: String = "Ambience"
-## Gentle low-pass on the procedural wind/river bed so it sits under the duduk instead of hissing.
-const AMBIENCE_LOWPASS_HZ: float = 1900.0
-const AMBIENT_BASE_DB: float = -11.0
+## Takes the last hiss off the synthesised loops.
+const AMBIENCE_LOWPASS_HZ: float = 5500.0
 
-var _menu_music: AudioStreamPlayer
-var _menu_base_db: float = -42.0
-var _menu_target_base_db: float = -42.0
-var _menu_active: bool = false
+## Ambience beds: seamless loops mixed from the chapter's intensities (set_*_mix).
+## Levels in dB at full intensity, balancing the loops against each other and the music.
+const BED_PATH: String = "res://assets/audio/amb_%s.ogg"
+const BED_DB: Dictionary = {
+	"wind": -17.0,
+	"wind_soft": -19.0,
+	"fire": -13.0,
+	"river": -10.0,
+	"rotor": -10.0,
+}
+## How fast a bed follows a change of intensity (gain per second).
+const BED_FADE: float = 0.8
 
-var _prologue_music: AudioStreamPlayer
-var _prologue_base_db: float = -42.0
-var _prologue_target_base_db: float = -42.0
-var _prologue_active: bool = false
+## Silence level for music fades; a track below FADE_STOP_DB that is no longer wanted stops.
+const MUSIC_SILENT_DB: float = -42.0
+const MUSIC_FADE_STOP_DB: float = -38.0
+const MUSIC_PATHS: Dictionary = {
+	"menu": "res://assets/audio/theme_maqam_kurd.wav",
+	"prologue": "res://assets/audio/theme_prologue_village.wav",
+	## Act I after the Prologue: blûr over a drone (Chapter I ridge, Chapter II trail).
+	"ridge": "res://assets/audio/theme_ridge_dawn.ogg",
+}
 
-var _ambient_player: AudioStreamPlayer
-var _ambient_playback: AudioStreamGeneratorPlayback
+## Footsteps: short recorded-style samples, a few variants per surface.
+const STEP_PATH: String = "res://assets/audio/sfx/step_%s_%d.wav"
+const STEP_VARIANTS: int = 5
+const STEP_WALK_DB: float = -22.0
+const STEP_RUN_DB: float = -16.5
+const STEP_VOICES: int = 4
+
+## Hand foley: what Avîn touches (cloth, herbs, wood, water, beads, glass, fire).
+## Replaces the old choice chime for things done in the world; the chime stays for menus.
+const FOLEY_PATH: String = "res://assets/audio/sfx/foley_%s.wav"
+const FOLEY_DB: float = -13.0
+const FOLEY_VOICES: int = 2
+
+
+class MusicTrack:
+	var player: AudioStreamPlayer
+	var path: String
+	var base_db: float = MUSIC_SILENT_DB
+	var target_db: float = MUSIC_SILENT_DB
+	var active: bool = false
+
+
+var _music: Dictionary = {}
+
+var _beds: Dictionary = {} # layer -> AudioStreamPlayer
+var _bed_level: Dictionary = {} # layer -> current linear gain
 var _sfx_player: AudioStreamPlayer
 var _sfx_playback: AudioStreamGeneratorPlayback
 
+var _step_players: Array[AudioStreamPlayer] = []
+var _step_streams: Dictionary = {}
+var _step_next_voice: int = 0
+var _step_last_variant: int = -1
+var _step_surface: String = "earth"
+
+var _foley_players: Array[AudioStreamPlayer] = []
+var _foley_streams: Dictionary = {}
+var _foley_next_voice: int = 0
+
 var _sample_rate: float = 22050.0
-var _time: float = 0.0
-var _wind_lp: float = 0.0
-var _rumble_lp: float = 0.0
-var _stream_lp: float = 0.0
-var _river_bp: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _mode: String = "menu"
 var _fire_intensity: float = 0.55
 var _helicopter_intensity: float = 0.45
 var _stream_intensity: float = 0.0
+var _in_cave: bool = false
 var _master_ambient_gain: float = 0.0
 var _target_ambient_gain: float = 0.0
 
-var _step_samples_left: int = 0
-var _step_lp: float = 0.0
 var _chime_samples_left: int = 0
 var _chime_phase: float = 0.0
 
@@ -49,33 +90,29 @@ var _chime_phase: float = 0.0
 func _ready() -> void:
 	_rng.randomize()
 
-	_menu_music = AudioStreamPlayer.new()
-	_menu_music.name = "MaqamKurdMusic"
-	_menu_music.volume_db = -42.0
-	_menu_music.finished.connect(func() -> void:
-		if _menu_active and _menu_music.stream != null:
-			_menu_music.play()
-	)
-	add_child(_menu_music)
+	for track_name: String in MUSIC_PATHS:
+		var track := MusicTrack.new()
+		track.path = MUSIC_PATHS[track_name]
+		track.player = AudioStreamPlayer.new()
+		track.player.name = "Music_" + track_name
+		track.player.volume_db = MUSIC_SILENT_DB
+		# The .wav themes do not loop on import: restart them while they are wanted.
+		track.player.finished.connect(func() -> void:
+			if track.active and track.player.stream != null:
+				track.player.play()
+		)
+		add_child(track.player)
+		_music[track_name] = track
 
-	_prologue_music = AudioStreamPlayer.new()
-	_prologue_music.name = "PrologueLamentMusic"
-	_prologue_music.volume_db = -42.0
-	_prologue_music.finished.connect(func() -> void:
-		if _prologue_active and _prologue_music.stream != null:
-			_prologue_music.play()
-	)
-	add_child(_prologue_music)
-
-	_ambient_player = AudioStreamPlayer.new()
-	_ambient_player.name = "AmbientGenerator"
-	var amb_gen := AudioStreamGenerator.new()
-	amb_gen.mix_rate = _sample_rate
-	amb_gen.buffer_length = 0.25
-	_ambient_player.stream = amb_gen
-	_ambient_player.volume_db = AMBIENT_BASE_DB
-	_ambient_player.bus = _ensure_ambience_bus()
-	add_child(_ambient_player)
+	var amb_bus: String = _ensure_ambience_bus()
+	for layer: String in BED_DB:
+		var bed := AudioStreamPlayer.new()
+		bed.name = "Bed_" + layer
+		bed.bus = amb_bus
+		bed.stream = _loop_stream(layer)
+		add_child(bed)
+		_beds[layer] = bed
+		_bed_level[layer] = 0.0
 
 	_sfx_player = AudioStreamPlayer.new()
 	_sfx_player.name = "SfxGenerator"
@@ -85,6 +122,18 @@ func _ready() -> void:
 	_sfx_player.stream = sfx_gen
 	_sfx_player.volume_db = -10.0
 	add_child(_sfx_player)
+
+	for i in range(STEP_VOICES):
+		var step := AudioStreamPlayer.new()
+		step.name = "Footstep%d" % i
+		add_child(step)
+		_step_players.append(step)
+
+	for i in range(FOLEY_VOICES):
+		var foley := AudioStreamPlayer.new()
+		foley.name = "Foley%d" % i
+		add_child(foley)
+		_foley_players.append(foley)
 
 	GameState.audio_settings_changed.connect(_apply_volume_offsets)
 	_apply_volume_offsets()
@@ -120,32 +169,75 @@ func _ambience_offset_db() -> float:
 
 func _apply_volume_offsets() -> void:
 	var amb_off: float = _ambience_offset_db()
-	if _ambient_player != null:
-		_ambient_player.volume_db = AMBIENT_BASE_DB + amb_off
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(AMBIENCE_BUS), amb_off)
 	if _sfx_player != null:
 		_sfx_player.volume_db = -10.0 + amb_off
 	var mus_off: float = _music_offset_db()
-	if _menu_music != null:
-		_menu_music.volume_db = _menu_base_db + mus_off
-	if _prologue_music != null:
-		_prologue_music.volume_db = _prologue_base_db + mus_off
+	for track: MusicTrack in _music.values():
+		track.player.volume_db = track.base_db + mus_off
 
 
-func _ensure_stream(player: AudioStreamPlayer, path: String) -> bool:
-	if player.stream != null:
+func _ensure_stream(track: MusicTrack) -> bool:
+	if track.player.stream != null:
 		return true
-	if ResourceLoader.exists(path):
-		var s := load(path) as AudioStream
+	if ResourceLoader.exists(track.path):
+		var s := load(track.path) as AudioStream
+		if s is AudioStreamOggVorbis:
+			(s as AudioStreamOggVorbis).loop = true
 		if s != null:
-			player.stream = s
+			track.player.stream = s
 			return true
 	return false
 
 
+## Fades every other track out and `track_name` in to `target_db`;
+## if it is not already playing it starts at `start_db`.
+func _play_music(track_name: String, target_db: float, start_db: float) -> void:
+	for other_name: String in _music:
+		if other_name != track_name:
+			var other: MusicTrack = _music[other_name]
+			other.active = false
+			other.target_db = MUSIC_SILENT_DB
+	var track: MusicTrack = _music[track_name]
+	if not _ensure_stream(track):
+		return
+	track.active = true
+	track.target_db = target_db
+	if not track.player.playing:
+		track.base_db = start_db
+		track.player.volume_db = track.base_db + _music_offset_db()
+		track.player.play()
+
+
+## One of the ambience loops (wind, wind_soft, fire, river, rotor), set to loop.
+func _loop_stream(layer: String) -> AudioStream:
+	var path: String = BED_PATH % layer
+	if not ResourceLoader.exists(path):
+		return null
+	var s := load(path) as AudioStreamOggVorbis
+	if s != null:
+		s.loop = true
+	return s
+
+
+## A looping ambience layer that sits at a place in the scene (a fire, the river, the
+## helicopter): add it under the source. `unit_db` is its level at 1 m, `max_distance`
+## where it falls silent. It plays on the Ambience bus, so it follows the slider.
+func make_spatial_loop(layer: String, unit_db: float, max_distance: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.name = "Sound_" + layer
+	p.stream = _loop_stream(layer)
+	p.bus = AMBIENCE_BUS
+	p.volume_db = unit_db
+	p.unit_size = 3.0
+	p.max_distance = max_distance
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.attenuation_filter_cutoff_hz = 9000.0
+	p.autoplay = true
+	return p
+
+
 func _ensure_players_running() -> void:
-	if not _ambient_player.playing:
-		_ambient_player.play()
-		_ambient_playback = _ambient_player.get_stream_playback() as AudioStreamGeneratorPlayback
 	if not _sfx_player.playing:
 		_sfx_player.play()
 		_sfx_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
@@ -158,67 +250,42 @@ func start_menu_music() -> void:
 	_fire_intensity = 0.0
 	_helicopter_intensity = 0.0
 	_ensure_players_running()
-
-	_prologue_active = false
-	_prologue_target_base_db = -42.0
-	if _ensure_stream(_menu_music, THEME_MENU_PATH):
-		_menu_active = true
-		_menu_target_base_db = -5.0
-		if not _menu_music.playing:
-			_menu_base_db = -28.0
-			_menu_music.volume_db = _menu_base_db + _music_offset_db()
-			_menu_music.play()
+	_play_music("menu", -5.0, -28.0)
 
 
 func start_prologue_ambience() -> void:
 	_mode = "prologue"
+	_step_surface = "earth"
 	_target_ambient_gain = 0.92
 	_fire_intensity = 0.55
 	_helicopter_intensity = 0.40
 	_stream_intensity = 0.0
 	_ensure_players_running()
-
-	_menu_active = false
-	_menu_target_base_db = -42.0
-	if _ensure_stream(_prologue_music, THEME_PROLOGUE_PATH):
-		_prologue_active = true
-		_prologue_target_base_db = -13.5
-		if not _prologue_music.playing:
-			_prologue_base_db = -32.0
-			_prologue_music.volume_db = _prologue_base_db + _music_offset_db()
-			_prologue_music.play()
+	_play_music("prologue", -13.5, -32.0)
 
 
 func set_prologue_music_swell(db_level: float) -> void:
-	if _prologue_active:
-		_prologue_target_base_db = clampf(db_level, -24.0, -7.5)
+	var track: MusicTrack = _music["prologue"]
+	if track.active:
+		track.target_db = clampf(db_level, -24.0, -7.5)
 
 
 func start_chapter1_ambience() -> void:
 	_mode = "chapter1"
+	_step_surface = "gravel"
 	_target_ambient_gain = 0.72
 	_fire_intensity = 0.08
 	_helicopter_intensity = 0.0
 	_stream_intensity = 0.72
 	_ensure_players_running()
-
-	_prologue_active = false
-	_prologue_target_base_db = -42.0
-	if _ensure_stream(_menu_music, THEME_MENU_PATH):
-		_menu_active = true
-		_menu_target_base_db = -12.5
-		if not _menu_music.playing:
-			_menu_base_db = -32.0
-			_menu_music.volume_db = _menu_base_db + _music_offset_db()
-			_menu_music.play()
+	_play_music("ridge", -10.0, -32.0)
 
 
 func stop_ambience() -> void:
 	_target_ambient_gain = 0.0
-	_menu_active = false
-	_menu_target_base_db = -42.0
-	_prologue_active = false
-	_prologue_target_base_db = -42.0
+	for track: MusicTrack in _music.values():
+		track.active = false
+		track.target_db = MUSIC_SILENT_DB
 
 
 func set_prologue_mix(fire_level: float, helicopter_level: float) -> void:
@@ -232,44 +299,75 @@ func set_chapter1_mix(fire_level: float, stream_level: float) -> void:
 
 
 func start_chapter2_ambience() -> void:
-	_mode = "prologue"
+	_mode = "chapter2"
+	_in_cave = false
+	_step_surface = "gravel"
 	_target_ambient_gain = 0.86
 	_fire_intensity = 0.05
 	_helicopter_intensity = 0.22
 	_stream_intensity = 0.12
 	_ensure_players_running()
-
-	_menu_active = false
-	_menu_target_base_db = -42.0
-	if _ensure_stream(_prologue_music, THEME_PROLOGUE_PATH):
-		_prologue_active = true
-		_prologue_target_base_db = -14.5
-		if not _prologue_music.playing:
-			_prologue_base_db = -32.0
-			_prologue_music.volume_db = _prologue_base_db + _music_offset_db()
-			_prologue_music.play()
+	_play_music("ridge", -12.5, -32.0)
 
 
 func set_chapter2_mix(fire_level: float, helicopter_level: float, in_cave: bool) -> void:
 	_fire_intensity = clampf(fire_level, 0.0, 1.0)
 	_helicopter_intensity = clampf(helicopter_level, 0.0, 1.0)
 	_target_ambient_gain = 0.65 if in_cave else 0.88
+	_in_cave = in_cave
 	if in_cave:
-		_prologue_active = false
-		_prologue_target_base_db = -42.0
-		if _ensure_stream(_menu_music, THEME_MENU_PATH):
-			_menu_active = true
-			_menu_target_base_db = -13.0
-			if not _menu_music.playing:
-				_menu_base_db = -30.0
-				_menu_music.volume_db = _menu_base_db + _music_offset_db()
-				_menu_music.play()
+		_play_music("menu", -13.0, -30.0)
 
 
-func play_footstep() -> void:
-	_step_samples_left = int(_sample_rate * 0.075)
+## One footstep at heel strike. `run_amount` 0 = walking, 1 = running.
+func play_footstep(run_amount: float = 0.0) -> void:
+	var variants: Array = _step_variants(_step_surface)
+	if variants.is_empty():
+		return
+	var pick: int = _rng.randi_range(0, variants.size() - 1)
+	if pick == _step_last_variant and variants.size() > 1:
+		pick = (pick + 1 + _rng.randi_range(0, variants.size() - 2)) % variants.size()
+	_step_last_variant = pick
+
+	var player: AudioStreamPlayer = _step_players[_step_next_voice]
+	_step_next_voice = (_step_next_voice + 1) % _step_players.size()
+	player.stream = variants[pick]
+	player.pitch_scale = _rng.randf_range(0.93, 1.06)
+	var run: float = clampf(run_amount, 0.0, 1.0)
+	player.volume_db = lerpf(STEP_WALK_DB, STEP_RUN_DB, run) + _rng.randf_range(-1.5, 1.0) + _ambience_offset_db()
+	player.play()
 
 
+func _step_variants(surface: String) -> Array:
+	if not _step_streams.has(surface):
+		var list: Array = []
+		for k in range(1, STEP_VARIANTS + 1):
+			var path: String = STEP_PATH % [surface, k]
+			if ResourceLoader.exists(path):
+				var s := load(path) as AudioStream
+				if s != null:
+					list.append(s)
+		_step_streams[surface] = list
+	return _step_streams[surface]
+
+
+## A short handled sound: "cloth", "herb", "wood", "water", "beads", "glass" or "fire".
+func play_foley(kind: String) -> void:
+	if not _foley_streams.has(kind):
+		var path: String = FOLEY_PATH % kind
+		_foley_streams[kind] = load(path) as AudioStream if ResourceLoader.exists(path) else null
+	var stream: AudioStream = _foley_streams[kind]
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = _foley_players[_foley_next_voice]
+	_foley_next_voice = (_foley_next_voice + 1) % _foley_players.size()
+	player.stream = stream
+	player.pitch_scale = _rng.randf_range(0.95, 1.04)
+	player.volume_db = FOLEY_DB + _ambience_offset_db()
+	player.play()
+
+
+## UI only (menus, dialogue choices). Things done in the world use play_foley().
 func play_choice_chime() -> void:
 	_chime_samples_left = int(_sample_rate * 0.30)
 	_chime_phase = 0.0
@@ -279,70 +377,51 @@ func _process(delta: float) -> void:
 	_master_ambient_gain = move_toward(_master_ambient_gain, _target_ambient_gain, delta * 0.45)
 	var mus_off: float = _music_offset_db()
 
-	if _menu_music.playing:
-		_menu_base_db = move_toward(_menu_base_db, _menu_target_base_db, delta * 10.0)
-		_menu_music.volume_db = _menu_base_db + mus_off
-		if not _menu_active and _menu_base_db <= -38.0:
-			_menu_music.stop()
+	for track: MusicTrack in _music.values():
+		if not track.player.playing:
+			continue
+		track.base_db = move_toward(track.base_db, track.target_db, delta * 10.0)
+		track.player.volume_db = track.base_db + mus_off
+		if not track.active and track.base_db <= MUSIC_FADE_STOP_DB:
+			track.player.stop()
 
-	if _prologue_music.playing:
-		_prologue_base_db = move_toward(_prologue_base_db, _prologue_target_base_db, delta * 10.0)
-		_prologue_music.volume_db = _prologue_base_db + mus_off
-		if not _prologue_active and _prologue_base_db <= -38.0:
-			_prologue_music.stop()
-
-	if _ambient_playback != null and _master_ambient_gain > 0.001:
-		_fill_ambient_buffer()
+	_mix_beds(delta)
 	if _sfx_playback != null:
 		_fill_sfx_buffer()
 
 
-func _fill_ambient_buffer() -> void:
-	var frames_available: int = _ambient_playback.get_frames_available()
-	var dt: float = 1.0 / _sample_rate
-	for _i in range(frames_available):
-		_time += dt
-		var white: float = _rng.randf_range(-1.0, 1.0)
-		var sample: float = 0.0
+## Which beds sound in the current mode, at what share of their level. Where a scene
+## has the source itself (FireEmitter.add_sound, the river, the helicopter on the
+## searchlight), the bed keeps only a share of it as distance and background.
+func _bed_gains() -> Dictionary:
+	match _mode:
+		"menu":
+			return {"wind_soft": 0.9}
+		"prologue":
+			# The whole village burning; the helicopter is also heard where it hovers.
+			return {"wind": 1.0, "fire": _fire_intensity, "rotor": _helicopter_intensity * 0.6}
+		"chapter2":
+			var wind: String = "wind_soft" if _in_cave else "wind"
+			return {wind: 1.0, "fire": _fire_intensity * 0.35, "rotor": _helicopter_intensity * 0.6, "river": _stream_intensity}
+		_:
+			return {"wind_soft": 1.0, "river": _stream_intensity * 0.45, "fire": _fire_intensity * 0.3}
 
-		if _mode == "prologue":
-			_wind_lp = lerpf(_wind_lp, white, 0.025)
-			var wind_swell: float = 0.55 + 0.45 * sin(_time * 0.42)
-			var wind: float = _wind_lp * wind_swell * 0.32
 
-			var rotor_env: float = pow(0.5 + 0.5 * sin(_time * TAU * 6.4), 2.5)
-			var heli_tone: float = sin(_time * TAU * 46.0) * 0.65 + sin(_time * TAU * 92.0) * 0.25
-			_rumble_lp = lerpf(_rumble_lp, white, 0.008)
-			var heli: float = (heli_tone * rotor_env * 0.22 + _rumble_lp * 0.28) * _helicopter_intensity
-
-			var crackle: float = 0.0
-			if _rng.randf() < 0.0022 * _fire_intensity:
-				crackle = _rng.randf_range(-0.42, 0.42) * _fire_intensity
-
-			sample = (wind + heli + crackle) * _master_ambient_gain
-		elif _mode == "menu":
-			_wind_lp = lerpf(_wind_lp, white, 0.015)
-			var swell: float = 0.4 + 0.6 * sin(_time * 0.22)
-			sample = _wind_lp * swell * 0.22 * _master_ambient_gain
-		else:
-			_wind_lp = lerpf(_wind_lp, white, 0.014)
-			var alpine_swell: float = 0.45 + 0.55 * sin(_time * 0.28)
-			var wind: float = _wind_lp * alpine_swell * 0.22
-
-			# Softer, darker river: lower pole on the upper band and less of it in the mix.
-			_stream_lp = lerpf(_stream_lp, white, 0.09)
-			_river_bp = lerpf(_river_bp, white, 0.028)
-			var rush_mod: float = 0.78 + 0.22 * sin(_time * 1.45 + sin(_time * 0.55))
-			var river: float = ((_stream_lp - _wind_lp) * 0.19 + _river_bp * 0.18) * rush_mod * _stream_intensity
-
-			var crackle: float = 0.0
-			if _rng.randf() < 0.0020 * _fire_intensity:
-				crackle = _rng.randf_range(-0.44, 0.44) * _fire_intensity
-
-			sample = (wind + river + crackle) * _master_ambient_gain
-
-		sample = clampf(sample, -0.85, 0.85)
-		_ambient_playback.push_frame(Vector2(sample, sample))
+func _mix_beds(delta: float) -> void:
+	var gains: Dictionary = _bed_gains()
+	for layer: String in _beds:
+		var bed: AudioStreamPlayer = _beds[layer]
+		if bed.stream == null:
+			continue
+		var want: float = float(gains.get(layer, 0.0)) * _master_ambient_gain
+		var level: float = move_toward(float(_bed_level[layer]), want, delta * BED_FADE)
+		_bed_level[layer] = level
+		if level > 0.005:
+			bed.volume_db = float(BED_DB[layer]) + linear_to_db(level)
+			if not bed.playing:
+				bed.play(randf() * bed.stream.get_length())
+		elif bed.playing:
+			bed.stop()
 
 
 func _fill_sfx_buffer() -> void:
@@ -350,12 +429,6 @@ func _fill_sfx_buffer() -> void:
 	var dt: float = 1.0 / _sample_rate
 	for _i in range(frames_available):
 		var out: float = 0.0
-		if _step_samples_left > 0:
-			var env: float = float(_step_samples_left) / (_sample_rate * 0.075)
-			var grit: float = _rng.randf_range(-1.0, 1.0)
-			_step_lp = lerpf(_step_lp, grit, 0.18)
-			out += _step_lp * env * 0.38
-			_step_samples_left -= 1
 		if _chime_samples_left > 0:
 			var env_c: float = float(_chime_samples_left) / (_sample_rate * 0.30)
 			_chime_phase += dt * TAU * 293.66

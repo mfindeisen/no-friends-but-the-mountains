@@ -22,6 +22,12 @@ var _burst_timer: float = 0.0
 var _flare: float = 0.0
 
 
+## Its crackle, heard around it: AudioManager's fire loop as a spatial source.
+func add_sound(unit_db: float = -4.0, max_distance: float = 24.0) -> void:
+	if not has_node("Sound_fire"):
+		add_child(AudioManager.make_spatial_loop("fire", unit_db, max_distance))
+
+
 func _ready() -> void:
 	_phase = randf() * 100.0
 	_flicker_noise.seed = randi()
