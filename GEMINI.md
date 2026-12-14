@@ -11,7 +11,8 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 * **Engine:** Godot 4 (Forward+ / Vulkan renderer, GDScript)
 * **Language:** All in-game text, UI, dialogue, and code identifiers/comments must be in **English**, incorporating authentic **Kurdish (Kurmanji/Sorani)** cultural terms naturally where appropriate.
 * **Localization:** English is the source text and the message id. Translations live in `localization/<code>/strings.json` (`de` German, `ku` Kurmanji, `ckb` Sorani in Arabic script) and are loaded by the `Localization` autoload; players switch language in the main menu or in Settings. Labels/Buttons/RichTextLabels translate English text automatically, so only `%s` templates and joined fragments need `tr()`. After adding or changing any player-facing English string, run `python3 tools/extract_strings.py` and add the missing entries for every language.
-* **Setting:** Iraqi Kurdistan — terraced Zagros mountain villages and high limestone ridges during the **1988 Anfal campaign**.
+* **Setting:** Mountain villages and high limestone ridges in the north of Iraqi Kurdistan during the **1988 Anfal campaign**. The story draws on the book *The Girl Who Couldn't Escape* (Arafat Artisy); region, season and village details are still being researched against it (see `PLAN.md`, 5.0).
+* **The place is never named in-game:** player-facing text stays general ("Kurdistan, 1988"). Do not write "Zagros" or a specific region/town into dialogue, items, objectives or cards; internal asset and node names (`zagros_*`) may stay.
 * **Core Design Pillar:** Atmosphere and human storytelling take precedence over complex mechanics. Keep interactions simple, grounded, and emotionally resonant.
 
 ---
@@ -19,7 +20,9 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 ## 2. Narrative Tone & Cultural Authenticity
 
 * **Grounded & Dignified:** Avoid melodrama, sensationalism, or voyeuristic violence. Convey tragedy through absence, smoke, cold, exhaustion, and quiet human resilience.
-* **No Generic "Middle East / Desert" Clichés:** Kurdistan's Zagros region is rugged, rocky, terraced, and alpine—NOT a yellow-filtered sand desert.
+* **No Generic "Middle East / Desert" Clichés:** Kurdistan's mountains are rugged, rocky, wooded with oak, and alpine—NOT a yellow-filtered sand desert.
+* **Not cozy:** The mood serves the subject. The world is cold, sparse and overcast by default; warmth exists only where characters make it (a rekindled fire, tea, the cave hearth, the lamp in Avîn's hand) and should read as something they achieved, not as decoration. No fireflies, flower carpets or lamps burning in daylight at a hiding place.
+* **Poison gas is never shown:** no images of attacks or victims and no playable gas scene. It may be named indirectly, in words: the intro's history, a rumour, a story about another village, something seen from far away.
 * **Absence, not spectacle:** Grief lives in what is missing and in what people do with their hands (counting bread, glasses, beads). Allow a single crack per character, then let them change the subject; never explain a loss in full.
 * **Characters speak to each other, not to the player:** No tourist-guide exposition ("Kurdish shepherds have done X for generations"). A custom is shown through a personal memory instead ("Father tied one like this when I was small"). Go easy on landscape words (limestone, Zagros, mist) inside dialogue; the set already shows them.
 * **No controls in dialogue:** Key hints belong in the HUD objective or a `(F)` suffix on a whisper, never in a character's line.
@@ -47,7 +50,7 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 
 ### Act 0 — Prologue: *The Village (1988)*
 * **Format:** Short, linear, tightly directed 3–5 minute escape corridor leading uphill from the family courtyard to a rocky mountain pass.
-* **Atmosphere:** Dusk/night, burning terraced mudbrick roofs, rising smoke and glowing embers, distant rumble/helicopter pulse, sweeping searchlight in the haze, fleeing villagers.
+* **Atmosphere:** Dusk/night, burning flat earthen roofs, rising smoke and glowing embers, distant rumble/helicopter pulse, sweeping searchlight in the haze, fleeing villagers.
 * **Dapîr Gulê (mid-alley):** Halfway up the burning alley an old woman, Dapîr Gulê, sits against a terrace wall with her grandchildren Azad and Hêvî; her knees gave out. Avîn must stop: she helps her up and walks her to the pass arm in arm (slow, no running) while the children follow. Below the crest the three go on alone. Stored as `GameState.prologue_escort` ("", "escorting", "done").
 * **Key Choice:** At the family doorstep, Avîn can choose to grab the heavy rolled **`kelîm`** (briefly slows movement), take her father's **`family photograph`**, or **leave everything and run**. This choice is stored in `GameState` and alters Dayê's dialogue and visuals in Chapter I.
 
@@ -63,14 +66,16 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
   6. The bread scene runs on (`"next"`) into the talk about **Father**: he went down to the valley road with the men three days ago, Berzan with them; none came back. Avîn answers with hope or silence. Only then does the dusk fall and Mam Rostem warn of trucks on the road.
 
 ### Act I — Chapter II: *The Trail to the Şikeft*
-* **Format:** Dusk climb up a goat trail with the brass `çira` (F covers it under the shawl while a helicopter searchlight sweeps the gorge), helping Dayê over a steep step, a cairn with red wool (Father tied one like it; "if he is in these mountains, he knows to follow them"), then the hidden cave (`şikeft`).
-* **In the şikeft:** after lighting the hearth, optional moments with Xaltîka Şîrîn (she counts six glasses; if Avîn carries the `tizbî`, it goes to her: "one for every step he still has to climb") and with Dapîr Gulê (Mam Rostem carried her up; Azad asleep, Hêvî watching the cave mouth).
+* **Format:** Dusk climb up a goat trail, Dayê on Avîn's arm the whole way (`TrailCompanion`), the brass `çira` in the other hand (F covers it under the shawl). Mam Rostem speaks with them at the start, then goes ahead to watch the bend. A rock step where Dayê must rest and Avîn helps her up. A helicopter searchlight sweeps the bend: if it catches the open flame it stops on them, Dayê pulls Avîn down against the rock, and they wait until it moves on (no game over). A cairn with red wool (Father tied one like it): after a hopeful answer on the ridge, "if he is in these mountains, he knows to follow them"; after silence, one more stone and neither says his name. Then the hidden cave (`şikeft`), where Dayê lets go and sits down on her bedding.
+* **In the şikeft:** after lighting the hearth, optional moments with Xaltîka Şîrîn (she counts six glasses; if Avîn carries the `tizbî`, it goes to her: "one for every step he still has to climb"; if she carries Father's photograph, she shows it: "hold it up to the fire") and with Dapîr Gulê (Mam Rostem carried her up; Azad asleep, Hêvî watching the cave mouth).
+* **Echo of the doorstep choice, at Azad:** with the kelîm, Avîn lays Dayê's kelîm over the shivering boy (`gave_kelim`); with empty hands, she carries him to the warm stones (`carried_azad`): "I brought nothing from home, Dapîr. Only people."
 * **Council (Act I ending):** a real dilemma, both sides with a cost. *Leave at first light* while the cloud hides the Derbend pass (Dayê's strength, the bread) but anyone still coming finds an empty cave: they leave a cairn with red wool and Şîrîn's full `çaydan`. *Wait one morning* for Nesrîn and anyone else on the road, knowing that if the cloud lifts they cross the pass in the open. Stored as `GameState.chapter2_choice`.
 
 ### Story threads (keep consistent)
 * **Father** (unnamed in dialogue): went down to the valley road with the men of the lower houses three days before the Prologue; not seen since. Never confirmed dead. Avîn hopes; Dayê cannot yet.
 * **Berzan**, Xaltîka Şîrîn's son, went with them. She counts things.
 * **Nesrîn**, mother of Azad and Hêvî, went ahead with the baby and never arrived; red scarf.
+* **Hêvî's promise** (open for Act II): on the ridge Avîn promised to tell her the moment she sees a red scarf; Hêvî holds her to it at the council. Whether a red scarf is ever seen, and what Avîn tells her if it is not, is still undecided.
 * **Red wool** on cairns: the shepherds' way-marking, Father's memory, and the sign left for whoever comes after.
 
 ---
@@ -104,8 +109,8 @@ Characters must be clearly recognizable as Kurdish through silhouettes, garments
 | **Lighting & Fog** | Flickering point lights, hard shadows, dense warm-grey smoke | Cool diffuse overcast sky light, soft shadows, pale blue-grey fog `#9EAAB5` |
 
 ### Key Environmental Motifs
-* **Village (Prologue):** Terraced houses built into the slope, flat earthen roofs with protruding dark `dar` beams, small recessed windows with faded turquoise shutters (`#4F7B82`), low dry-stone walls, clay `tanûr`, hanging `kelîm` rugs, overturned wooden cart.
-* **Mountains (Chapter I):** Stepped/layered Zagros limestone ledges, loose scree paths, gnarled `berû` dwarf oaks, stone campfire ring with `çaydan`, tarp/blanket lean-to shelters, clear mountain brook.
+* **Village (Prologue):** Rubble-stone houses spread loosely over the slope (not densely stacked Hawraman-style terraces), flat earthen roofs on protruding dark `dar` beams, small recessed windows with faded turquoise shutters (`#4F7B82`), low dry-stone walls, oak woods on the hillside, clay `tanûr`, hanging `kelîm` rugs, overturned wooden cart. Details pending research (`PLAN.md` 5.0–5.1).
+* **Mountains (Chapter I):** Stepped limestone ledges, loose scree paths, gnarled `berû` dwarf oaks, stone campfire ring with `çaydan`, tarp/blanket lean-to shelters, clear mountain brook.
 
 ---
 

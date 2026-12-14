@@ -12,6 +12,10 @@ export/
 *.blend1
 *.blend2
 
+# Python
+__pycache__/
+*.pyc
+
 # OS files
 .DS_Store
 Thumbs.db
