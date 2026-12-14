@@ -59,6 +59,7 @@ const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable
 @onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
 @onready var chapter_transition: ChapterTransition = $ChapterTransition
 @onready var env_root: Node3D = $EnvironmentRoot
+var _ground: GroundKit.Grid = null
 @onready var npcs_root: Node3D = $NPCsRoot
 @onready var interactables_root: Node3D = $InteractablesRoot
 
@@ -77,6 +78,7 @@ var _daye_zone: InteractableZone = null
 var _sirin_zone: InteractableZone = null
 var _rostem_zone: InteractableZone = null
 var _hesen_zone: InteractableZone = null
+var _gule_zone: InteractableZone = null
 var _npc_animators: Array[HumanoidAnimator] = []
 var _daye_animator: HumanoidAnimator = null
 var _sirin_animator: HumanoidAnimator = null
@@ -86,6 +88,7 @@ var _daye_pos: Vector3 = Vector3.ZERO
 var _sirin_pos: Vector3 = Vector3.ZERO
 var _rostem_pos: Vector3 = Vector3.ZERO
 var _hesen_pos: Vector3 = Vector3.ZERO
+var _gule_pos: Vector3 = Vector3.ZERO
 var _sway_nodes: Array[Node3D] = []
 var _ember_time: float = 0.0
 
@@ -102,6 +105,7 @@ func _ready() -> void:
 	_build_mountain_river()
 	_build_zagros_mountains()
 	_build_npcs_and_interactables()
+	WorldStyle.stylize(self)
 
 	avin.set_carrying_kelim(false)
 	avin.set_camera(camera_rig.camera)
@@ -112,7 +116,6 @@ func _ready() -> void:
 	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter2)
-	chapter_transition.replay_requested.connect(_on_replay_from_prologue)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
 	AudioManager.start_chapter1_ambience()
@@ -159,6 +162,10 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 		_ignite_campfire()
 	else:
 		AudioManager.set_chapter1_mix(0.08, 0.75)
+	if GameState.daye_fed and not GameState.ridge_dusk_alert:
+		# Saved during the bread / Father talk, before it ended: the dusk has fallen meanwhile.
+		GameState.ridge_dusk_alert = true
+		GameState.current_objective = "Join Mam Rostem at the eastern cliff edge before dusk."
 	if GameState.ridge_dusk_alert:
 		_shift_to_dusk_atmosphere(true)
 
@@ -244,6 +251,12 @@ func _build_ridge_terrain() -> void:
 
 			if vx > 14.0:
 				col = col.darkened(0.28)
+			# Wildness for GroundKit: the trampled camp floor and the wet river bed
+			# stay bare, the open ledge grows grass.
+			var wild: float = clampf(1.0 - path_t * 1.35, 0.0, 1.0)
+			if dx_river < 2.6:
+				wild *= 0.15
+			col.a = wild
 			colors.append(col)
 
 	var stride: int = cols + 1
@@ -263,11 +276,16 @@ func _build_ridge_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.92
-	OrganicFX.apply_ground_detail(mat)
-	mesh.surface_set_material(0, mat)
+	# Morning ledge: alpine grass on the open ground, bare trodden earth at the camp.
+	mesh.surface_set_material(0, GroundKit.terrain_material({
+		"grass_color": Color("#5F6E45"),
+		"grass_amount": 1.0,
+		"dark_mul": Vector3(0.82, 0.82, 0.86),
+		"light_mul": Vector3(1.08, 1.06, 0.98),
+		"macro_size": 13.0,
+	}))
+	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
+	_scatter_ground_life()
 
 	var ground := MeshInstance3D.new()
 	ground.name = "ZagrosRidgeTerrain"
@@ -284,6 +302,23 @@ func _build_ridge_terrain() -> void:
 	cs.shape = tri
 	body.add_child(cs)
 	ground.add_child(body)
+
+
+## Alpine grass, flowers and thorn cushions on the open ledge; pebbles and scree
+## along the river and below the cliffs.
+func _scatter_ground_life() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1989
+	GroundKit.scatter_tufts(env_root, _ground, rng, 3400, [
+		[GroundKit.Tuft.GRASS, 6.0, Color("#7E9058")],
+		[GroundKit.Tuft.DRY_GRASS, 2.5, Color("#B3A274")],
+		[GroundKit.Tuft.FLOWERS, 1.6, Color("#7A8C55")],
+		[GroundKit.Tuft.THORN, 1.2, Color("#8C8A62")],
+	])
+	var near_river := func(x: float, z: float) -> float:
+		return clampf(1.0 - (absf(x + 12.6) - 1.8) / 4.0, 0.0, 1.0)
+	GroundKit.scatter_pebbles(env_root, _ground, rng, 1100, [Color("#8A8C8C"), Color("#6F7377"), Color("#9C9484"), Color("#5E6266")],
+		func(x: float, z: float) -> float: return 0.18 + 0.82 * near_river.call(x, z))
 
 
 func _build_ridge_boundaries() -> void:
@@ -755,7 +790,7 @@ func _build_mountain_river() -> void:
 	var spray := GPUParticles3D.new()
 	spray.name = "RiverMistSpray"
 	spray.position = Vector3(-12.5, ridge_y(-12.5, -6.5) + 0.9, -6.5)
-	spray.amount = 28
+	spray.amount = 14
 	spray.lifetime = 3.8
 	spray.preprocess = 2.0
 	var sproc := ParticleProcessMaterial.new()
@@ -770,7 +805,7 @@ func _build_mountain_river() -> void:
 	sproc.scale_max = 2.1
 	var sgrad := Gradient.new()
 	sgrad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	sgrad.colors = PackedColorArray([Color("#DCE8EE", 0.0), Color("#D6E2E8", 0.22), Color("#9EAAB5", 0.0)])
+	sgrad.colors = PackedColorArray([Color("#DCE8EE", 0.0), Color("#D6E2E8", 0.09), Color("#9EAAB5", 0.0)])
 	var stex := GradientTexture1D.new()
 	stex.gradient = sgrad
 	sproc.color_ramp = stex
@@ -889,6 +924,20 @@ func _build_npcs_and_interactables() -> void:
 	npcs_root.add_child(hesen)
 	_hesen_animator = _attach_npc_animator(hesen, "hesen")
 	_hesen_zone = _add_interact_zone("HesenZone", _hesen_pos + Vector3(-0.6, 0.9, 0.9), 2.5, "Speak with Bapîr Hesen", false, _on_interact_hesen)
+
+	# 4b. Dapîr Gulê and her grandchildren, whom Avîn walked out of the burning alley. Their
+	# mother was not at the shepherds' huts; they sit against the old stone ruin near where
+	# Avîn wakes, Hêvî standing and watching the slope for a red scarf.
+	_gule_pos = Vector3(5.95, ridge_y(5.95, 7.45), 7.45)
+	var family := GuleFamily.new()
+	family.name = "GuleFamily"
+	family.members = [
+		{"who": "gule", "pose": StrandedVillager.Pose.SIT_WALL, "at": _gule_pos, "face": 40.0},
+		{"who": "azad", "pose": StrandedVillager.Pose.SIT_WALL, "at": Vector3(5.35, ridge_y(5.35, 7.95), 7.95), "face": 48.0},
+		{"who": "hevi", "pose": "stand", "at": Vector3(6.3, ridge_y(6.3, 6.3), 6.3), "face": -45.0},
+	]
+	npcs_root.add_child(family)
+	_gule_zone = _add_interact_zone("GuleZone", _gule_pos + Vector3(-0.7, 0.9, -0.6), 2.4, "Speak with Dapîr Gulê", false, _on_interact_gule)
 
 	# 5. Dry beru oak firewood bundle
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
@@ -1062,6 +1111,16 @@ func _on_interact_hesen() -> void:
 	else:
 		avin.play_interaction("kneel_listen", _hesen_pos, true, false)
 		dialogue_box.start_dialogue("bapir_hesen_repeat")
+
+
+func _on_interact_gule() -> void:
+	hud.hide_interact_prompt()
+	avin.play_interaction("kneel_listen", _gule_pos, true, false)
+	if not GameState.talked_to_gule:
+		GameState.talked_to_gule = true
+		dialogue_box.start_dialogue("gule_ridge_first")
+	else:
+		dialogue_box.start_dialogue("gule_ridge_repeat")
 
 
 func _on_gather_cehter() -> void:
@@ -1240,7 +1299,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 				GameState.set_objective("Bring warm nanê tîrî and çayê çiyayê back to Dayê.")
 			elif not GameState.shared_with_hesen:
 				GameState.set_objective("Share warm çayê çiyayê with Bapîr Hesen — or join Mam Rostem at the cliff.")
-		"daye_bring_bread", "daye_bring_bread_and_water", "daye_bring_bread_and_tea":
+		"daye_father_hope", "daye_father_silence":
 			if not GameState.ridge_dusk_alert:
 				GameState.ridge_dusk_alert = true
 				_shift_to_dusk_atmosphere(false)
@@ -1256,8 +1315,5 @@ func _on_continue_to_chapter2() -> void:
 
 
 func _on_resume_explore() -> void:
-	GameState.set_objective("Act I Complete — Explore the ridge or press [I] to inspect keepsakes.")
+	GameState.set_objective("Act I Complete — Explore the ridge or press I to inspect keepsakes.")
 
-
-func _on_replay_from_prologue() -> void:
-	SceneFader.change_scene("res://scenes/ui/MainMenu.tscn")

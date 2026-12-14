@@ -3,7 +3,7 @@ class_name Chapter2Controller
 
 ## Act I — Chapter II: The Trail to the Şikeft (1988)
 ## Dusk ascent along a narrow, misty Zagros limestone goat trail carrying a handheld
-## brass çira oil lamp ([F] Cover / Uncover beneath shawl when helicopter searchlights
+## brass çira oil lamp (F Cover / Uncover beneath shawl when helicopter searchlights
 ## sweep the gorge), helping Dayê up a steep scree step, passing ancient shepherd
 ## cairns (kevirê rê), and reaching the warm hidden limestone cave (şikeft) for the
 ## Act I council.
@@ -35,6 +35,8 @@ const HESEN_SCENE: PackedScene = preload("res://assets/models/bapir_hesen.glb")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
+## Where Dapîr Gulê sits in the şikeft (the cave floor is flat at trail_y(-54)).
+const GULE_CAVE_POS := Vector3(-3.1, 9.6, -56.9)
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var dusk_light: DirectionalLight3D = $DuskMoonLight
@@ -45,6 +47,7 @@ const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_s
 @onready var pause_menu: SettingsPauseMenu = $SettingsPauseMenu
 @onready var chapter_transition: ChapterTransition = $ChapterTransition
 @onready var env_root: Node3D = $EnvironmentRoot
+var _ground: GroundKit.Grid = null
 @onready var npcs_root: Node3D = $NPCsRoot
 @onready var interactables_root: Node3D = $InteractablesRoot
 
@@ -58,6 +61,9 @@ var _rostem_cave_node: Node3D = null
 var _rostem_cave_zone: InteractableZone = null
 var _cairn_zone: InteractableZone = null
 var _cave_hearth_zone: InteractableZone = null
+var _sirin_cave_zone: InteractableZone = null
+var _gule_cave_zone: InteractableZone = null
+var _sirin_cave_node: Node3D = null
 var _cave_fire: FireEmitter = null
 var _cave_warm_light: OmniLight3D = null
 var _cave_cira_prop: Node3D = null
@@ -85,6 +91,7 @@ func _ready() -> void:
 	_build_searchlight()
 	_build_npcs_and_interactables()
 	_build_trail_triggers()
+	WorldStyle.stylize(self)
 
 	avin.set_carrying_kelim(false)
 	avin.set_holding_cira(not GameState.cave_fire_lit)
@@ -97,7 +104,6 @@ func _ready() -> void:
 	pause_menu.save_requested.connect(_on_save_requested)
 	GameState.cira_covered_changed.connect(_on_cira_covered_changed)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
-	chapter_transition.replay_requested.connect(_on_return_main_menu)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
 	AudioManager.start_chapter2_ambience()
@@ -135,7 +141,7 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	if GameState.current_objective != "":
 		GameState.set_objective(GameState.current_objective)
 	else:
-		GameState.set_objective("Lead Dayê up the Zagros goat trail toward the şikeft. Press [F] to cover your çira.")
+		GameState.set_objective("Lead Dayê up the Zagros goat trail toward the şikeft. Press F to cover your çira.")
 
 
 func _on_save_requested() -> void:
@@ -208,8 +214,11 @@ func _build_trail_terrain() -> void:
 			var col: Color = path_stone.lerp(cold_slate, edge_t)
 			if dx < -2.2 and dx > -6.0:
 				col = col.lerp(moss_edge, 0.35)
+			# Wildness for GroundKit: the goat trail itself and the cave floor stay bare.
+			col.a = edge_t
 			if vz < -54.0 and absf(dx) < 5.5:
 				col = cave_dark
+				col.a = 0.0
 			colors.append(col)
 
 	var stride: int = cols + 1
@@ -229,11 +238,16 @@ func _build_trail_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.94
-	OrganicFX.apply_ground_detail(mat)
-	mesh.surface_set_material(0, mat)
+	# Night trail: cold scree with dark mountain grass between the rocks.
+	mesh.surface_set_material(0, GroundKit.terrain_material({
+		"grass_color": Color("#3B4A3A"),
+		"grass_amount": 0.7,
+		"dark_mul": Vector3(0.76, 0.78, 0.84),
+		"light_mul": Vector3(1.16, 1.16, 1.12),
+		"macro_size": 12.0,
+	}))
+	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
+	_scatter_ground_life()
 
 	var ground := MeshInstance3D.new()
 	ground.name = "GoatTrailTerrain"
@@ -250,6 +264,22 @@ func _build_trail_terrain() -> void:
 	cs.shape = tri
 	body.add_child(cs)
 	ground.add_child(body)
+
+
+## Thorn cushions, dry and dark grass beside the trail; scree everywhere, thicker
+## towards the cliff foot and the gorge rim.
+func _scatter_ground_life() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1990
+	var near_trail := func(x: float, z: float) -> float:
+		return clampf(1.0 - (absf(x - trail_center_x(z)) - 7.0) / 6.0, 0.0, 1.0)
+	GroundKit.scatter_tufts(env_root, _ground, rng, 2200, [
+		[GroundKit.Tuft.DRY_GRASS, 4.0, Color("#8E8A74")],
+		[GroundKit.Tuft.GRASS, 3.0, Color("#5E7058")],
+		[GroundKit.Tuft.THORN, 2.5, Color("#77806A")],
+	], func(x: float, z: float) -> float: return _ground.wild_at(x, z) * near_trail.call(x, z))
+	GroundKit.scatter_pebbles(env_root, _ground, rng, 1500, [Color("#6A6D72"), Color("#565A60"), Color("#7C7A74"), Color("#4A4E55")],
+		func(x: float, z: float) -> float: return (0.3 + 0.7 * _ground.wild_at(x, z)) * near_trail.call(x, z))
 
 
 func _build_trail_boundaries() -> void:
@@ -582,12 +612,12 @@ func _build_npcs_and_interactables() -> void:
 	# 4. Inside the Şikeft Cave: Xaltîka Şîrîn, Bapîr Hesen, and (once hearth is lit) Dayê & Mam Rostem!
 	var cave_y: float = trail_y(-58.8)
 
-	var sirin := SIRIN_SCENE.instantiate() as Node3D
-	sirin.name = "SirinInCave"
-	sirin.position = Vector3(1.55, cave_y, -59.2)
-	sirin.rotation_degrees.y = 35.0
-	npcs_root.add_child(sirin)
-	_attach_npc_animator(sirin, "sirin")
+	_sirin_cave_node = SIRIN_SCENE.instantiate() as Node3D
+	_sirin_cave_node.name = "SirinInCave"
+	_sirin_cave_node.position = Vector3(1.55, cave_y, -59.2)
+	_sirin_cave_node.rotation_degrees.y = 35.0
+	npcs_root.add_child(_sirin_cave_node)
+	_attach_npc_animator(_sirin_cave_node, "sirin")
 
 	var hesen := HESEN_SCENE.instantiate() as Node3D
 	hesen.name = "HesenInCave"
@@ -611,6 +641,24 @@ func _build_npcs_and_interactables() -> void:
 	_rostem_cave_node.visible = false
 	npcs_root.add_child(_rostem_cave_node)
 	_attach_npc_animator(_rostem_cave_node, "rostem")
+
+	# Dapîr Gulê (carried up by Mam Rostem) against the left wall, facing the hearth, with
+	# Azad asleep beside her; Hêvî sits by the windbreak at the mouth, watching the dark
+	# for her mother.
+	var family := GuleFamily.new()
+	family.name = "GuleFamilyInCave"
+	family.members = [
+		{"who": "gule", "pose": StrandedVillager.Pose.SIT_WALL, "at": GULE_CAVE_POS, "face": -58.0},
+		{"who": "azad", "pose": StrandedVillager.Pose.LIE_SIDE, "at": Vector3(-3.0, cave_y, -55.9), "face": -150.0},
+		{"who": "hevi", "pose": StrandedVillager.Pose.SIT_WALL, "at": Vector3(-1.7, cave_y, -55.3), "face": 175.0},
+	]
+	npcs_root.add_child(family)
+
+	# Quiet moments by the fire once it is lit: Xaltîka Şîrîn, and Dapîr Gulê with the children.
+	_sirin_cave_zone = _add_interact_zone("SirinCaveZone", Vector3(2.05, cave_y + 0.9, -58.9), 1.6, "Sit with Xaltîka Şîrîn", false, _on_sit_with_sirin)
+	_sirin_cave_zone.available = false
+	_gule_cave_zone = _add_interact_zone("GuleCaveZone", GULE_CAVE_POS + Vector3(0.75, 0.9, -0.2), 1.5, "Sit with Dapîr Gulê and the children", false, _on_sit_with_gule)
+	_gule_cave_zone.available = false
 
 	# Cave hearth interaction to set down the çira & light the hidden fire
 	_cave_hearth_zone = _add_interact_zone("CaveHearthZone", Vector3(0.0, cave_y + 0.7, -58.6), 2.5, "Light the sheltered cave hearth", true, _on_light_cave_hearth)
@@ -642,18 +690,18 @@ func _add_trail_trigger(tname: String, z_pos: float, callback: Callable) -> void
 func _build_trail_triggers() -> void:
 	_add_trail_trigger("HelicopterSwellTrigger", -25.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.75, false)
-		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors over the gorge—press [F] to cover your çira lamp beneath your shawl!", 6.0)
+		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors over the gorge—cover the flame, Avîn! (F)", 6.0)
 	)
 	_add_trail_trigger("ExposedLedgeCheckTrigger", -31.5, func() -> void:
 		if not GameState.is_cira_covered and not _searchlight_warned:
 			_searchlight_warned = true
-			hud.show_whisper("Mam Rostem", "#8E9683", "Shield the flame, Avîn! Press [F] and keep close to the cliff shadow!", 5.5)
+			hud.show_whisper("Mam Rostem", "#8E9683", "Shield the flame! Keep to the cliff shadow! (F)", 5.5)
 		elif GameState.is_cira_covered:
 			hud.show_whisper("Mam Rostem", "#8E9683", "Good—stay dark and steady. The beam is passing below us.", 5.0)
 	)
 	_add_trail_trigger("PastSearchlightTrigger", -39.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.25, false)
-		hud.show_whisper("Avîn", "#2E7485", "The rotors are fading south. You can uncover the çira ([F])—the şikeft mouth is just ahead.", 5.5)
+		hud.show_whisper("Avîn", "#2E7485", "The rotors are fading south. You can uncover the çira (F)—the şikeft mouth is just ahead.", 5.5)
 	)
 	_add_trail_trigger("CaveMouthTrigger", -53.8, func() -> void:
 		_entered_cave = true
@@ -687,9 +735,9 @@ func _process(delta: float) -> void:
 
 func _on_cira_covered_changed(covered: bool) -> void:
 	if covered:
-		hud.show_whisper("Avîn", "#2E7485", "Çira lamp shielded beneath your shawl. ([F] to uncover)", 2.8)
+		hud.show_whisper("Avîn", "#2E7485", "Çira lamp shielded beneath your shawl. (F to uncover)", 2.8)
 	else:
-		hud.show_whisper("Avîn", "#2E7485", "Çira flame uncovered. ([F] to shield)", 2.8)
+		hud.show_whisper("Avîn", "#2E7485", "Çira flame uncovered. (F to shield)", 2.8)
 
 
 func _on_opening_card_finished() -> void:
@@ -769,9 +817,41 @@ func _activate_cave_sanctuary_visuals(instant: bool) -> void:
 		_cave_hearth_zone.available = false
 	if _rostem_cave_zone != null:
 		_rostem_cave_zone.available = true
+	if _sirin_cave_zone != null:
+		_sirin_cave_zone.available = true
+	if _gule_cave_zone != null:
+		_gule_cave_zone.available = true
 	AudioManager.set_chapter2_mix(0.88, 0.0, true)
 	if instant:
 		_entered_cave = true
+
+
+func _on_sit_with_sirin() -> void:
+	hud.hide_interact_prompt()
+	avin.play_interaction("kneel_listen", _sirin_cave_node.global_position, true, false)
+	if GameState.has_item("tizbi") and not GameState.gave_tizbi:
+		# The prayer beads from the shepherds' wall go to the mother who is counting for her son.
+		GameState.gave_tizbi = true
+		GameState.sat_with_sirin_cave = true
+		GameState.remove_item("tizbi")
+		AudioManager.play_choice_chime()
+		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+		dialogue_box.start_dialogue("sirin_cave_tizbi")
+	elif not GameState.sat_with_sirin_cave:
+		GameState.sat_with_sirin_cave = true
+		dialogue_box.start_dialogue("sirin_cave")
+	else:
+		dialogue_box.start_dialogue("sirin_cave_repeat")
+
+
+func _on_sit_with_gule() -> void:
+	hud.hide_interact_prompt()
+	avin.play_interaction("kneel_listen", GULE_CAVE_POS, true, false)
+	if not GameState.visited_gule_cave:
+		GameState.visited_gule_cave = true
+		dialogue_box.start_dialogue("gule_cave")
+	else:
+		dialogue_box.start_dialogue("gule_cave_repeat")
 
 
 func _on_cave_council() -> void:
@@ -790,7 +870,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 	avin.release_interaction_hold()
 	match node_id:
 		"trail_opening":
-			GameState.set_objective("Lead Dayê uphill along the stone cairns. Press [F] to cover your çira.")
+			GameState.set_objective("Lead Dayê uphill along the stone cairns. Press F to cover your çira.")
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"help_daye_step", "help_daye_step_tea":
 			GameState.set_objective("Continue uphill toward Mam Rostem and the şikeft.")
@@ -801,8 +881,5 @@ func _on_dialogue_finished(node_id: String) -> void:
 
 
 func _on_resume_explore() -> void:
-	GameState.set_objective("Act I Complete — Rest inside the şikeft or press [I] to inspect keepsakes.")
+	GameState.set_objective("Act I Complete — Rest inside the şikeft or press I to inspect keepsakes.")
 
-
-func _on_return_main_menu() -> void:
-	SceneFader.change_scene("res://scenes/ui/MainMenu.tscn")

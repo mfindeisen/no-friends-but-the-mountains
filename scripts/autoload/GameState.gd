@@ -108,6 +108,7 @@ var talked_to_sirin: bool = false
 var talked_to_rostem: bool = false
 var talked_to_hesen: bool = false
 var shared_with_hesen: bool = false
+var talked_to_gule: bool = false # Dapîr Gulê and her grandchildren, on the ridge
 var has_wood: bool = false
 var has_water: bool = false
 var has_thyme: bool = false
@@ -124,6 +125,9 @@ var cave_fire_lit: bool = false
 var chapter2_choice: String = "" # "border_pass" or "wait_neighbors"
 var chapter2_completed: bool = false
 var is_cira_covered: bool = false
+var visited_gule_cave: bool = false
+var sat_with_sirin_cave: bool = false
+var gave_tizbi: bool = false # the prayer beads went to Xaltîka Şîrîn in the şikeft
 
 # Keepsakes & Supplies inventory
 var inventory: Array[String] = []
@@ -328,6 +332,7 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"talked_to_rostem": talked_to_rostem,
 		"talked_to_hesen": talked_to_hesen,
 		"shared_with_hesen": shared_with_hesen,
+		"talked_to_gule": talked_to_gule,
 		"has_wood": has_wood,
 		"has_water": has_water,
 		"has_thyme": has_thyme,
@@ -343,6 +348,9 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"cave_fire_lit": cave_fire_lit,
 		"chapter2_choice": chapter2_choice,
 		"chapter2_completed": chapter2_completed,
+		"visited_gule_cave": visited_gule_cave,
+		"sat_with_sirin_cave": sat_with_sirin_cave,
+		"gave_tizbi": gave_tizbi,
 		"inventory": inventory.duplicate(),
 		"current_objective": current_objective,
 	}
@@ -377,6 +385,7 @@ func load_saved_game() -> bool:
 	talked_to_rostem = bool(d.get("talked_to_rostem", false))
 	talked_to_hesen = bool(d.get("talked_to_hesen", false))
 	shared_with_hesen = bool(d.get("shared_with_hesen", false))
+	talked_to_gule = bool(d.get("talked_to_gule", false))
 	has_wood = bool(d.get("has_wood", false))
 	has_water = bool(d.get("has_water", false))
 	has_thyme = bool(d.get("has_thyme", false))
@@ -392,6 +401,9 @@ func load_saved_game() -> bool:
 	cave_fire_lit = bool(d.get("cave_fire_lit", false))
 	chapter2_choice = String(d.get("chapter2_choice", ""))
 	chapter2_completed = bool(d.get("chapter2_completed", false))
+	visited_gule_cave = bool(d.get("visited_gule_cave", false))
+	sat_with_sirin_cave = bool(d.get("sat_with_sirin_cave", false))
+	gave_tizbi = bool(d.get("gave_tizbi", false))
 	is_cira_covered = false
 	current_objective = String(d.get("current_objective", ""))
 
@@ -448,6 +460,7 @@ func reset_prologue() -> void:
 	talked_to_rostem = false
 	talked_to_hesen = false
 	shared_with_hesen = false
+	talked_to_gule = false
 	has_wood = false
 	has_water = false
 	has_thyme = false
@@ -463,6 +476,9 @@ func reset_prologue() -> void:
 	cave_fire_lit = false
 	chapter2_choice = ""
 	chapter2_completed = false
+	visited_gule_cave = false
+	sat_with_sirin_cave = false
+	gave_tizbi = false
 	is_cira_covered = false
 	inventory.clear()
 	is_dialogue_active = false
@@ -481,6 +497,7 @@ func start_chapter1_state() -> void:
 	talked_to_rostem = false
 	talked_to_hesen = false
 	shared_with_hesen = false
+	talked_to_gule = false
 	has_wood = false
 	has_water = false
 	has_thyme = false
@@ -512,6 +529,9 @@ func start_chapter2_state() -> void:
 	cave_fire_lit = false
 	chapter2_choice = ""
 	chapter2_completed = false
+	visited_gule_cave = false
+	sat_with_sirin_cave = false
+	gave_tizbi = false
 	is_cira_covered = false
 	is_dialogue_active = false
 	is_inventory_open = false
@@ -526,7 +546,7 @@ func start_chapter2_state() -> void:
 		add_item("cira_lamp")
 	inventory_changed.emit(inventory)
 	# Replace Chapter I's objective immediately so it never lingers on the new HUD.
-	set_objective("Lead Dayê up the Zagros goat trail toward the şikeft. Press [F] to cover your çira.")
+	set_objective("Lead Dayê up the Zagros goat trail toward the şikeft. Press F to cover your çira.")
 
 
 func set_cira_covered(covered: bool) -> void:

@@ -55,6 +55,9 @@ func _ready() -> void:
 	_animator.footstep_triggered.connect(_on_footstep_triggered)
 	_animator.action_midpoint.connect(_on_action_midpoint)
 	_animator.action_finished.connect(_on_action_finished)
+	# The lamp's light sits inside its brass cage: if the cage cast shadows it
+	# would shade its own light and the çira would light nothing around Avîn.
+	_disable_shadows(carried_cira)
 
 	var holding_kelim: bool = (GameState.prologue_choice == "kelim")
 	carried_kelim.visible = holding_kelim
@@ -93,6 +96,13 @@ func is_supporting() -> bool:
 
 func get_animator() -> HumanoidAnimator:
 	return _animator
+
+
+func _disable_shadows(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in node.get_children():
+		_disable_shadows(c)
 
 
 func set_holding_cira(holding: bool) -> void:
@@ -184,24 +194,40 @@ func _on_footstep_triggered() -> void:
 	AudioManager.play_footstep()
 
 
+## Click-to-move target: a thin, flat, half-transparent grey ring on the ground.
+## Deliberately quiet: it only shows where Avîn is heading.
 func _create_click_marker() -> void:
 	_click_marker = MeshInstance3D.new()
 	_click_marker.name = "ClickTargetMarker"
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.24
-	torus.outer_radius = 0.32
-	_click_marker.mesh = torus
+	_click_marker.mesh = _ring_mesh(0.26, 0.32)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#F2A93B")
-	mat.emission_enabled = true
-	mat.emission = Color("#E85D22")
-	mat.emission_energy_multiplier = 1.4
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.75
+	mat.albedo_color = Color(0.78, 0.78, 0.76, 0.45)
 	_click_marker.material_override = mat
+	_click_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_click_marker.visible = false
 	_click_marker.top_level = true
 	add_child(_click_marker)
+
+
+## Flat ring (annulus) in the XZ plane.
+static func _ring_mesh(inner_r: float, outer_r: float) -> ArrayMesh:
+	const SEGMENTS: int = 40
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	for i in SEGMENTS:
+		var d0 := Vector3(cos(TAU * i / SEGMENTS), 0.0, sin(TAU * i / SEGMENTS))
+		var d1 := Vector3(cos(TAU * (i + 1) / SEGMENTS), 0.0, sin(TAU * (i + 1) / SEGMENTS))
+		st.add_vertex(d0 * inner_r)
+		st.add_vertex(d1 * outer_r)
+		st.add_vertex(d0 * outer_r)
+		st.add_vertex(d0 * inner_r)
+		st.add_vertex(d1 * inner_r)
+		st.add_vertex(d1 * outer_r)
+	return st.commit()
 
 
 func _on_prologue_choice_made(choice: String) -> void:
@@ -264,7 +290,7 @@ func _try_click_to_move(screen_pos: Vector2) -> void:
 	_has_click_target = true
 	var dist: float = global_position.distance_to(_click_target)
 	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
-	_click_marker.global_position = _click_target + Vector3(0.0, 0.06, 0.0)
+	_click_marker.global_position = _click_target + Vector3(0.0, 0.05, 0.0)
 	_click_marker.visible = true
 
 

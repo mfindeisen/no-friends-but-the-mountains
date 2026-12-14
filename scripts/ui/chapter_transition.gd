@@ -5,7 +5,6 @@ class_name ChapterTransition
 
 signal opening_card_finished
 signal continue_requested
-signal replay_requested
 signal resume_explore_requested
 
 @onready var _veil: ColorRect = $Veil
@@ -15,8 +14,10 @@ signal resume_explore_requested
 @onready var _subtitle: Label = $Center/VBox/SubtitleLabel
 @onready var _footer: Label = $Center/VBox/FooterLabel
 
-var _end_mode: String = "" # "", "prologue_end", "chapter1_end"
-var _auto_timer: SceneTreeTimer = null
+## Shown on every end-of-chapter card: the card waits for the player, nothing else.
+const FOOTER_CONTINUE: String = "Click or press any key to continue"
+
+var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end"
 
 
 func _ready() -> void:
@@ -62,7 +63,7 @@ func play_prologue_ending(choice: String) -> void:
 			_subtitle.text = "With Father's photograph pressed beneath her êlek, Avîn climbed beyond the smoke."
 		_:
 			_subtitle.text = "Empty-handed but alive, Avîn climbed into the cold dark above the burning roofs."
-	_footer.text = "Space  skip        R  replay prologue"
+	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
 	# Soft misty pre-dawn slate-blue dissolve (matches Chapter I's opening mist!)
@@ -76,16 +77,6 @@ func play_prologue_ending(choice: String) -> void:
 	tw.tween_property(_center, "modulate:a", 1.0, 1.1)
 	await tw.finished
 	_end_mode = "prologue_end"
-
-	# Smoothly auto-continue into Chapter I after a dignified pause so the flow feels like a film
-	_auto_timer = get_tree().create_timer(3.6)
-	await _auto_timer.timeout
-	if _end_mode == "prologue_end":
-		_end_mode = ""
-		var out_tw := create_tween()
-		out_tw.tween_property(_center, "modulate:a", 0.0, 0.8)
-		await out_tw.finished
-		continue_requested.emit()
 
 
 func play_chapter1_ending() -> void:
@@ -101,7 +92,7 @@ func play_chapter1_ending() -> void:
 	if GameState.shared_with_hesen:
 		parts.append(tr("and warmth shared with Bapîr Hesen"))
 	_subtitle.text = tr("%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave.") % ("، " if Localization.current_language == "ckb" else ", ").join(parts)
-	_footer.text = "E  on to Chapter II        R  title screen"
+	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
 	_veil.visible = true
@@ -122,10 +113,10 @@ func play_chapter2_ending(choice: String) -> void:
 	_kicker.text = "End of Act I"
 	_title.text = "No Friends but the Mountains"
 	if choice == "wait_neighbors":
-		_subtitle.text = "Hidden behind ancient limestone, the small hearth holds steady through the night. At dawn you will watch the mist for neighbors before climbing the high pass."
+		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. At first light they watched the fog for a red scarf—and for anyone else still on the road."
 	else:
-		_subtitle.text = "Hidden behind ancient limestone, the small hearth holds steady through the night. At first light, together, you will climb over the Derbend pass."
-	_footer.text = "E  stay in the şikeft        R  title screen"
+		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. Before first light they left a cairn with red wool at the cave mouth and a full çaydan on the hearth, and climbed into the cloud toward the Derbend pass."
+	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
 	_veil.visible = true
@@ -155,25 +146,25 @@ func _input(event: InputEvent) -> void:
 	if _end_mode == "":
 		return
 
+	# Any key, click or pad button carries on.
+	var proceed: bool = false
 	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and ke.physical_keycode == KEY_R:
-			_end_mode = ""
-			get_viewport().set_input_as_handled()
-			replay_requested.emit()
-			return
-
-	var proceed: bool = event.is_action_pressed("interact")
-	if event is InputEventMouseButton:
+		proceed = ke.pressed and not ke.echo
+	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			proceed = true
+		proceed = mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT
+	elif event is InputEventJoypadButton:
+		proceed = (event as InputEventJoypadButton).pressed
 
 	if proceed:
 		var mode: String = _end_mode
 		_end_mode = ""
 		get_viewport().set_input_as_handled()
 		if mode == "prologue_end":
+			var out_tw := create_tween()
+			out_tw.tween_property(_center, "modulate:a", 0.0, 0.8)
+			await out_tw.finished
 			continue_requested.emit()
 		elif mode == "chapter1_end":
 			continue_requested.emit()

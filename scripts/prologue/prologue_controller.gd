@@ -73,6 +73,7 @@ var _pass_reached: bool = false
 var _sway_nodes: Array[Node3D] = []
 var _env_time: float = 0.0
 var _escort: GrandmotherEscort = null
+var _ground: GroundKit.Grid = null
 
 
 func _ready() -> void:
@@ -95,6 +96,7 @@ func _ready() -> void:
 	_build_stranded_villagers()
 	_build_grandmother_escort()
 	_build_story_triggers()
+	WorldStyle.stylize(self)
 
 	avin.set_camera(camera_rig.camera)
 	camera_rig.set_target(avin)
@@ -105,7 +107,6 @@ func _ready() -> void:
 	pause_menu.save_requested.connect(_on_save_requested)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter1)
-	chapter_transition.replay_requested.connect(_on_replay_requested)
 
 	AudioManager.start_prologue_ambience()
 	AudioManager.set_prologue_mix(0.6, 0.4)
@@ -226,7 +227,9 @@ func _build_terrain() -> void:
 			var road_col: Color = Color("#3D342E").lerp(Color("#5C6166"), pass_t)
 			var verge_col: Color = Color("#2A2B2E").lerp(Color("#4A4F54"), pass_t)
 			var col_mix: float = clampf((dist_from_road - 2.6) / 4.0, 0.0, 1.0)
-			colors.append(road_col.lerp(verge_col, col_mix))
+			var col: Color = road_col.lerp(verge_col, col_mix)
+			col.a = col_mix # wildness for GroundKit: trodden alley 0, verges 1
+			colors.append(col)
 
 	var stride: int = cols + 1
 	for r in range(rows):
@@ -245,11 +248,15 @@ func _build_terrain() -> void:
 
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.94
-	OrganicFX.apply_ground_detail(mat)
-	mesh.surface_set_material(0, mat)
+	# Burnt-out village alley: worn dark earth, ash-pale dust, sparse dry grass.
+	mesh.surface_set_material(0, GroundKit.terrain_material({
+		"grass_color": Color("#3E4030"),
+		"grass_amount": 0.55,
+		"dark_mul": Vector3(0.74, 0.72, 0.76),
+		"light_mul": Vector3(1.14, 1.10, 1.04),
+	}))
+	_ground = GroundKit.Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
+	_scatter_ground_life()
 
 	var ground_inst := MeshInstance3D.new()
 	ground_inst.name = "ZagrosTerrain"
@@ -266,6 +273,22 @@ func _build_terrain() -> void:
 	col_shape.shape = tri_shape
 	body.add_child(col_shape)
 	ground_inst.add_child(body)
+
+
+## Dry grass and thorn cushions on the verges, pebbles and fallen wall stones
+## everywhere along the alley.
+func _scatter_ground_life() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1988
+	var near_alley := func(x: float, z: float) -> float:
+		return clampf(1.0 - (absf(x) - 9.0) / 8.0, 0.0, 1.0)
+	GroundKit.scatter_tufts(env_root, _ground, rng, 2600, [
+		[GroundKit.Tuft.DRY_GRASS, 5.0, Color("#8C7F5C")],
+		[GroundKit.Tuft.GRASS, 3.0, Color("#5E6644")],
+		[GroundKit.Tuft.THORN, 1.5, Color("#6F6A4E")],
+	], func(x: float, z: float) -> float: return _ground.wild_at(x, z) * near_alley.call(x, z))
+	GroundKit.scatter_pebbles(env_root, _ground, rng, 900, [Color("#4E4842"), Color("#433E3A"), Color("#5C544A"), Color("#3A3634")],
+		func(x: float, z: float) -> float: return (0.35 + 0.65 * _ground.wild_at(x, z)) * near_alley.call(x, z))
 
 
 func _build_corridor_boundaries() -> void:
@@ -1060,6 +1083,3 @@ func _begin_cinematic_pass_exit() -> void:
 func _on_continue_to_chapter1() -> void:
 	SceneFader.change_scene("res://scenes/chapter1/Chapter1.tscn", Color(0.145, 0.19, 0.245, 1.0))
 
-
-func _on_replay_requested() -> void:
-	SceneFader.reload_scene()

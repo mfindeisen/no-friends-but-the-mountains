@@ -20,6 +20,9 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 
 * **Grounded & Dignified:** Avoid melodrama, sensationalism, or voyeuristic violence. Convey tragedy through absence, smoke, cold, exhaustion, and quiet human resilience.
 * **No Generic "Middle East / Desert" Clichés:** Kurdistan's Zagros region is rugged, rocky, terraced, and alpine—NOT a yellow-filtered sand desert.
+* **Absence, not spectacle:** Grief lives in what is missing and in what people do with their hands (counting bread, glasses, beads). Allow a single crack per character, then let them change the subject; never explain a loss in full.
+* **Characters speak to each other, not to the player:** No tourist-guide exposition ("Kurdish shepherds have done X for generations"). A custom is shown through a personal memory instead ("Father tied one like this when I was small"). Go easy on landscape words (limestone, Zagros, mist) inside dialogue; the set already shows them.
+* **No controls in dialogue:** Key hints belong in the HUD objective or a `(F)` suffix on a whisper, never in a character's line.
 * **Meaningful Tasks, Not Fetch Quests:** Simple survival tasks (asking for flatbread, gathering firewood, fetching water) are vehicles for quiet conversations, grief, and solidarity—never gamified checklists.
 * **Authentic Kurdish Glossary (use consistently):**
   * `Dayê` — Mother
@@ -55,8 +58,20 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
   1. Speak with **Dayê** under the makeshift shelter (she reacts to Avîn's Prologue choice).
   2. Speak with **Xaltîka Şîrîn** by the nearly dead campfire; she has dough for `nanê tîrî` and her `çaydan`, but needs dry firewood.
   3. Gather dry oak firewood beneath the `berû` trees to the north.
-  4. Optional moments: kneel by the cold **mountain stream** (inner monologue + collect cold water) and speak with **Mam Rostem** overlooking the valley road.
-  5. Return firewood to Xaltîka Şîrîn to revive the fire and receive warm `nanê tîrî`, then bring it back to Dayê.
+  4. Optional moments: kneel by the cold **mountain stream** (cold water), gather `cehter` across the footbridge (mountain tea), find the shepherd's `tizbî` in the old wall, speak with **Mam Rostem** overlooking the valley road (his own roof burned last night), **Bapîr Hesen** under the northern tarp, and **Dapîr Gulê** with Azad and Hêvî by the stone ruin (their mother Nesrîn was not at the shepherds' huts; Hêvî watches for her red scarf).
+  5. Return firewood to Xaltîka Şîrîn to revive the fire and receive warm `nanê tîrî` ("I made one sheet too many. My hands still count for Berzan."), then bring it back to Dayê.
+  6. The bread scene runs on (`"next"`) into the talk about **Father**: he went down to the valley road with the men three days ago, Berzan with them; none came back. Avîn answers with hope or silence. Only then does the dusk fall and Mam Rostem warn of trucks on the road.
+
+### Act I — Chapter II: *The Trail to the Şikeft*
+* **Format:** Dusk climb up a goat trail with the brass `çira` (F covers it under the shawl while a helicopter searchlight sweeps the gorge), helping Dayê over a steep step, a cairn with red wool (Father tied one like it; "if he is in these mountains, he knows to follow them"), then the hidden cave (`şikeft`).
+* **In the şikeft:** after lighting the hearth, optional moments with Xaltîka Şîrîn (she counts six glasses; if Avîn carries the `tizbî`, it goes to her: "one for every step he still has to climb") and with Dapîr Gulê (Mam Rostem carried her up; Azad asleep, Hêvî watching the cave mouth).
+* **Council (Act I ending):** a real dilemma, both sides with a cost. *Leave at first light* while the cloud hides the Derbend pass (Dayê's strength, the bread) but anyone still coming finds an empty cave: they leave a cairn with red wool and Şîrîn's full `çaydan`. *Wait one morning* for Nesrîn and anyone else on the road, knowing that if the cloud lifts they cross the pass in the open. Stored as `GameState.chapter2_choice`.
+
+### Story threads (keep consistent)
+* **Father** (unnamed in dialogue): went down to the valley road with the men of the lower houses three days before the Prologue; not seen since. Never confirmed dead. Avîn hopes; Dayê cannot yet.
+* **Berzan**, Xaltîka Şîrîn's son, went with them. She counts things.
+* **Nesrîn**, mother of Azad and Hêvî, went ahead with the baby and never arrived; red scarf.
+* **Red wool** on cairns: the shepherds' way-marking, Father's memory, and the sign left for whoever comes after.
 
 ---
 
@@ -67,7 +82,9 @@ Characters must be clearly recognizable as Kurdish through silhouettes, garments
 * **Avîn (Protagonist):** Young Kurdish woman. Deep teal-blue `kiras û fîstan`, burgundy embroidered `êlek` with gold trim, pale `serpoş`. Quiet, observant, protective of her mother.
 * **Dayê (Mother):** Older woman seated at the shelter. Muted plum/maroon `kiras û fîstan`, dark vest, warm cream `serpoş`. Exhausted, steady, deeply loving.
 * **Xaltîka Şîrîn (Neighbor):** Practical, resilient village woman tending the fire. Moss-green dress, ochre/saffron `êlek`, light headscarf.
-* **Mam Rostem (Elder):** Standing watch at the cliff edge. Earthy olive/grey `şal û şapik`, patterned `piştên`, black-and-white checkered `cemedanî` turban, grey mustache.
+* **Mam Rostem (Elder):** Standing watch at the cliff edge. Earthy olive/grey `şal û şapik`, patterned `piştên`, black-and-white checkered `cemedanî` turban, grey mustache. Counts people, not houses; carries Dapîr Gulê up to the şikeft on his back.
+* **Bapîr Hesen (Dengbêj):** Old singer under the northern tarp; his tembûr stayed behind, so he hums the `lawik` alone. Carries the village "inside his chest".
+* **Dapîr Gulê, Azad and Hêvî:** The grandmother Avîn walks out of the burning alley in the Prologue, and her grandchildren (a boy and a girl). Built by `GuleFamily` from the same `VillagerLook` seeds as in the Prologue (`GrandmotherEscort`), so they are recognisable on the ridge and in the cave.
 
 ---
 
@@ -76,6 +93,8 @@ Characters must be clearly recognizable as Kurdish through silhouettes, garments
 * **Rendering Style:** Atmospheric stylized 3D (clean sculpted low-to-mid-poly geometry, tactile PBR textures for limestone/mudbrick/woven wool, ACES Filmic tonemapping, `PCFSoft` shadows, volumetric fog/mist).
 * **Camera:** Elevated 3/4 cinematic perspective camera (`FOV ~36–40°`) with smooth damping following Avîn.
 * **Visual Hierarchy:** Keep environments desaturated so that human clothing and firelight naturally draw the player's eye.
+* **Pixel-art surfaces (`WorldStyle`):** Every chapter calls `WorldStyle.stylize(self)` after building its set. It restyles flat Blender materials by name (foliage / stone / wood / earth / cloth) with near-white pixel detail textures and three-step lighting (`stylized_foliage`, `stylized_surface` shaders). Name new materials with those words (e.g. `Mat_FoliageX`, `Mat_LimestoneX`) so they pick up the look; characters get a rim light via `HumanoidAnimator.bind_to_model`.
+* **Ground (`GroundKit`):** Terrain uses `GroundKit.terrain_material` (dithered macro patches + grass on flat wild ground). Vertex colour alpha = wildness (0 trodden path, 1 open ground). Grass/flower/thorn tufts and pebbles are scattered with `GroundKit.scatter_tufts` / `scatter_pebbles` on a `GroundKit.Grid`. Detail textures are generated by `tools/gen_style_textures.py`.
 
 ### Color Palette Contrast
 | Layer | Prologue: The Village (Fire & Panic) | Chapter I: The Ridge (Cold & Clarity) |

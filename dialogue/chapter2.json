@@ -4,17 +4,17 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "The mist is thinning along the gorge, Avîn. Keep your brass çira lamp low and follow the stacked stone cairns up the goat trail."
+        "text": "The mist is thinning along the gorge, Avîn. Keep the çira low and follow the cairns up the goat trail."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Lead slowly, my girl—my knees feel every stone tonight. And if you hear rotors above the ridge, shield the flame beneath your shawl."
+        "text": "Lead slowly, my girl—my knees feel every stone tonight. And if you hear rotors above the ridge, hide the flame under your shawl."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I have you, Dayê. One step at a time—Xaltîka Şîrîn and Bapîr Hesen are already climbing ahead to the şikeft."
+        "text": "I have you, Dayê. One step at a time. Mam Rostem already carried Dapîr Gulê up—Xaltîk and Bapîr Hesen went ahead with the children."
       }
     ]
   },
@@ -23,7 +23,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Wait a breath, Avîn... this limestone ledge is steeper than it looked from below."
+        "text": "Wait a breath, Avîn... this ledge is steeper than it looked from below."
       },
       {
         "speaker": "Avîn",
@@ -33,7 +33,12 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Your hands are steady, daughter. Even in the dark, I know where to step when you are beside me. Let us keep climbing."
+        "text": "Your father used to say I climb like a goat with a grudge."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "...Your hands are steady, like his. Let us keep climbing."
       }
     ]
   },
@@ -52,6 +57,11 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
+        "text": "Your father used to say I climb like a goat with a grudge."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
         "text": "Lead on, my girl. We will make it out of this wind."
       }
     ]
@@ -61,7 +71,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Keep low here, Avîn—this turn opens straight onto the canyon. Press [F] to cover your çira lamp beneath your shawl until we pass the sweeping beam."
+        "text": "Keep low here, Avîn—this turn opens straight onto the gorge. Cover the flame under your shawl until the beam has passed."
       },
       {
         "speaker": "Avîn",
@@ -75,12 +85,17 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "A stacked limestone kevirê rê—with a strip of weathered crimson wool knotted to an oak branch."
+        "text": "A cairn—and a strip of red wool knotted to the oak beside it."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Kurdish shepherds have tied red cloth to these pass stones for generations so no traveler loses the trail in winter fog. Tonight it guides us to the şikeft."
+        "text": "Father tied one like this when I was small, on the way up to the summer pastures. \"So the next one does not lose the path,\" he said."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "If he is somewhere in these mountains, he knows to follow them."
       }
     ]
   },
@@ -89,17 +104,97 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Thank heaven—you made it inside! Set your çira down by the stones, Avîn. The bend in this limestone rock hides our flame completely from the valley sky."
+        "text": "Thank God—you made it! Set the çira down by the stones, Avîn. The bend in the rock hides our flame from the valley."
       },
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Listen to how the wind stops at the cave mouth... Like a mother's hand cupped around a tiny candle. Warm your fingers, Avîn, and let Dayê rest on the wool."
+        "text": "Listen how the wind stops at the cave mouth... like a mother's hand cupped around a candle. Warm your fingers, Avîn, and let your Dayê rest on the wool."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dry berû kindling catches quickly out of the wind. Look how the amber light climbs the old limestone ceiling..."
+        "text": "The kindling catches quickly out of the wind. The light climbs the ceiling—black with the soot of other people's fires."
+      }
+    ]
+  },
+  "sirin_cave_tizbi": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Xaltîk... I found these in the old shepherds' wall by the river. Someone sheltered there long before us."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Thirty-three... Berzan used to steal my beads and count them too fast, just to tease me."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "I will count them slowly tonight. One for every step he still has to climb."
+      }
+    ]
+  },
+  "sirin_cave": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Sit with me, Avîn. My hands will not keep still. I count the blankets, the bread, the glasses. Six glasses. I brought six."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Berzan will drink from the sixth one, Xaltîk."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "...From your mouth to God's ear."
+      }
+    ]
+  },
+  "sirin_cave_repeat": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Rest, keça min. I will keep the fire low and the çaydan warm."
+      }
+    ]
+  },
+  "gule_cave": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Azad fell asleep the moment the fire caught. Hêvî will not—she is watching the cave mouth."
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Mam Rostem carried me up on his back like a sack of flour. At my age! Do not tell anyone."
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "If Mama comes up in the dark, she will see our light. Won't she?"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "The rock hides the fire from the valley, Hêvî. But anyone who follows the cairns will find us."
+      }
+    ]
+  },
+  "gule_cave_repeat": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Sleep a little, keça min. The old keep watch better than the young."
       }
     ]
   },
@@ -108,28 +203,43 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Every soul from our ridge is beneath stone now. The helicopters have turned back toward the lowlands for the night."
+        "text": "Every soul from the ridge is under stone now. The rotors have turned back toward the lowlands—for tonight."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "We have bread left for one more morning, and dry blankets out of the wind. What should we do when first light breaks, Mam Rostem?"
+        "text": "We have bread for one more morning. After that, nothing."
       },
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Two roads remain before us, Avîn. You carried your mother this far through smoke and dark—your voice belongs in this council too."
+        "text": "At first light the cloud still lies on the Derbend pass. It hides us on the snow. If we wait, it lifts—and then we cross in the open, slowly, with Dapîr Gulê on my back."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "And Nesrîn? Alone, with a baby, in this cold? If she finds the cairns, she finds an empty cave and cold ash. And whoever else is still down on that road..."
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "Mama has a red scarf. You can see it from very far away."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Avîn. You walked Dapîr Gulê and the children out of the fire, and your mother up this trail. Your voice belongs in this council. Say what you think."
       }
     ],
     "choices": [
       {
         "id": "border_pass",
-        "label": "At first light, climb over the high border pass (Derbend) to safety",
+        "label": "Leave at first light, while the cloud still hides the Derbend pass",
         "next": "council_border_pass"
       },
       {
         "id": "wait_neighbors",
-        "label": "Wait one quiet morning in the şikeft for missing neighbors from the valley",
+        "label": "Wait one morning, fire low, for Nesrîn and anyone else on the road",
         "next": "council_wait_neighbors"
       }
     ]
@@ -139,12 +249,27 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dayê cannot endure another night of patrols closing in. At first light we climb over the Derbend pass while the northern ridge is still shrouded in mist."
+        "text": "If we wait for the sky to clear, we lose the cloud and Dayê's strength together. We go at first light."
       },
       {
-        "speaker": "Mam Rostem",
-        "accent": "#8E9683",
-        "text": "Wise and steady, daughter. Rest now by the embers—before dawn we tie our bundles and face the high snow."
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "But we build a cairn at the cave mouth and tie red wool to it, so whoever comes knows which way we went."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "...Then I will leave my çaydan on the hearth. Full."
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "Mama will find the red wool. Won't she?"
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "She will, my heart. She tied them herself when she was your age."
       },
       {
         "speaker": "Bapîr Hesen",
@@ -158,7 +283,17 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Some of our neighbors were still behind the overturned cart when we crossed the pass. If they follow the red cairns up tonight, they will look for our smoke at dawn."
+        "text": "Nobody on this mountain left anyone behind—not in the alley, not on the trail. One morning. We keep the fire small and watch the fog for a red scarf."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "One morning. If the cloud lifts before anyone comes, we go anyway—and we cross in the open. You understand what that means."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I understand, Mam Rostem."
       },
       {
         "speaker": "Xaltîka Şîrîn",
@@ -168,7 +303,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Come sit beside me, Avîn. One quiet morning beneath this stone roof—and then, together, we face the high pass."
+        "text": "Come and sit by me, Avîn. Whoever comes out of that fog—we will be here to see their face."
       }
     ]
   }

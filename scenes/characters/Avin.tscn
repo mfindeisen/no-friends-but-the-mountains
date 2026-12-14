@@ -40,6 +40,7 @@ light_color = Color(1, 0.682353, 0.286275, 1)
 light_energy = 3.2
 shadow_enabled = true
 omni_range = 9.0
+omni_attenuation = 0.7
 
 [node name="InteractArea" type="Area3D" parent="."]
 collision_layer = 0

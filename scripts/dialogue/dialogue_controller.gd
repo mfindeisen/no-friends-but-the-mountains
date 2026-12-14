@@ -108,6 +108,12 @@ func _show_current_line() -> void:
 	if _line_index >= _lines.size():
 		if _choices.size() > 0:
 			_present_choices()
+			return
+		# A node may hand over to another one without a choice ("next"): the
+		# conversation just carries on, and only the last node reports finished.
+		var follow: String = String((_data[_current_node_id] as Dictionary).get("next", ""))
+		if follow != "" and _data.has(follow):
+			start_dialogue(follow)
 		else:
 			_close_dialogue()
 		return

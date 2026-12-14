@@ -14,6 +14,7 @@
 
 [sub_resource type="FontVariation" id="FontVariation_body"]
 base_font = ExtResource("1_font")
+spacing_space = 4
 
 [sub_resource type="StyleBoxTexture" id="Panel"]
 texture = ExtResource("2_panel")

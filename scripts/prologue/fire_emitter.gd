@@ -2,8 +2,11 @@ extends Node3D
 class_name FireEmitter
 
 ## Modular burning roof / hearth emitter with flickering firelight, pixel-art
-## flame tongues that taper as they rise, eroding warm-grey smoke puffs, and
-## drifting voxel ember sparks.
+## flame tongues that taper as they rise, a glowing ember bed underneath, a
+## fire-lit smoke column, drifting voxel ember sparks and occasional spark bursts
+## when a beam gives way.
+
+const EMBER_BED_SHADER: Shader = preload("res://assets/shaders/pixel_ember_bed.gdshader")
 
 @export var base_energy: float = 6.5
 @export var light_range: float = 16.0
@@ -12,14 +15,98 @@ class_name FireEmitter
 
 var _light: OmniLight3D
 var _phase: float = 0.0
+var _flicker_noise := FastNoiseLite.new()
+var _burst: GPUParticles3D
+var _burst_timer: float = 0.0
+## Brief flare of the light after a spark burst.
+var _flare: float = 0.0
 
 
 func _ready() -> void:
-	_phase = randf() * TAU
+	_phase = randf() * 100.0
+	_flicker_noise.seed = randi()
+	_flicker_noise.frequency = 2.2
+	_flicker_noise.fractal_octaves = 2
+	_burst_timer = randf_range(2.0, 7.0)
 	_build_light()
+	_build_ember_bed()
 	_build_flames()
 	_build_embers()
+	_build_burst()
 	_build_smoke()
+
+
+## Charcoal bed with pulsing cracks under the flames, so the fire sits on something
+## that is burning instead of floating over the roof.
+func _build_ember_bed() -> void:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.frequency = 0.03
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	var tex := NoiseTexture2D.new()
+	tex.width = 128
+	tex.height = 128
+	tex.seamless = true
+	tex.normalize = true
+	tex.noise = noise
+	var mat := ShaderMaterial.new()
+	mat.shader = EMBER_BED_SHADER
+	mat.set_shader_parameter("noise_tex", tex)
+	mat.set_shader_parameter("seed", randf())
+	mat.set_shader_parameter("pixels", 22.0 * fire_scale + 6.0)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.6, 2.6) * fire_scale
+	quad.orientation = PlaneMesh.FACE_Y
+	quad.material = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "EmberBed"
+	mi.mesh = quad
+	mi.position = Vector3(0.0, 0.03, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+
+## One-shot spray of sparks, fired at random intervals from _process.
+func _build_burst() -> void:
+	_burst = GPUParticles3D.new()
+	_burst.name = "SparkBurst"
+	_burst.amount = int(40 * fire_scale)
+	_burst.lifetime = 1.6
+	_burst.one_shot = true
+	_burst.explosiveness = 0.92
+	_burst.emitting = false
+	_burst.local_coords = false
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	proc.emission_sphere_radius = 0.5 * fire_scale
+	proc.direction = Vector3(0.0, 1.0, 0.0)
+	proc.spread = 55.0
+	proc.initial_velocity_min = 3.0
+	proc.initial_velocity_max = 6.5
+	proc.gravity = Vector3(0.4, -2.2, -0.2)
+	proc.damping_min = 0.8
+	proc.damping_max = 1.6
+	proc.scale_min = 0.05
+	proc.scale_max = 0.11
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	grad.colors = PackedColorArray([Color(1.0, 0.92, 0.6), Color(1.0, 0.55, 0.2), Color(0.6, 0.15, 0.05, 0.0)])
+	var grad_tex := GradientTexture1D.new()
+	grad_tex.gradient = grad
+	proc.color_ramp = grad_tex
+	_burst.process_material = proc
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.55, 0.55, 0.55)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.emission_enabled = true
+	mat.emission = Color("#F2A93B")
+	mat.emission_energy_multiplier = 3.0
+	mesh.material = mat
+	_burst.draw_pass_1 = mesh
+	_burst.position = Vector3(0.0, 0.5 * fire_scale, 0.0)
+	add_child(_burst)
 
 
 func _build_light() -> void:
@@ -110,8 +197,8 @@ func _build_embers() -> void:
 func _build_smoke() -> void:
 	var particles := GPUParticles3D.new()
 	particles.name = "SmokeParticles"
-	particles.amount = int(22 * fire_scale)
-	particles.lifetime = 5.4
+	particles.amount = int(34 * fire_scale)
+	particles.lifetime = 7.0
 	particles.preprocess = 3.0
 	particles.local_coords = false
 	particles.position = Vector3(0.0, 0.8 * fire_scale, 0.0)
@@ -124,16 +211,20 @@ func _build_smoke() -> void:
 	proc.initial_velocity_min = 1.1
 	proc.initial_velocity_max = 2.1
 	proc.gravity = Vector3(0.55, 0.2, -0.3)
-	proc.scale_min = 0.6 * fire_scale
-	proc.scale_max = 1.25 * fire_scale
+	# Puffs stay modest: the camera looks down on the fires, so big puffs rising
+	# towards it would cover the alley.
+	proc.scale_min = 0.5 * fire_scale
+	proc.scale_max = 1.05 * fire_scale
 	proc.scale_curve = OrganicFX.billow_curve()
 
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.25, 0.8, 1.0])
+	# Underside lit orange by the flames, cooling to soot grey as it climbs.
+	grad.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.75, 1.0])
 	grad.colors = PackedColorArray([
-		Color("#5A463A", 0.0),
-		Color("#3A3634", 0.78),
-		Color("#2A2B2E", 0.62),
+		Color("#B0562C", 0.0),
+		Color("#8A4A30", 0.85),
+		Color("#4E4240", 0.8),
+		Color("#30313A", 0.55),
 		Color("#1C2029", 0.0),
 	])
 	var grad_tex := GradientTexture1D.new()
@@ -148,5 +239,12 @@ func _build_smoke() -> void:
 
 func _process(delta: float) -> void:
 	_phase += delta
-	var flicker: float = 0.82 + 0.14 * sin(_phase * 7.3) + 0.09 * sin(_phase * 15.7 + 1.1) + 0.06 * cos(_phase * 23.1)
-	_light.light_energy = base_energy * flicker
+	# Irregular flicker (noise, not a sum of sines) plus a flare after each burst.
+	var flicker: float = 0.84 + 0.22 * _flicker_noise.get_noise_1d(_phase * 10.0)
+	_flare = maxf(0.0, _flare - delta * 1.8)
+	_light.light_energy = base_energy * (flicker + _flare * 0.5)
+	_burst_timer -= delta
+	if _burst_timer <= 0.0:
+		_burst_timer = randf_range(3.5, 9.0)
+		_burst.restart()
+		_flare = 1.0

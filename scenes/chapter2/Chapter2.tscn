@@ -24,10 +24,16 @@ sky_material = SubResource("ProceduralSkyMaterial_dusk")
 background_mode = 2
 sky = SubResource("Sky_dusk")
 ambient_light_source = 2
-ambient_light_color = Color(0.180392, 0.231373, 0.333333, 1)
-ambient_light_energy = 0.56
+ambient_light_color = Color(0.16, 0.21, 0.32, 1)
+ambient_light_energy = 0.46
 tonemap_mode = 3
-tonemap_exposure = 1.02
+tonemap_exposure = 1.08
+ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 1.8
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 1.1
 glow_enabled = true
 glow_intensity = 0.44
 glow_bloom = 0.16
@@ -47,8 +53,8 @@ environment = SubResource("Environment_trail")
 
 [node name="DuskMoonLight" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.819152, -0.352246, 0.45399, 0, 0.789837, 0.613316, -0.573576, -0.5024, 0.646997, 0, 26, 0)
-light_color = Color(0.494118, 0.603922, 0.784314, 1)
-light_energy = 0.54
+light_color = Color(0.58, 0.68, 0.86, 1)
+light_energy = 0.82
 shadow_enabled = true
 shadow_blur = 2.4
 
