@@ -80,6 +80,30 @@
       }
     ]
   },
+  "grandmother_plea": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Keça min—daughter, wait! Please... my knees gave way at this wall. I cannot climb the stones on my own."
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "Dapîr told us to run without her. We would not go."
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "These are my grandchildren, Azad and Hêvî. Their mother went ahead with the baby. Can you help an old woman bring them up to the pass?"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Of course, Dapîr. Put your arm across my shoulders and lean on me. Azad, Hêvî—stay right behind us, close enough to touch her dress."
+      }
+    ]
+  },
   "cart_bottleneck": {
     "lines": [
       {
@@ -95,6 +119,25 @@
         "speaker": "Avîn",
         "accent": "#2E7485",
         "text": "Just past the dwarf berû oaks is the high limestone pass. Once the ridge hides us, the mountain takes us in."
+      }
+    ]
+  },
+  "grandmother_farewell": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Stop here a moment, keça min... I can see the crest. Their mother said she would wait for us beyond it, by the shepherds' huts."
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "From here my old legs can manage. Xwedê te biparêze—God keep you. You brought three of us out of the fire tonight. Now go, find your own Dayê."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Walk slowly, Dapîr. The mountain will hide you now."
       }
     ]
   },

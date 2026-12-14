@@ -6,7 +6,8 @@ class_name HumanoidAnimator
 ## SkirtFront/Back, and FeqiyaneL/R through seamless Idle -> Walk -> Run cycles,
 ## carrying poses, NPC breathing + gaze tracking, and full-body interaction
 ## animations (kneel_water, pickup_heavy, pickup_gentle, tend_fire, offer_warmth,
-## inspect_low, kneel_listen, greet_talk).
+## inspect_low, kneel_listen, greet_talk, help_up, rise_supported), and walking arm in
+## arm (supporting_left / leaning_on_right).
 
 signal footstep_triggered
 signal action_midpoint(action_name: String)
@@ -18,6 +19,12 @@ signal action_finished(action_name: String)
 @export var holding_cira_lamp: bool = false
 @export var cira_covered: bool = false
 @export var npc_idle_style: String = "" # "", "daye", "sirin", "rostem", "hesen"
+## Left arm around the back of someone walking at this character's left (Avîn
+## supporting Dapîr Gulê up the alley).
+@export var supporting_left: bool = false
+## Right arm laid across the shoulders of someone walking at this character's right
+## (Dapîr Gulê leaning on Avîn).
+@export var leaning_on_right: bool = false
 
 var _pelvis: Node3D = null
 var _torso: Node3D = null
@@ -128,9 +135,26 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 		"greet_talk":
 			_action_duration = 0.85
 			_action_midpoint_t = 0.42
+		"help_up":
+			_action_duration = 1.9
+			_action_midpoint_t = 0.45
+		"rise_supported":
+			# Starts fully crouched (no blend-in) and straightens up under Avîn's arm.
+			_action_duration = 1.05
+			_action_midpoint_t = 0.5
+			_action_blend = 1.0
 		_:
 			_action_duration = 1.0
 			_action_midpoint_t = 0.45
+
+
+## Walking phase in radians; two people walking arm in arm share it.
+func get_gait_phase() -> float:
+	return _gait_phase
+
+
+func set_gait_phase(phase: float) -> void:
+	_gait_phase = phase
 
 
 func release_held_action() -> void:
@@ -239,6 +263,19 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		sh_r_rot = Vector3(sin(_gait_phase) * arm_amp, 0.0, -(0.04 + 0.08 * r * m))
 		fa_r_x = elbow_base + maxf(0.0, sin(_gait_phase)) * lerpf(0.18, 0.35, r) * m
 
+	# Walking arm in arm. Shoulder z swings the arm out to the side (-z for the left
+	# arm, +z for the right), y then turns it back behind the other person's body.
+	var step_bob: float = sin(_gait_phase * 2.0) * 0.03 * m
+	if supporting_left:
+		sh_l_rot = Vector3(0.0, 0.42, -0.98 + step_bob)
+		fa_l_x = 1.05
+		torso_rot.z += 0.05
+	if leaning_on_right:
+		sh_r_rot = Vector3(0.0, -0.36, 1.48 + step_bob)
+		fa_r_x = 0.55
+		torso_rot.z -= 0.08
+		head_rot.z -= 0.06
+
 	var wind_flutter: float = sin(_idle_time * 3.6) * 0.06 + sin(_idle_time * 6.2) * 0.03
 	var trail_back: float = -lerpf(0.16, 0.68, r) * m
 	# The long sleeve tails (feqiyane) hang from the wrist with gravity: undo the pitch the
@@ -323,8 +360,21 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		_forearm_r.rotation.x = fa_r_x
 	if _feqiyane_l != null:
 		_feqiyane_l.rotation.x = feq_l_x
+		if supporting_left:
+			_hang_plumb(_feqiyane_l, wind_flutter)
 	if _feqiyane_r != null:
 		_feqiyane_r.rotation.x = feq_r_x
+		if leaning_on_right:
+			_hang_plumb(_feqiyane_r, -wind_flutter)
+
+
+## With the arm held out sideways (around someone's back or across their shoulders),
+## a sleeve tail turned only about x would stick out along the arm: hang it straight
+## down from the wrist instead, upright in the body's frame.
+func _hang_plumb(tail: Node3D, flutter: float) -> void:
+	if _rig_owner == null or not tail.is_inside_tree():
+		return
+	tail.global_basis = _rig_owner.global_basis * Basis(Vector3.RIGHT, -0.1 + flutter * 0.5)
 
 
 func _smooth_bell(t: float, rise_end: float = 0.30, fall_start: float = 0.72) -> float:
@@ -530,6 +580,55 @@ func _sample_action_pose(action_name: String, t: float, hold_t: float) -> Dictio
 				"fa_r_x": 1.08,
 				"feq_l_x": 0.05,
 				"feq_r_x": 0.10,
+			}
+
+		"help_up":
+			# Crouch beside someone sitting on the ground at her left, both hands reaching
+			# down under their arm, then straighten up slowly, taking their weight.
+			var w: float = _smooth_bell(t, 0.26, 0.62)
+			var lift: float = clampf((t - 0.45) / 0.35, 0.0, 1.0)
+			return {
+				"weight": w,
+				"pelvis_dy": lerpf(-0.30, -0.10, lift),
+				"pelvis_rot": Vector3(0.0, 0.10, 0.0),
+				"hip_l_x": lerpf(0.86, 0.30, lift),
+				"knee_l_x": lerpf(-1.36, -0.50, lift),
+				"hip_r_x": lerpf(0.50, 0.18, lift),
+				"knee_r_x": lerpf(-1.26, -0.44, lift),
+				"skirt_f": Vector3(lerpf(0.44, 0.16, lift), 0.0, 0.0),
+				"skirt_b": Vector3(lerpf(-0.28, -0.10, lift), 0.0, 0.0),
+				"torso": Vector3(lerpf(-0.52, -0.18, lift), 0.10, lerpf(0.16, 0.06, lift)),
+				"head": Vector3(lerpf(-0.18, 0.0, lift), 0.22, 0.0),
+				"sh_l": Vector3(lerpf(0.42, 0.10, lift), 0.20, lerpf(-0.62, -0.90, lift)),
+				"fa_l_x": lerpf(0.40, 0.95, lift),
+				"sh_r": Vector3(lerpf(0.86, 0.50, lift), 0.0, -0.34),
+				"fa_r_x": lerpf(0.42, 0.90, lift),
+				"feq_l_x": 0.20,
+				"feq_r_x": 0.20,
+			}
+
+		"rise_supported":
+			# Getting up off the ground with help: from a deep crouch to standing.
+			var u: float = clampf(t, 0.0, 1.0)
+			var w: float = 1.0 - u * u * (3.0 - 2.0 * u)
+			return {
+				"weight": w,
+				"pelvis_dy": -0.44,
+				"pelvis_rot": Vector3.ZERO,
+				"hip_l_x": 1.30,
+				"knee_l_x": -1.80,
+				"hip_r_x": 1.10,
+				"knee_r_x": -1.70,
+				"skirt_f": Vector3(0.62, 0.0, 0.0),
+				"skirt_b": Vector3(-0.34, 0.0, 0.0),
+				"torso": Vector3(-0.62, 0.0, -0.10),
+				"head": Vector3(-0.10, 0.0, 0.0),
+				"sh_l": Vector3(0.55, 0.0, 0.0),
+				"fa_l_x": 0.50,
+				"sh_r": Vector3(0.0, -0.36, 1.30),
+				"fa_r_x": 0.55,
+				"feq_l_x": -0.6,
+				"feq_r_x": -0.6,
 			}
 
 		_:

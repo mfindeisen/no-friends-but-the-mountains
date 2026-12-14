@@ -41,6 +41,8 @@ var _on_midpoint_cb: Callable = Callable()
 var _on_finished_cb: Callable = Callable()
 var _holding_cira: bool = false
 var _cira_flicker_t: float = 0.0
+## Walking someone arm in arm: no running, left arm around them.
+var _supporting: bool = false
 
 
 func _ready() -> void:
@@ -76,6 +78,21 @@ func set_carrying_kelim(carrying: bool) -> void:
 	carried_kelim.visible = carrying
 	if _animator != null:
 		_animator.carrying_right_shoulder = carrying
+
+
+## Avîn's arm around someone walking at her left; she cannot run while supporting them.
+func set_supporting_left(supporting: bool) -> void:
+	_supporting = supporting
+	if _animator != null:
+		_animator.supporting_left = supporting
+
+
+func is_supporting() -> bool:
+	return _supporting
+
+
+func get_animator() -> HumanoidAnimator:
+	return _animator
 
 
 func set_holding_cira(holding: bool) -> void:
@@ -270,7 +287,7 @@ func _physics_process(delta: float) -> void:
 		if input_vec.length() > 0.05:
 			_clear_click_target()
 			move_dir = _camera_relative_dir(input_vec)
-			wants_run = Input.is_action_pressed("sprint")
+			wants_run = Input.is_action_pressed("sprint") and not _supporting
 		elif _has_click_target:
 			var to_target: Vector3 = _click_target - global_position
 			to_target.y = 0.0
@@ -279,7 +296,7 @@ func _physics_process(delta: float) -> void:
 				_clear_click_target()
 			else:
 				move_dir = to_target / dist_left
-				wants_run = _click_wants_run and dist_left > 1.4
+				wants_run = _click_wants_run and dist_left > 1.4 and not _supporting
 
 	var target_base: float = _cinematic_speed if _cinematic_walk_active else (run_speed if wants_run else walk_speed)
 	var speed: float = target_base * (1.0 if _cinematic_walk_active else GameState.player_speed_multiplier)

@@ -35,6 +35,7 @@ theme = ExtResource("4_theme")
 script = ExtResource("1_menu")
 
 [node name="BgArt" type="TextureRect" parent="."]
+texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

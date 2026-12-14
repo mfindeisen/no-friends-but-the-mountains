@@ -45,6 +45,7 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 ### Act 0 — Prologue: *The Village (1988)*
 * **Format:** Short, linear, tightly directed 3–5 minute escape corridor leading uphill from the family courtyard to a rocky mountain pass.
 * **Atmosphere:** Dusk/night, burning terraced mudbrick roofs, rising smoke and glowing embers, distant rumble/helicopter pulse, sweeping searchlight in the haze, fleeing villagers.
+* **Dapîr Gulê (mid-alley):** Halfway up the burning alley an old woman, Dapîr Gulê, sits against a terrace wall with her grandchildren Azad and Hêvî; her knees gave out. Avîn must stop: she helps her up and walks her to the pass arm in arm (slow, no running) while the children follow. Below the crest the three go on alone. Stored as `GameState.prologue_escort` ("", "escorting", "done").
 * **Key Choice:** At the family doorstep, Avîn can choose to grab the heavy rolled **`kelîm`** (briefly slows movement), take her father's **`family photograph`**, or **leave everything and run**. This choice is stored in `GameState` and alters Dayê's dialogue and visuals in Chapter I.
 
 ### Act I — Chapter I: *The Ridge*

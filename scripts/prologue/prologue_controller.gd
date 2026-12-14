@@ -41,6 +41,15 @@ const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVill
 const INTERACTABLE_SCRIPT: Script = preload("res://scripts/prologue/interactable_zone.gd")
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
 
+## Avîn's pace while she supports Dapîr Gulê (a share of her walking speed).
+const ESCORT_SPEED: float = 0.55
+## Where Dapîr Gulê sits against the terrace wall, halfway up the alley (x, z), and
+## where her grandchildren stand by her (Hêvî at her shoulder, Azad at her feet).
+const GULE_SIT := Vector2(-4.25, -15.6)
+const GULE_KIDS: Array[Vector2] = [Vector2(-3.95, -14.75), Vector2(-2.55, -16.35)]
+## Below the crest the three go on alone along these points (x, z) and fade out.
+const GULE_CREST: Array[Vector2] = [Vector2(0.1, -48.0), Vector2(0.0, -53.0), Vector2(0.0, -58.0)]
+
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var moon_light: DirectionalLight3D = $MoonLight
 @onready var avin: AvinController = $Avin
@@ -63,6 +72,7 @@ var _rubble_mats: Dictionary = {}
 var _pass_reached: bool = false
 var _sway_nodes: Array[Node3D] = []
 var _env_time: float = 0.0
+var _escort: GrandmotherEscort = null
 
 
 func _ready() -> void:
@@ -83,6 +93,7 @@ func _ready() -> void:
 	_build_searchlight()
 	_build_fleeing_villagers()
 	_build_stranded_villagers()
+	_build_grandmother_escort()
 	_build_story_triggers()
 
 	avin.set_camera(camera_rig.camera)
@@ -137,6 +148,32 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 		GameState.set_objective(GameState.current_objective)
 	else:
 		GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+
+	_restore_escort_state()
+
+
+func _restore_escort_state() -> void:
+	match GameState.prologue_escort:
+		"escorting":
+			_escort.resume_escort()
+			avin.set_supporting_left(true)
+			GameState.set_movement_weight(ESCORT_SPEED)
+			if _doorstep_zone != null:
+				_doorstep_zone.available = false
+		"done":
+			_escort.queue_free()
+			_escort = null
+		_:
+			# Saved between her plea and the first steps (Avîn already past the plea
+			# trigger): ask again. A save from before this scene existed, far up the
+			# alley, simply never meets her.
+			var z: float = avin.global_position.z
+			if z < -20.0:
+				GameState.prologue_escort = "done"
+				_escort.queue_free()
+				_escort = null
+			elif z < -12.8:
+				_on_grandmother_plea.call_deferred()
 
 
 func _on_save_requested() -> void:
@@ -688,9 +725,8 @@ const STRANDED: Array[Dictionary] = [
 	# A man face down across the lane's right edge, a woman on her knees reaching for him.
 	{"kind": K.MAN, "pose": SV.LIE_FRONT, "at": Vector2(4.4, -9.6), "face": 90.0, "breathing": false},
 	{"kind": K.WOMAN, "pose": SV.KNEEL_TEND, "at": Vector2(3.3, -8.85), "face": 0.0},
-	# A grandmother against the terrace wall, her granddaughter leaning on her shoulder.
-	{"kind": K.OLD_WOMAN, "pose": SV.SIT_WALL, "at": Vector2(-4.25, -15.25), "face": -90.0},
-	{"kind": K.GIRL, "pose": SV.SIT_WALL, "at": Vector2(-4.25, -14.6), "face": -90.0, "lean": 0.32},
+	# (Against the terrace wall at z -15.6 sits Dapîr Gulê with her grandchildren: see
+	# _build_grandmother_escort.)
 	# An old man under the tower on the right, head down.
 	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(4.2, -22.6), "face": 90.0, "lean": -0.12},
 	# A boy curled on the ground by the last hut; his mother bends over him.
@@ -765,6 +801,21 @@ func _spawn_flee_group(group: Dictionary, group_index: int) -> void:
 		villagers_root.add_child(v)
 
 
+## Dapîr Gulê, sitting against the terrace wall halfway up the alley with her
+## grandchildren Azad and Hêvî. Avîn stops for her and walks her up to the pass.
+func _build_grandmother_escort() -> void:
+	_escort = GrandmotherEscort.new()
+	_escort.name = "GrandmotherEscort"
+	_escort.avin = avin
+	_escort.ground_at = _flee_point
+	_escort.sit_spot = _flee_point(GULE_SIT.x, GULE_SIT.y)
+	var spots := PackedVector3Array()
+	for k in GULE_KIDS:
+		spots.append(_flee_point(k.x, k.y))
+	_escort.kid_spots = spots
+	villagers_root.add_child(_escort)
+
+
 ## Ground height at (x, z), matching the terrain's raised flanks beyond the alley.
 func _flee_point(x: float, z: float) -> Vector3:
 	return Vector3(x, slope_y(z) + maxf(0.0, absf(x) - 4.8) * 0.34, z)
@@ -797,6 +848,11 @@ func _build_story_triggers() -> void:
 		AudioManager.set_prologue_music_swell(-11.5)
 		_trigger_whisper("alley_fire")
 	)
+	_add_corridor_trigger("GrandmotherPleaTrigger", -13.8, 11.0, _on_grandmother_plea)
+	_add_corridor_trigger("GrandmotherFarewellTrigger", -49.5, 12.0, func() -> void:
+		if GameState.prologue_escort == "escorting" and _escort != null:
+			dialogue_box.start_dialogue("grandmother_farewell")
+	)
 	_add_corridor_trigger("CartBottleneckTrigger", -25.0, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.75, 0.72)
 		_trigger_whisper("cart_bottleneck")
@@ -805,7 +861,10 @@ func _build_story_triggers() -> void:
 		AudioManager.set_prologue_mix(0.35, 0.95)
 		AudioManager.set_prologue_music_swell(-10.0)
 		_trigger_whisper("searchlight_ridge")
-		GameState.set_objective("Cross the limestone pass past the berû oaks.")
+		if GameState.prologue_escort == "escorting":
+			GameState.set_objective("Lead Dapîr Gulê and the children past the berû oaks to the pass.")
+		else:
+			GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	)
 	_add_corridor_trigger("MountainPassExitTrigger", -56.0, 12.0, func() -> void:
 		if _pass_reached:
@@ -919,6 +978,73 @@ func _on_dialogue_finished(node_id: String) -> void:
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"mountain_pass":
 			_begin_cinematic_pass_exit()
+		"grandmother_plea":
+			_begin_help_up()
+		"grandmother_farewell":
+			_part_from_grandmother()
+
+
+func _on_grandmother_plea() -> void:
+	if GameState.prologue_escort != "" or _escort == null:
+		return
+	hud.hide_interact_prompt()
+	_escort.watch_avin()
+	avin.play_interaction("greet_talk", _escort.sit_spot)
+	dialogue_box.start_dialogue("grandmother_plea")
+
+
+## Avîn walks over to Dapîr, crouches at her side and helps her up; from the lowest
+## point of the crouch, Dapîr rises with her, arm across her shoulders.
+func _begin_help_up() -> void:
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+	GameState.set_objective("Help Dapîr Gulê to her feet.")
+	var spot: Vector3 = _escort.help_spot()
+	avin.start_cinematic_walk(spot, 1.6)
+	var waited: float = 0.0
+	while waited < 4.0:
+		var flat := Vector2(avin.global_position.x - spot.x, avin.global_position.z - spot.z)
+		if flat.length() < 0.32:
+			break
+		await get_tree().physics_frame
+		waited += get_physics_process_delta_time()
+	avin.stop_cinematic_walk()
+	avin.play_interaction(
+		"help_up",
+		avin.global_position + Vector3(0.0, 0.0, -3.0),
+		false,
+		true,
+		func() -> void:
+			_escort.stand_up_beside_avin()
+			avin.set_supporting_left(true),
+		_start_escort_walk
+	)
+
+
+func _start_escort_walk() -> void:
+	GameState.is_transitioning = false
+	GameState.prologue_escort = "escorting"
+	GameState.set_movement_weight(ESCORT_SPEED)
+	if _doorstep_zone != null:
+		_doorstep_zone.available = false
+	GameState.set_objective("Walk Dapîr Gulê and her grandchildren up to the mountain pass.")
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+
+
+## Below the crest Dapîr and the children go on alone; Avîn watches them go.
+func _part_from_grandmother() -> void:
+	GameState.is_transitioning = true
+	avin.set_supporting_left(false)
+	_escort.release(GULE_CREST)
+	GameState.prologue_escort = "done"
+	GameState.set_movement_weight(0.76 if GameState.prologue_choice == "kelim" else 1.0)
+	if _doorstep_zone != null:
+		_doorstep_zone.available = GameState.prologue_choice == "" or GameState.prologue_choice == "nothing"
+	avin.play_interaction("greet_talk", avin.global_position + Vector3(0.0, 0.0, -4.0))
+	await get_tree().create_timer(2.4).timeout
+	GameState.is_transitioning = false
+	GameState.set_objective("Cross the limestone pass past the berû oaks.")
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
 func _begin_cinematic_pass_exit() -> void:

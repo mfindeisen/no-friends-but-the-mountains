@@ -18,6 +18,11 @@ signal cira_covered_changed(covered: bool)
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_PATH: String = "user://savegame.json"
 
+## Test runs: start Godot with `-- --no-save` and neither settings nor the save game are
+## written, and an existing save game is ignored (no "Continue"), so every test run starts
+## from the beginning and never touches the real player data.
+var saving_disabled: bool = OS.get_cmdline_user_args().has("--no-save")
+
 const ITEM_CATALOG: Dictionary = {
 	"kelim": {
 		"name": "Rolled kelîm",
@@ -97,6 +102,7 @@ const ITEM_CATALOG: Dictionary = {
 var current_chapter: String = "prologue"
 var prologue_choice: String = "" # "kelim", "photograph", or "nothing"
 var prologue_completed: bool = false
+var prologue_escort: String = "" # Dapîr Gulê and her grandchildren: "", "escorting", or "done"
 var talked_to_daye: bool = false
 var talked_to_sirin: bool = false
 var talked_to_rostem: bool = false
@@ -198,6 +204,8 @@ func load_settings() -> void:
 
 
 func save_settings() -> void:
+	if saving_disabled:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "master", master_volume)
 	cfg.set_value("audio", "music", music_volume)
@@ -274,6 +282,9 @@ func get_pixel_style_name() -> String:
 # SAVE & LOAD GAME (user://savegame.json)
 # ------------------------------------------------------------------
 func has_save_game() -> bool:
+	# Test runs ignore the real save game, so every run starts fresh from the beginning.
+	if saving_disabled:
+		return false
 	return FileAccess.file_exists(SAVE_PATH)
 
 
@@ -311,6 +322,7 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"player_yaw": player_yaw,
 		"prologue_choice": prologue_choice,
 		"prologue_completed": prologue_completed,
+		"prologue_escort": prologue_escort,
 		"talked_to_daye": talked_to_daye,
 		"talked_to_sirin": talked_to_sirin,
 		"talked_to_rostem": talked_to_rostem,
@@ -334,6 +346,9 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 		"inventory": inventory.duplicate(),
 		"current_objective": current_objective,
 	}
+	if saving_disabled:
+		print("[no-save] skipped writing ", SAVE_PATH)
+		return true
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		push_error("Failed to open save file for writing: " + SAVE_PATH)
@@ -356,6 +371,7 @@ func load_saved_game() -> bool:
 	current_chapter = String(d.get("chapter", "prologue"))
 	prologue_choice = String(d.get("prologue_choice", ""))
 	prologue_completed = bool(d.get("prologue_completed", false))
+	prologue_escort = String(d.get("prologue_escort", ""))
 	talked_to_daye = bool(d.get("talked_to_daye", false))
 	talked_to_sirin = bool(d.get("talked_to_sirin", false))
 	talked_to_rostem = bool(d.get("talked_to_rostem", false))
@@ -426,6 +442,7 @@ func reset_prologue() -> void:
 	_pending_load_data.clear()
 	prologue_choice = ""
 	prologue_completed = false
+	prologue_escort = ""
 	talked_to_daye = false
 	talked_to_sirin = false
 	talked_to_rostem = false

@@ -15,6 +15,9 @@ class_name FleeingVillager
 @export var start_delay: float = 0.0
 @export var carrying: bool = false
 @export var look_seed: int = 0
+## Off for people who are already in view when they start walking (e.g. Dapîr Gulê
+## and her grandchildren going on alone): shown at once, without fading in.
+@export var fade_in: bool = true
 
 @onready var _visual: Node3D = $Visual
 
@@ -57,6 +60,8 @@ func _ready() -> void:
 		_meshes.append(g as GeometryInstance3D)
 
 	_wait = start_delay
+	if not fade_in:
+		_shown_for = FADE_IN_TIME
 	visible = false
 	if waypoints.size() >= 2:
 		global_position = waypoints[0]

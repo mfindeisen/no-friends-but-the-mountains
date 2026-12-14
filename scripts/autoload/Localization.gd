@@ -56,6 +56,9 @@ func _register_translation(code: String) -> void:
 		var messages: Dictionary = parsed
 		for key in messages:
 			translation.add_message(String(key), String(messages[key]))
+			# A CRLF checkout turns multi-line scene strings into "\r\n" keys; match those too.
+			if String(key).contains("\n"):
+				translation.add_message(String(key).replace("\n", "\r\n"), String(messages[key]))
 	TranslationServer.add_translation(translation)
 
 

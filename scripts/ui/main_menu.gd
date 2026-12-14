@@ -123,6 +123,8 @@ func _on_cycle_language() -> void:
 	GameState.save_settings()
 
 
+## BgArt is linearly filtered (texture_filter in the scene): with nearest sampling this
+## slow sub-pixel zoom made pixel columns pop in and out, so the art seemed to wobble.
 func _process(delta: float) -> void:
 	_t += delta
 	var s: float = 1.025 + 0.012 * sin(_t * 0.16)
@@ -173,7 +175,8 @@ func _transition_to(scene_path: String) -> void:
 
 func _on_begin_prologue() -> void:
 	GameState.reset_prologue()
-	_transition_to("res://scenes/prologue/Prologue.tscn")
+	# The historical introduction plays first and then hands over to the prologue.
+	_transition_to("res://scenes/ui/Intro.tscn")
 
 
 func _on_begin_chapter1() -> void:

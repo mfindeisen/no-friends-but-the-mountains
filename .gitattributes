@@ -1,0 +1,11 @@
+# Godot reads multi-line strings in scenes/resources byte for byte; CRLF checkouts would
+# turn "\n" into "\r\n" and break translation keys. Keep every text file LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ogg binary
+*.wav binary
+*.ttf binary
+*.otf binary
+*.blend binary
+*.glb binary
