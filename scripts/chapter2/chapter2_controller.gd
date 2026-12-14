@@ -590,6 +590,10 @@ func _build_npcs_and_interactables() -> void:
 	_daye.ground_at = _trail_point
 	npcs_root.add_child(_daye)
 	_daye.setup(VillagerLook.Kind.OLD_WOMAN, DAYE_COLORS, 0.97, -5.0, true)
+	var daye_visual: Node3D = _daye.get_node_or_null("Visual") as Node3D
+	if daye_visual != null:
+		daye_visual.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.32, -0.18)))
+	avin.set_cold_breath(true)
 
 	# 2. Mam Rostem: speaks with them at the start, then goes ahead to watch the bend.
 	_rostem = TrailCompanion.new()
@@ -926,6 +930,7 @@ func _on_light_cave_hearth() -> void:
 
 func _activate_cave_sanctuary_visuals(instant: bool) -> void:
 	avin.set_holding_cira(false)
+	avin.set_cold_breath(false)
 	if _cave_fire != null:
 		_cave_fire.visible = true
 		_cave_fire.set_process(true)

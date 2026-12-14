@@ -74,6 +74,8 @@ var _npc_react_duration: float = 0.0
 func bind_to_model(model_root: Node3D) -> void:
 	_rig_owner = model_root
 	WorldStyle.stylize_character(model_root)
+	if model_root.get_node_or_null("ContactShadow") == null:
+		model_root.add_child(OrganicFX.make_contact_shadow())
 	_pelvis = _find_by_prefix(model_root, "Pelvis")
 	_torso = _find_by_prefix(model_root, "Torso")
 	_head = _find_by_prefix(model_root, "HeadPivot")

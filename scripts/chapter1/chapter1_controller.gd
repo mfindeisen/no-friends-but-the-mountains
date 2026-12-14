@@ -22,15 +22,19 @@ const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.
 const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
 const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
-const BRIDGE_SCENE: PackedScene = preload("res://assets/models/wooden_footbridge.glb")
-## Footbridge placement: across the river at z = 1.5, its ends resting on both banks.
-const BRIDGE_X: float = -12.6
-const BRIDGE_Z: float = 1.5
-const BRIDGE_Y: float = -0.45
-const BRIDGE_SCALE: float = 1.05
-## Top of the bridge model's planks (model units, from the crown out to one end).
-const BRIDGE_ARCH: Array[Vector2] = [
-	Vector2(0.0, 1.02), Vector2(1.0, 1.0), Vector2(2.0, 0.9), Vector2(3.0, 0.69), Vector2(4.0, 0.41),
+const STEPPING_STONES_SCENE: PackedScene = preload("res://assets/models/river_stepping_stones.glb")
+## Stepping-stone river ford: across the mountain stream at z = 1.5, linking both banks.
+const CROSSING_X: float = -12.6
+const CROSSING_Z: float = 1.5
+## Walkable surface profile across the stepping stones (local x from CROSSING_X, world y).
+const CROSSING_PROFILE: Array[Vector2] = [
+	Vector2(-3.55, -0.18),
+	Vector2(-2.55, -0.36),
+	Vector2(-1.62, -0.48),
+	Vector2( 0.00, -0.49),
+	Vector2( 1.78, -0.47),
+	Vector2( 2.64, -0.35),
+	Vector2( 3.55, -0.16),
 ]
 const BREAD_STATION_SCENE: PackedScene = preload("res://assets/models/kurdish_bread_station.glb")
 const TEA_TRAY_SCENE: PackedScene = preload("res://assets/models/kurdish_tea_tray.glb")
@@ -99,6 +103,7 @@ func _ready() -> void:
 	WorldStyle.stylize(self)
 
 	avin.set_carrying_kelim(false)
+	avin.set_cold_breath(true)
 	_connect_common_signals()
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
@@ -156,7 +161,7 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 
 
 ## Stepped Zagros limestone ridge height profile with a wide carved western river gorge
-## and a walkable elevated West Terrace across the shepherd's wooden footbridge.
+## and a walkable elevated West Terrace across the stepping-stone river ford.
 static func ridge_y(x: float, z: float) -> float:
 	# Elevated northern beru oak terrace (east side)
 	var north_rise: float = clampf((-z - 5.0) / 10.5, 0.0, 1.0) * 1.55
@@ -319,21 +324,21 @@ func _scatter_ground_life() -> void:
 
 
 func _build_ridge_boundaries() -> void:
-	# Keep Avin safely on the east camp ridge, across the wooden footbridge (z = 0.2..2.8),
+	# Keep Avin safely on the east camp ridge, across the stepping-stone ford (z = 0.3..2.7),
 	# and along the explorable western mossy limestone terrace!
 	var bounds: Array[Dictionary] = [
 		{"pos": Vector3(13.6, 3.0, -3.0),   "size": Vector3(1.0, 10.0, 36.0)},  # East cliff drop
 		{"pos": Vector3(0.0, 3.0, -17.0),   "size": Vector3(32.0, 10.0, 1.0)},  # North ridge wall
 		{"pos": Vector3(0.0, 3.0, 11.5),    "size": Vector3(32.0, 10.0, 1.0)},  # South ridge edge
-		# East riverbank safety wall — split cleanly around the wooden footbridge opening (z = 0.2..2.8)!
+		# East riverbank safety wall — split cleanly around the stepping-stone crossing (z = 0.3..2.7)!
 		{"pos": Vector3(-9.2, 3.0, -8.9),   "size": Vector3(0.8, 10.0, 18.2)},
 		{"pos": Vector3(-9.2, 3.0, 7.6),    "size": Vector3(0.8, 10.0, 9.6)},
-		# West riverbank safety wall — split cleanly around the west bridge landing (z = 0.2..2.8)!
+		# West riverbank safety wall — split cleanly around the west crossing landing (z = 0.3..2.7)!
 		{"pos": Vector3(-16.0, 3.0, -8.9),  "size": Vector3(0.8, 10.0, 18.2)},
 		{"pos": Vector3(-16.0, 3.0, 7.6),   "size": Vector3(0.8, 10.0, 9.6)},
-		# Wooden footbridge side safety railings so Avin cannot fall into the gorge while crossing
-		{"pos": Vector3(-12.6, 2.2, 0.12),  "size": Vector3(7.4, 5.0, 0.35)},
-		{"pos": Vector3(-12.6, 2.2, 2.88),  "size": Vector3(7.4, 5.0, 0.35)},
+		# River crossing side safety walls so Avin stays on the stepping stones and cannot slip into the rapids
+		{"pos": Vector3(-12.6, 2.2, 0.25),  "size": Vector3(7.4, 5.0, 0.35)},
+		{"pos": Vector3(-12.6, 2.2, 2.75),  "size": Vector3(7.4, 5.0, 0.35)},
 		# Outer West Terrace bounds (x = -23.6, z = -9.6 .. +8.0)
 		{"pos": Vector3(-23.6, 3.0, -0.8),  "size": Vector3(1.0, 10.0, 20.0)},
 		{"pos": Vector3(-19.8, 3.0, -9.8),  "size": Vector3(9.0, 10.0, 1.0)},
@@ -351,25 +356,19 @@ func _build_ridge_boundaries() -> void:
 		sb.add_child(cs)
 		env_root.add_child(sb)
 
-	# Walkable footbridge deck (layer 1 = walkable & click-to-move). It follows the arch
-	# of the bridge model's planks and runs a little past both ends, sunk just under the
-	# bank, so Avîn walks onto it without meeting a ledge (a lip of even 10 cm reads
-	# as a wall to her capsule and stops her).
-	var deck_body := StaticBody3D.new()
-	deck_body.name = "WoodenFootbridgeDeck"
-	deck_body.collision_layer = 1
-	deck_body.collision_mask = 0
+	# Walkable stepping-stone crossing surface (layer 1 = walkable & click-to-move).
+	# Runs smoothly across the flat tops of the river stones and tapers slightly under
+	# both banks so Avîn walks onto and across them without snagging on any ledge.
+	var ford_body := StaticBody3D.new()
+	ford_body.name = "RiverSteppingStonesPath"
+	ford_body.collision_layer = 1
+	ford_body.collision_mask = 0
 	var thickness: float = 0.3
 	var pts: Array[Vector2] = []
-	for side in [-1.0, 1.0]:
-		for i in range(BRIDGE_ARCH.size()):
-			var a: Vector2 = BRIDGE_ARCH[i if side > 0.0 else BRIDGE_ARCH.size() - 1 - i]
-			if side < 0.0 and a.x == 0.0:
-				continue # the crown is added once, from the east half
-			pts.append(Vector2(BRIDGE_X + a.x * side * BRIDGE_SCALE, BRIDGE_Y + a.y * BRIDGE_SCALE))
-	# pts now runs west to east; add the sunk ramps onto each bank.
-	pts.push_front(Vector2(BRIDGE_X - 5.6, ridge_y(BRIDGE_X - 5.6, BRIDGE_Z) - 0.1))
-	pts.push_back(Vector2(BRIDGE_X + 5.6, ridge_y(BRIDGE_X + 5.6, BRIDGE_Z) - 0.1))
+	pts.append(Vector2(CROSSING_X - 4.6, ridge_y(CROSSING_X - 4.6, CROSSING_Z) - 0.08))
+	for p in CROSSING_PROFILE:
+		pts.append(Vector2(CROSSING_X + p.x, p.y))
+	pts.append(Vector2(CROSSING_X + 4.6, ridge_y(CROSSING_X + 4.6, CROSSING_Z) - 0.08))
 	for i in range(pts.size() - 1):
 		var p0: Vector2 = pts[i]
 		var p1: Vector2 = pts[i + 1]
@@ -379,12 +378,12 @@ func _build_ridge_boundaries() -> void:
 		var mid: Vector2 = (p0 + p1) * 0.5 - normal * thickness * 0.5
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(seg.length() + 0.12, thickness, 2.55)
+		box.size = Vector3(seg.length() + 0.14, thickness, 2.35)
 		cs.shape = box
-		cs.position = Vector3(mid.x, mid.y, BRIDGE_Z)
+		cs.position = Vector3(mid.x, mid.y, CROSSING_Z)
 		cs.rotation.z = ang
-		deck_body.add_child(cs)
-	env_root.add_child(deck_body)
+		ford_body.add_child(cs)
+	env_root.add_child(ford_body)
 
 
 func _build_camp_and_environment() -> void:
@@ -517,8 +516,8 @@ func _build_camp_and_environment() -> void:
 
 
 func _build_cozy_ridge_details() -> void:
-	# Rustic shepherd timber footbridge spanning the rushing Zagros snowmelt river
-	_place_prop(BRIDGE_SCENE, Vector3(BRIDGE_X, BRIDGE_Y, BRIDGE_Z), 0.0, Vector3.ONE * BRIDGE_SCALE)
+	# Natural Zagros limestone stepping-stone ford across the rushing snowmelt river
+	_place_prop(STEPPING_STONES_SCENE, Vector3(CROSSING_X, 0.0, CROSSING_Z), 0.0, Vector3.ONE)
 
 	# === ISLAND 1 OF "ZERBRECHLICHE WÄRME": Dayê's Makeshift Sanctuary (1988 Plausible!) ===
 	# Reflects Avin's actual Prologue choice: ornate kelîm bedding ONLY if Avin carried the kelîm uphill;
@@ -555,11 +554,11 @@ func _build_cozy_ridge_details() -> void:
 	# No torches on the ridge: people hiding from the valley road do not burn them.
 	# The only warm light by day is the fire Avîn helps to revive.
 
-	# === WEST BANK TERRACE (Across the Footbridge): Wild Cehter Thyme, Shepherd's Ruin & Tizbî Keepsake ===
+	# === WEST BANK TERRACE (Across the Stepping Stones): Wild Cehter Thyme, Shepherd's Ruin & Tizbî Keepsake ===
 	# Old mossy shepherd's dry-stone ruin with the carved olive-wood tizbî tucked on its stones
 	_place_prop(STONE_RUIN_SCENE, Vector3(-21.2, ridge_y(-21.2, -5.4), -5.4), 52.0, Vector3(1.12, 1.12, 1.12), Vector3(1.8, 1.2, 1.2))
 	_tizbi_prop = _place_prop(TIZBI_SCENE, Vector3(-20.15, ridge_y(-20.15, -4.85) + 0.06, -4.85), 35.0, Vector3(1.45, 1.45, 1.45))
-	# Wild Zagros mountain thyme (cehter) growing among mossy stones south of the bridge landing
+	# Wild Zagros mountain thyme (cehter) growing among mossy stones south of the river crossing landing
 	_cehter_prop = _place_prop(CEHTER_SCENE, Vector3(-20.2, ridge_y(-20.2, 4.4), 4.4), 22.0, Vector3(1.45, 1.45, 1.45))
 	_place_prop(SHRUB_THYME_SCENE, Vector3(-20.9, ridge_y(-20.9, 4.9), 4.9), -30.0, Vector3(1.1, 1.1, 1.1))
 	_place_prop(SHRUB_THYME_SCENE, Vector3(-19.5, ridge_y(-19.5, 5.2), 5.2), 68.0, Vector3(0.95, 0.95, 0.95))
@@ -605,9 +604,9 @@ func _build_cozy_ridge_details() -> void:
 		[Vector2(-3.0, 3.6), Vector2(-1.2, 3.0), Vector2(0.4, 2.5)],  # Shelter -> Campfire
 		[Vector2(2.8, 1.0), Vector2(5.4, 0.2), Vector2(8.2, -0.8), Vector2(10.2, -1.4)], # Fire -> Mam Rostem
 		[Vector2(1.4, -0.2), Vector2(1.2, -3.4), Vector2(1.0, -6.8), Vector2(0.9, -9.6)], # Fire -> Beru oaks
-		[Vector2(-2.4, 2.0), Vector2(-5.2, 1.8), Vector2(-7.6, 1.6)], # Camp -> Footbridge
-		[Vector2(-17.4, 1.8), Vector2(-18.8, 3.0), Vector2(-19.6, 4.0)], # West Bridge -> Cehter thyme
-		[Vector2(-17.6, 0.4), Vector2(-18.8, -1.8), Vector2(-19.8, -4.0)], # West Bridge -> Shepherd ruin
+		[Vector2(-2.4, 2.0), Vector2(-5.2, 1.8), Vector2(-7.6, 1.6)], # Camp -> Stepping stones
+		[Vector2(-17.4, 1.8), Vector2(-18.8, 3.0), Vector2(-19.6, 4.0)], # West Crossing -> Cehter thyme
+		[Vector2(-17.6, 0.4), Vector2(-18.8, -1.8), Vector2(-19.8, -4.0)], # West Crossing -> Shepherd ruin
 		[Vector2(-5.0, -1.5), Vector2(-6.6, -4.0), Vector2(-7.6, -6.0)], # Camp -> River kneeling bank
 	]
 	var rng := RandomNumberGenerator.new()
@@ -755,7 +754,7 @@ func _build_mountain_river() -> void:
 		{"pos": Vector3(-11.2, ridge_y(-11.2, -13.5), -13.5), "rot": 18.0,  "sc": Vector3(1.1, 0.9, 1.0)},
 		{"pos": Vector3(-14.1, ridge_y(-14.1, -9.2), -9.2),   "rot": -40.0, "sc": Vector3(1.3, 1.0, 1.1)},
 		{"pos": Vector3(-11.8, ridge_y(-11.8, -4.5), -4.5),   "rot": 55.0,  "sc": Vector3(0.95, 0.8, 0.9)},
-		{"pos": Vector3(-13.6, ridge_y(-13.6, -1.6), -1.6),   "rot": -22.0, "sc": Vector3(1.25, 0.95, 1.1)}, # just upstream of the footbridge
+		{"pos": Vector3(-13.6, ridge_y(-13.6, -1.6), -1.6),   "rot": -22.0, "sc": Vector3(1.25, 0.95, 1.1)}, # just upstream of the stepping stones
 		{"pos": Vector3(-11.0, ridge_y(-11.0, 7.2), 7.2),     "rot": 32.0,  "sc": Vector3(1.15, 0.85, 1.0)},
 		# Bank framing ledges
 		{"pos": Vector3(-9.5,  ridge_y(-9.5, -11.0), -11.0),  "rot": 12.0,  "sc": Vector3(1.4, 1.1, 1.2)},
@@ -850,6 +849,7 @@ func _build_npcs_and_interactables() -> void:
 	daye.position = _daye_pos
 	daye.rotation_degrees.y = -132.0
 	npcs_root.add_child(daye)
+	daye.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.92, -0.22)))
 	_daye_animator = _attach_npc_animator(daye, "daye")
 	_daye_zone = _add_interact_zone("DayeZone", _daye_pos + Vector3(0.9, 0.9, -0.5), 2.3, "Speak with Dayê", false, _on_interact_daye)
 
@@ -860,6 +860,7 @@ func _build_npcs_and_interactables() -> void:
 	sirin.position = _sirin_pos
 	sirin.rotation_degrees.y = 48.0
 	npcs_root.add_child(sirin)
+	sirin.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.38, -0.20)))
 	_sirin_animator = _attach_npc_animator(sirin, "sirin")
 	_sirin_zone = _add_interact_zone("SirinZone", _sirin_pos + Vector3(-0.6, 0.9, 0.5), 2.5, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
@@ -870,6 +871,7 @@ func _build_npcs_and_interactables() -> void:
 	rostem.position = _rostem_pos
 	rostem.rotation_degrees.y = -82.0
 	npcs_root.add_child(rostem)
+	rostem.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.48, -0.20)))
 	_rostem_animator = _attach_npc_animator(rostem, "rostem")
 	_rostem_zone = _add_interact_zone("RostemZone", _rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
 
@@ -880,7 +882,15 @@ func _build_npcs_and_interactables() -> void:
 	hesen.position = _hesen_pos
 	hesen.rotation_degrees.y = 148.0
 	npcs_root.add_child(hesen)
+	hesen.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.92, -0.22)))
 	_hesen_animator = _attach_npc_animator(hesen, "hesen")
+	# Subtle pale overcast mist wisps drifting along the eastern & southern cliff rims.
+	var east_mist: GPUParticles3D = OrganicFX.make_cliff_mist(2.4, 8.5)
+	east_mist.position = Vector3(14.8, ridge_y(13.0, -1.5) - 0.4, -1.5)
+	env_root.add_child(east_mist)
+	var south_mist: GPUParticles3D = OrganicFX.make_cliff_mist(9.0, 2.2)
+	south_mist.position = Vector3(1.5, ridge_y(1.5, 11.5) - 0.5, 12.6)
+	env_root.add_child(south_mist)
 	_hesen_zone = _add_interact_zone("HesenZone", _hesen_pos + Vector3(-0.6, 0.9, 0.9), 2.5, "Speak with Bapîr Hesen", false, _on_interact_hesen)
 
 	# 4b. Dapîr Gulê and her grandchildren, whom Avîn walked out of the burning alley. Their
@@ -1248,7 +1258,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 			else:
 				GameState.set_objective("Speak with Xaltîka Şîrîn beside the campfire and çaydan.")
 		"sirin_need_wood":
-			GameState.set_objective("Gather dry berû wood up north — or cross the footbridge for wild cehter thyme.")
+			GameState.set_objective("Gather dry berû wood up north — or cross the stepping stones for wild cehter thyme.")
 		"gather_wood":
 			GameState.set_objective("Return the dry firewood to Xaltîka Şîrîn at the campfire.")
 		"sirin_fire_restored", "sirin_fire_and_tea":

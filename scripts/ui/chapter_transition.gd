@@ -7,9 +7,9 @@ signal opening_card_finished
 signal continue_requested
 signal resume_explore_requested
 
-## Background of every title and end card: warm soot black (#14110F), matching
+## Background of every title and end card: pure black (#000000), matching
 ## SceneFader.DEFAULT_COLOR so scene changes fade through the same colour.
-const VEIL_COLOR := Color(0.0784, 0.0667, 0.0588, 1.0)
+const VEIL_COLOR := Color(0.0, 0.0, 0.0, 1.0)
 
 @onready var _veil: ColorRect = $Veil
 @onready var _center: CenterContainer = $Center

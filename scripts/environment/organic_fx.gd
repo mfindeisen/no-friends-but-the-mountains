@@ -154,3 +154,217 @@ static func randomize_puff_rotation(proc: ParticleProcessMaterial) -> void:
 	proc.angle_max = 180.0
 	proc.angular_velocity_min = -12.0
 	proc.angular_velocity_max = 12.0
+
+
+static var _contact_shadow_tex: ImageTexture = null
+
+
+static func _get_contact_shadow_texture() -> ImageTexture:
+	if _contact_shadow_tex != null:
+		return _contact_shadow_tex
+	var size: int = 32
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var half: float = float(size) * 0.5
+	for y in range(size):
+		for x in range(size):
+			var dx: float = (float(x) + 0.5 - half) / half
+			var dy: float = (float(y) + 0.5 - half) / half
+			var r: float = sqrt(dx * dx + dy * dy)
+			var a: float = clampf(1.0 - smoothstep(0.18, 0.96, r), 0.0, 1.0)
+			a = a * a
+			img.set_pixel(x, y, Color(0.05, 0.06, 0.08, a))
+	_contact_shadow_tex = ImageTexture.create_from_image(img)
+	return _contact_shadow_tex
+
+
+## Soft ground contact shadow disc placed right beneath a character's feet so figures
+## stay visually grounded even under diffuse overcast light.
+static func make_contact_shadow(radius: float = 0.46, opacity: float = 0.36) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "ContactShadow"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(radius * 2.0, radius * 2.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = _get_contact_shadow_texture()
+	mat.albedo_color = Color(1.0, 1.0, 1.0, opacity)
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.no_depth_test = false
+	quad.material = mat
+	mi.mesh = quad
+	mi.rotation_degrees.x = -90.0
+	mi.position.y = 0.025
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## Subtle periodic cold-breath puff at mouth height for overcast morning / night scenes.
+static func make_cold_breath(pos: Vector3, forward_dir: Vector3 = Vector3(0.0, 0.0, -1.0)) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "ColdBreath"
+	p.position = pos
+	p.amount = 2
+	p.lifetime = 3.6
+	p.explosiveness = 0.88
+	p.randomness = 0.25
+	p.local_coords = false
+	p.preprocess = randf_range(0.0, 3.2)
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
+	var dir: Vector3 = (forward_dir.normalized() * 0.85 + Vector3(0.0, 0.25, 0.0)).normalized()
+	proc.direction = dir
+	proc.spread = 16.0
+	proc.initial_velocity_min = 0.14
+	proc.initial_velocity_max = 0.24
+	proc.gravity = Vector3(0.0, 0.07, 0.0)
+	proc.damping_min = 0.12
+	proc.damping_max = 0.20
+	proc.scale_min = 0.55
+	proc.scale_max = 0.95
+	proc.scale_curve = billow_curve()
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.12, 0.36, 0.55, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.86, 0.90, 0.94, 0.0),
+		Color(0.86, 0.90, 0.94, 0.24),
+		Color(0.82, 0.87, 0.92, 0.10),
+		Color(0.80, 0.85, 0.90, 0.0),
+		Color(0.80, 0.85, 0.90, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	proc.color_ramp = gtex
+	randomize_puff_rotation(proc)
+
+	p.process_material = proc
+	p.draw_pass_1 = soft_puff_mesh(0.24)
+	return p
+
+
+## Dry dust/gravel puff emitter triggered per footstep via emit_particle().
+static func make_step_dust() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "FootstepDust"
+	p.amount = 16
+	p.lifetime = 0.65
+	p.emitting = false
+	p.local_coords = false
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
+	proc.direction = Vector3(0.0, 1.0, 0.0)
+	proc.spread = 55.0
+	proc.initial_velocity_min = 0.22
+	proc.initial_velocity_max = 0.52
+	proc.gravity = Vector3(0.0, -0.35, 0.0)
+	proc.scale_min = 0.55
+	proc.scale_max = 1.0
+	proc.scale_curve = billow_curve()
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.22, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.68, 0.63, 0.54, 0.0),
+		Color(0.68, 0.63, 0.54, 0.34),
+		Color(0.58, 0.54, 0.47, 0.14),
+		Color(0.54, 0.50, 0.44, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	proc.color_ramp = gtex
+	randomize_puff_rotation(proc)
+
+	p.process_material = proc
+	p.draw_pass_1 = soft_puff_mesh(0.28)
+	return p
+
+
+## Drifting ash flecks across the burning village in the Prologue.
+static func make_drifting_ash() -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "DriftingAsh"
+	p.amount = 72
+	p.lifetime = 7.5
+	p.preprocess = 5.0
+	p.local_coords = false
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(11.0, 4.2, 14.0)
+	proc.direction = Vector3(0.55, -0.18, -0.35).normalized()
+	proc.spread = 28.0
+	proc.initial_velocity_min = 0.45
+	proc.initial_velocity_max = 1.15
+	proc.gravity = Vector3(0.18, -0.12, -0.10)
+	proc.turbulence_enabled = true
+	proc.turbulence_noise_strength = 0.45
+	proc.turbulence_noise_scale = 2.4
+	proc.scale_min = 0.65
+	proc.scale_max = 1.35
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.18, 0.78, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.62, 0.54, 0.48, 0.0),
+		Color(0.56, 0.50, 0.45, 0.72),
+		Color(0.36, 0.32, 0.30, 0.52),
+		Color(0.25, 0.23, 0.22, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	proc.color_ramp = gtex
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.055, 0.04)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+
+	p.process_material = proc
+	p.draw_pass_1 = quad
+	return p
+
+
+## Slow, low-lying overcast mist wisps drifting along cliff rims in Chapter I.
+static func make_cliff_mist(extent_x: float, extent_z: float) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "CliffMistWisps"
+	p.amount = 16
+	p.lifetime = 14.0
+	p.preprocess = 10.0
+	p.local_coords = false
+
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents = Vector3(extent_x, 0.45, extent_z)
+	proc.direction = Vector3(0.85, 0.05, 0.35).normalized()
+	proc.spread = 14.0
+	proc.initial_velocity_min = 0.35
+	proc.initial_velocity_max = 0.70
+	proc.gravity = Vector3(0.0, 0.02, 0.0)
+	proc.scale_min = 0.75
+	proc.scale_max = 1.35
+	proc.scale_curve = billow_curve()
+
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.28, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.76, 0.81, 0.86, 0.0),
+		Color(0.76, 0.81, 0.86, 0.18),
+		Color(0.74, 0.79, 0.84, 0.14),
+		Color(0.74, 0.79, 0.84, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	proc.color_ramp = gtex
+	randomize_puff_rotation(proc)
+
+	p.process_material = proc
+	p.draw_pass_1 = soft_puff_mesh(4.6)
+	return p

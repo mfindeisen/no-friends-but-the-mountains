@@ -34,8 +34,8 @@ const KIND_KEYS: Array = [
 	[Kind.FOLIAGE, ["foliage", "grass", "leaf", "moss", "shrub", "sage", "thyme"]],
 	[Kind.CLOTH, ["tarp", "blanket", "wool", "burlap", "goathair", "linen", "felt", "bohce"]],
 	[Kind.STONE, ["limestone", "stone", "rock", "strata", "slate", "cave", "cairn", "soot", "hearth", "marl", "scree", "talus", "dolomite", "crevice", "lichen"]],
-	[Kind.WOOD, ["wood", "bark", "timber", "oak", "pole", "post", "firewood", "plank"]],
-	[Kind.EARTH, ["plaster", "earthen", "roof", "clay", "mud", "ash", "terracotta"]],
+	[Kind.WOOD, ["wood", "bark", "timber", "oak", "pole", "post", "firewood", "plank", "shutter"]],
+	[Kind.EARTH, ["plaster", "earth", "roof", "clay", "mud", "ash", "terracotta"]],
 ]
 ## Names that look like a kind but are not (bloom inside "thyme" bundles, glowing
 ## embers, water, metal fittings on wooden objects...).

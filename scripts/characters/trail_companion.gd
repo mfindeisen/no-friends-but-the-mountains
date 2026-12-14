@@ -25,6 +25,7 @@ var state: State = State.IDLE
 
 var _visual: Node3D = null
 var _anim: HumanoidAnimator = null
+var _can_lean: bool = false
 var _side_shape: CollisionShape3D = null
 var _join_t: float = 1.0
 var _join_from := Vector3.ZERO
@@ -52,7 +53,8 @@ func setup(kind: VillagerLook.Kind, colors: Dictionary, body_scale: float, stoop
 	_visual.add_child(model)
 	_anim = HumanoidAnimator.new()
 	_anim.name = "Animator"
-	_anim.leaning_on_right = leaning
+	_can_lean = leaning
+	_anim.leaning_on_right = false
 	var legs: float = VillagerLook.leg_ratio(model)
 	_anim.walk_ref_speed = 2.85 * legs
 	_anim.run_ref_speed = 5.35 * legs
@@ -88,6 +90,8 @@ func start_escort(animate: bool = true) -> void:
 	_join_from = global_position
 	_join_from_yaw = get_yaw()
 	_join_t = 0.0 if animate else 1.0
+	if _anim != null:
+		_anim.leaning_on_right = _can_lean
 	avin.set_supporting_left(true)
 	_attach_side_collider()
 	_place_at_side()
@@ -97,6 +101,8 @@ func stop_escort() -> void:
 	if state != State.ESCORT:
 		return
 	state = State.IDLE
+	if _anim != null:
+		_anim.leaning_on_right = false
 	avin.set_supporting_left(false)
 	_detach_side_collider()
 

@@ -23,6 +23,7 @@ uniform vec3 cut_target_pos = vec3(0.0);
 uniform float cut_strength : hint_range(0.0, 1.0) = 0.0;
 uniform float cut_radius = 2.3;
 uniform float cut_softness = 1.1;
+uniform bool cut_roofs = false;
 
 varying vec3 world_pos;
 
@@ -45,7 +46,8 @@ void fragment() {
 	// World normal of the side being seen (back faces come flipped).
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 
-	if (cut_strength > 0.001 && wn.y < 0.6) {
+	bool allow_cut = wn.y < 0.6 || (cut_roofs && world_pos.y > cut_target_pos.y + 0.45);
+	if (cut_strength > 0.001 && allow_cut) {
 		vec3 seg = cut_target_pos - cut_camera_pos;
 		float seg_len2 = max(dot(seg, seg), 0.0001);
 		float t = dot(world_pos - cut_camera_pos, seg) / seg_len2;

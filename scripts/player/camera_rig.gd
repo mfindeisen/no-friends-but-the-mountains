@@ -13,6 +13,8 @@ const OUTLINE_SHADER: Shader = preload("res://assets/shaders/pixel_outline.gdsha
 ## While a dialogue box covers the bottom of the screen, the view slides this many
 ## metres towards the camera so the speakers sit in the visible upper part.
 @export var dialogue_shift: float = 3.2
+## Fraction to pull the camera closer during dialogue (0.26 = 26% closer).
+@export var dialogue_zoom: float = 0.26
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -84,10 +86,14 @@ func _process(delta: float) -> void:
 
 	var want_shift: float = 1.0 if (GameState.is_dialogue_active and not _cinematic_pan) else 0.0
 	_dialogue_t = move_toward(_dialogue_t, want_shift, delta * 1.6)
-	var shift: Vector3 = Vector3(offset.x, 0.0, offset.z).normalized() * dialogue_shift * smoothstep(0.0, 1.0, _dialogue_t)
+	var smooth_d: float = smoothstep(0.0, 1.0, _dialogue_t)
+	var zoom_scale: float = lerpf(1.0, 1.0 - dialogue_zoom, smooth_d)
+	var eff_offset: Vector3 = offset * zoom_scale
+	var eff_look: Vector3 = look_off + Vector3(0.0, 0.14 * smooth_d, 0.0)
+	var shift: Vector3 = Vector3(offset.x, 0.0, offset.z).normalized() * dialogue_shift * smooth_d * 0.65
 
-	var desired_pos: Vector3 = _target.global_position + offset + shift
-	var desired_look: Vector3 = _target.global_position + look_off + shift
+	var desired_pos: Vector3 = _target.global_position + eff_offset + shift
+	var desired_look: Vector3 = _target.global_position + eff_look + shift
 	global_position = global_position.lerp(desired_pos, 1.0 - exp(-damp * delta))
 	_current_look = _current_look.lerp(desired_look, 1.0 - exp(-damp * 1.4 * delta))
 	camera.look_at(_current_look, Vector3.UP)

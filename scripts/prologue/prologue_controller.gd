@@ -7,6 +7,7 @@ class_name PrologueController
 ## sweeping searchlight, fleeing villagers, and the Doorstep Choice.
 
 const HOUSE_EYWAN: PackedScene = preload("res://assets/models/kurdish_house.glb")
+const CUTAWAY_SHADER: Shader = preload("res://assets/shaders/occlusion_cutaway.gdshader")
 const HOUSE_TOWER: PackedScene = preload("res://assets/models/kurdish_house_stone_tower.glb")
 const HOUSE_TOWER_BURNED: PackedScene = preload("res://assets/models/kurdish_house_stone_tower_burned.glb")
 const HOUSE_HUT: PackedScene = preload("res://assets/models/kurdish_house_low_hut.glb")
@@ -79,6 +80,8 @@ var _way_back_closed: bool = false
 ## Burning house nodes kept so roof/window fires and the animated roof collapse align
 ## directly in each house's local space.
 var _burning_houses: Dictionary = {}
+var _alley_cutaway_mats: Array[ShaderMaterial] = []
+var _drifting_ash: GPUParticles3D = null
 var _roof_collapsed: bool = false
 var _tower_roof_parts: Dictionary = {}
 var _tower_roof_fire: FireEmitter = null
@@ -94,6 +97,9 @@ func _ready() -> void:
 	_build_terrain()
 	_build_corridor_boundaries()
 	_build_village_props()
+	_drifting_ash = OrganicFX.make_drifting_ash()
+	_drifting_ash.position = Vector3(0.0, slope_y(0.0) + 3.6, 0.0)
+	env_root.add_child(_drifting_ash)
 	_build_cozy_village_details()
 	_build_cobblestone_path()
 	_build_wall_rubble()
@@ -315,7 +321,9 @@ func _build_village_props() -> void:
 	# Main 2-story Family House with timber eywan veranda & kelim on left
 	_place_prop(HOUSE_EYWAN, Vector3(-6.8, slope_y(4.5), 4.5), -90.0, Vector3.ONE, Vector3(6.0, 4.4, 4.8))
 	# Low single-story dry-stone kox hut across courtyard right (already burning & half-collapsed)
-	_burning_houses["courtyard_hut"] = _place_prop(HOUSE_HUT_BURNED, Vector3(6.6, slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05), Vector3(4.6, 3.0, 3.6))
+	var courtyard_hut: Node3D = _place_prop(HOUSE_HUT_BURNED, Vector3(6.6, slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05), Vector3(4.6, 3.0, 3.6))
+	_burning_houses["courtyard_hut"] = courtyard_hut
+	_setup_house_cutaway(courtyard_hut)
 	# Clay tanur bread oven beside the low hut
 	_place_prop(TANUR_SCENE, Vector3(3.5, slope_y(5.8), 5.8), -25.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
 	# Dry-stone courtyard walls
@@ -371,6 +379,11 @@ func _build_village_props() -> void:
 		var inst: Node3D = _place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"], hp["blk"])
 		if hp.has("key"):
 			_burning_houses[String(hp["key"])] = inst
+		# Camera sits at +X, +Z: foreground houses on the right side of the lane can pass
+		# between the lens and Avîn, so give them the same dithered cutaway as the cave.
+		var hpos: Vector3 = hp["pos"] as Vector3
+		if hpos.x > 0.0 and hpos.x < 10.0:
+			_setup_house_cutaway(inst)
 
 	for z_wall in [-0.5, -8.5, -17.5, -25.0, -33.0]:
 		_place_prop(WALL_SCENE, Vector3(-4.5, slope_y(z_wall), z_wall), 90.0)
@@ -1206,6 +1219,10 @@ func _process(delta: float) -> void:
 	_env_time += delta
 	_update_fleeing_villagers()
 	_update_foliage_sway(_env_time, 1.45, 0.7, 0.025)
+	_update_alley_cutaway()
+	if _drifting_ash != null and avin != null:
+		_drifting_ash.position = Vector3(avin.global_position.x, avin.global_position.y + 3.6, avin.global_position.z - 2.0)
+		_drifting_ash.emitting = avin.global_position.z > -44.0
 
 	# Smoothly shift night fog & moonlight toward cool pre-dawn alpine mist near the pass
 	if avin != null and world_env != null and world_env.environment != null:
@@ -1216,6 +1233,62 @@ func _process(delta: float) -> void:
 		env.volumetric_fog_emission_energy = lerpf(0.22, 0.03, pass_t)
 		if moon_light != null:
 			moon_light.light_energy = lerpf(0.55, 0.85, pass_t)
+
+
+## Gives a foreground alley house a dithered cutaway shell (keeping its original mesh as
+## shadows-only) so roofs and corners never hide Avîn or Dapîr Gulê in the narrow lane.
+func _setup_house_cutaway(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var src := mi as MeshInstance3D
+		if src.mesh == null:
+			continue
+		var visible_copy := MeshInstance3D.new()
+		visible_copy.name = src.name + "_Cutaway"
+		visible_copy.mesh = src.mesh
+		visible_copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in src.mesh.get_surface_count():
+			var orig: Material = src.get_active_material(i)
+			var mat := ShaderMaterial.new()
+			mat.shader = CUTAWAY_SHADER
+			var det_tex: Texture2D = WorldStyle.EARTH_TEX
+			var texel_m: float = 0.08
+			if orig is BaseMaterial3D:
+				var bm := orig as BaseMaterial3D
+				mat.set_shader_parameter("albedo", bm.albedo_color)
+				mat.set_shader_parameter("roughness", bm.roughness)
+				match WorldStyle.classify(bm.resource_name):
+					WorldStyle.Kind.STONE:
+						det_tex = WorldStyle.ROCK_TEX
+						texel_m = 0.09
+					WorldStyle.Kind.WOOD:
+						det_tex = WorldStyle.WOOD_TEX
+						texel_m = 0.05
+					WorldStyle.Kind.CLOTH:
+						det_tex = WorldStyle.CLOTH_TEX
+						texel_m = 0.035
+					_:
+						det_tex = WorldStyle.EARTH_TEX
+						texel_m = 0.08
+			mat.set_shader_parameter("detail_tex", det_tex)
+			mat.set_shader_parameter("texel_m", texel_m)
+			mat.set_shader_parameter("cut_strength", 1.0)
+			mat.set_shader_parameter("cut_radius", 2.0)
+			mat.set_shader_parameter("cut_softness", 0.9)
+			mat.set_shader_parameter("cut_roofs", true)
+			visible_copy.set_surface_override_material(i, mat)
+			_alley_cutaway_mats.append(mat)
+		src.add_child(visible_copy)
+		src.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+func _update_alley_cutaway() -> void:
+	if _alley_cutaway_mats.is_empty() or avin == null or camera_rig == null:
+		return
+	var cam_pos: Vector3 = camera_rig.camera.global_position
+	var target_pos: Vector3 = avin.global_position + Vector3(0.0, 1.0, 0.0)
+	for mat in _alley_cutaway_mats:
+		mat.set_shader_parameter("cut_camera_pos", cam_pos)
+		mat.set_shader_parameter("cut_target_pos", target_pos)
 
 
 func _trigger_whisper(node_id: String) -> void:
@@ -1238,9 +1311,9 @@ func _on_opening_card_finished() -> void:
 	dialogue_box.start_dialogue("opening")
 
 
-## Mam Rostem's burning roof comes down across the lane behind Avîn: the long beam swings
-## down from the house front, the rest lies there burning. Whatever she did not take
-## from the doorstep stays behind. Built already fallen when a save is restored.
+## Mam Rostem's burning hut beside the alley partially caves in and sheds its roof beams
+## and masonry across the lane behind Avîn. Whatever she did not take from the doorstep
+## stays behind. Built already fallen when a save is restored.
 func _close_the_way_back(animate: bool) -> void:
 	if _way_back_closed:
 		return
@@ -1261,21 +1334,50 @@ func _close_the_way_back(animate: bool) -> void:
 	wood.emission = Color("#8A2E0A")
 	wood.emission_energy_multiplier = 0.55
 
-	# The long beam, hinged at the house front on the left.
-	var hinge := Node3D.new()
-	hinge.position = _flee_point(-4.6, z - 0.3) + Vector3(0.0, 0.12, 0.0)
-	hinge.rotation_degrees.y = 9.0
-	root.add_child(hinge)
-	var swing := Node3D.new()
-	hinge.add_child(swing)
-	swing.add_child(_beam(5.8, 0.16, wood, Vector3(2.9, 0.0, 0.0), Vector3.ZERO))
+	# Origin on the collapsing roofline of the burning hut right beside the alley.
+	var hut: Node3D = _burning_houses.get("mid_hut") as Node3D
+	var roof_origin: Vector3 = Vector3(4.8, slope_y(-9.6) + 3.1, -9.4)
+	if hut != null:
+		roof_origin = hut.global_position + Vector3(-1.8, 2.75, 1.4)
 
-	# Already lying: a second beam from the right, rubble, and the fire in them.
-	var debris := Node3D.new()
-	debris.name = "Debris"
-	root.add_child(debris)
-	debris.add_child(_beam(4.2, 0.13, wood, Vector3(2.4, slope_y(z) + 0.2, z + 0.35), Vector3(0.0, -12.0, 4.0)))
-	debris.add_child(_beam(2.2, 0.11, wood, Vector3(-1.6, slope_y(z) + 0.1, z + 0.75), Vector3(0.0, 38.0, 0.0)))
+	# Three charred roof beams that fall from the hut's roofline across the lane.
+	var beam_specs: Array[Dictionary] = [
+		{
+			"len": 5.8, "rad": 0.16,
+			"start_pos": roof_origin + Vector3(0.2, 0.35, -0.3),
+			"start_rot": Vector3(8.0, 26.0, 32.0),
+			"end_pos": _flee_point(-1.4, z - 0.15) + Vector3(0.0, 0.20, 0.0),
+			"end_rot": Vector3(0.0, 9.0, 3.0),
+			"delay": 0.06, "dur": 0.56,
+		},
+		{
+			"len": 4.2, "rad": 0.13,
+			"start_pos": roof_origin + Vector3(0.5, 0.15, 0.4),
+			"start_rot": Vector3(-12.0, -34.0, 22.0),
+			"end_pos": Vector3(2.4, slope_y(z) + 0.20, z + 0.35),
+			"end_rot": Vector3(0.0, -12.0, 4.0),
+			"delay": 0.14, "dur": 0.50,
+		},
+		{
+			"len": 2.4, "rad": 0.11,
+			"start_pos": roof_origin + Vector3(-0.1, 0.45, 0.1),
+			"start_rot": Vector3(16.0, 58.0, -24.0),
+			"end_pos": Vector3(-1.6, slope_y(z) + 0.12, z + 0.75),
+			"end_rot": Vector3(0.0, 38.0, 2.0),
+			"delay": 0.22, "dur": 0.54,
+		},
+	]
+	var falling_beams: Array[Dictionary] = []
+	for spec in beam_specs:
+		var b: Node3D = _beam(float(spec["len"]), float(spec["rad"]), wood, Vector3.ZERO, Vector3.ZERO)
+		b.position = spec["end_pos"] as Vector3
+		b.rotation_degrees = spec["end_rot"] as Vector3
+		root.add_child(b)
+		var entry: Dictionary = spec.duplicate()
+		entry["node"] = b
+		falling_beams.append(entry)
+
+	# Masonry rubble that rains down with the beams.
 	var rubble_mat := StandardMaterial3D.new()
 	rubble_mat.vertex_color_use_as_albedo = true
 	rubble_mat.roughness = 0.95
@@ -1283,6 +1385,7 @@ func _close_the_way_back(animate: bool) -> void:
 	var tones: Array[Color] = [Color("#6B5546"), Color("#4A3B32"), Color("#2E2622")]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 880811
+	var falling_chips: Array[Dictionary] = []
 	for _i in range(22):
 		var rx: float = rng.randf_range(-4.4, 4.2)
 		var rz: float = z + rng.randf_range(-0.6, 0.9)
@@ -1290,16 +1393,29 @@ func _close_the_way_back(animate: bool) -> void:
 		var sz: float = rng.randf_range(0.16, 0.42)
 		chip.mesh = OrganicFX.flagstone_mesh(rng, Vector2(sz, sz * rng.randf_range(0.7, 1.1)), sz * rng.randf_range(0.45, 0.8))
 		chip.material_override = _tinted_rubble(rubble_mat, tones[rng.randi() % tones.size()])
-		chip.position = _flee_point(rx, rz) + Vector3(0.0, sz * 0.18, 0.0)
-		chip.rotation_degrees = Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0))
-		debris.add_child(chip)
+		var end_pos: Vector3 = _flee_point(rx, rz) + Vector3(0.0, sz * 0.18, 0.0)
+		var end_rot := Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0))
+		chip.position = end_pos
+		chip.rotation_degrees = end_rot
+		root.add_child(chip)
+		falling_chips.append({
+			"node": chip,
+			"start_pos": roof_origin + Vector3(rng.randf_range(-0.8, 0.9), rng.randf_range(-0.2, 0.6), rng.randf_range(-0.9, 0.8)),
+			"end_pos": end_pos,
+			"end_rot": end_rot,
+			"delay": rng.randf_range(0.02, 0.28),
+			"dur": rng.randf_range(0.42, 0.62),
+		})
+
+	var fires: Array[FireEmitter] = []
 	for fx: float in [-2.7, 0.3, 3.0]:
 		var f := FIRE_SCENE.instantiate() as FireEmitter
 		f.position = _flee_point(fx, z + 0.2) + Vector3(0.0, 0.15, 0.0)
 		f.base_energy = 3.2
 		f.light_range = 8.0
 		f.fire_scale = 0.55
-		debris.add_child(f)
+		root.add_child(f)
+		fires.append(f)
 
 	# Across the whole lane, wall to wall.
 	var sb := StaticBody3D.new()
@@ -1323,18 +1439,103 @@ func _close_the_way_back(animate: bool) -> void:
 			v.set("_wp_index", 0)
 
 	if not animate:
-		swing.rotation_degrees.z = 3.0
+		if hut != null:
+			hut.position.y -= 0.30
+			hut.rotation_degrees.z += 7.0
+			hut.rotation_degrees.x += 2.5
 		return
-	debris.visible = false
-	swing.rotation_degrees.z = 74.0
-	var tw := create_tween()
-	tw.tween_property(swing, "rotation_degrees:z", 3.0, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	# Dust burst on roof collapse & alley impact.
+	var dust := GPUParticles3D.new()
+	dust.name = "AlleyCollapseDust"
+	dust.amount = 34
+	dust.lifetime = 2.8
+	dust.one_shot = true
+	dust.explosiveness = 0.88
+	dust.emitting = false
+	dust.position = Vector3(0.8, slope_y(z) + 0.5, z)
+	var dproc := ParticleProcessMaterial.new()
+	dproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	dproc.emission_box_extents = Vector3(3.6, 0.35, 0.9)
+	dproc.direction = Vector3(-0.35, 1.0, 0.15).normalized()
+	dproc.spread = 52.0
+	dproc.initial_velocity_min = 1.4
+	dproc.initial_velocity_max = 3.2
+	dproc.gravity = Vector3(-0.2, -0.45, 0.1)
+	dproc.scale_min = 0.8
+	dproc.scale_max = 1.8
+	dproc.scale_curve = OrganicFX.billow_curve()
+	var dgrad := Gradient.new()
+	dgrad.offsets = PackedFloat32Array([0.0, 0.25, 0.72, 1.0])
+	dgrad.colors = PackedColorArray([
+		Color(0.58, 0.50, 0.42, 0.0),
+		Color(0.55, 0.46, 0.38, 0.65),
+		Color(0.32, 0.28, 0.25, 0.35),
+		Color(0.22, 0.20, 0.19, 0.0),
+	])
+	var dgtex := GradientTexture1D.new()
+	dgtex.gradient = dgrad
+	dproc.color_ramp = dgtex
+	dust.process_material = dproc
+	dust.draw_pass_1 = OrganicFX.soft_puff_mesh(1.5)
+	root.add_child(dust)
+
+	# Hide fires until impact and stage beams/rubble up on the collapsing hut roofline.
+	for f in fires:
+		f.visible = false
+		f.scale = Vector3.ONE * 0.05
+	for entry in falling_beams:
+		var bn: Node3D = entry["node"]
+		bn.position = entry["start_pos"] as Vector3
+		bn.rotation_degrees = entry["start_rot"] as Vector3
+	for c in falling_chips:
+		var cn: Node3D = c["node"]
+		cn.position = c["start_pos"] as Vector3
+		cn.visible = false
+
+	# Phase 1: Hut shudders & partially collapses toward the lane, shedding beams & stone.
+	AudioManager.play_foley("wood")
+	var tw := create_tween().set_parallel(true)
+	if hut != null:
+		tw.tween_property(hut, "position:y", hut.position.y - 0.30, 0.46).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(hut, "rotation_degrees:z", hut.rotation_degrees.z + 7.0, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(hut, "rotation_degrees:x", hut.rotation_degrees.x + 2.5, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+	for entry in falling_beams:
+		var bn: Node3D = entry["node"]
+		var end_p: Vector3 = entry["end_pos"] as Vector3
+		var end_r: Vector3 = entry["end_rot"] as Vector3
+		var dly: float = float(entry["delay"])
+		var dur: float = float(entry["dur"])
+		tw.tween_property(bn, "position:x", end_p.x, dur).set_delay(dly).set_trans(Tween.TRANS_LINEAR)
+		tw.tween_property(bn, "position:z", end_p.z, dur).set_delay(dly).set_trans(Tween.TRANS_LINEAR)
+		tw.tween_property(bn, "position:y", end_p.y, dur).set_delay(dly).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(bn, "rotation_degrees", end_r, dur).set_delay(dly).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+	for c in falling_chips:
+		var cn: Node3D = c["node"]
+		var end_p: Vector3 = c["end_pos"] as Vector3
+		var end_r: Vector3 = c["end_rot"] as Vector3
+		var dly: float = float(c["delay"])
+		var dur: float = float(c["dur"])
+		tw.tween_callback(func() -> void: cn.visible = true).set_delay(dly)
+		tw.tween_property(cn, "position:x", end_p.x, dur).set_delay(dly).set_trans(Tween.TRANS_LINEAR)
+		tw.tween_property(cn, "position:z", end_p.z, dur).set_delay(dly).set_trans(Tween.TRANS_LINEAR)
+		tw.tween_property(cn, "position:y", end_p.y, dur).set_delay(dly).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(cn, "rotation_degrees", end_r, dur).set_delay(dly)
+
 	await tw.finished
-	debris.visible = true
+
+	# Phase 2: Impact — dust cloud, camera jolt, and embers flaring up across the fallen timber.
+	dust.emitting = true
 	AudioManager.play_foley("wood")
 	AudioManager.play_foley("fire")
-	camera_rig.shake(0.18, 0.55)
-	await get_tree().create_timer(0.5).timeout
+	camera_rig.shake(0.22, 0.60)
+	var ftw := create_tween().set_parallel(true)
+	for f in fires:
+		f.visible = true
+		ftw.tween_property(f, "scale", Vector3.ONE, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await get_tree().create_timer(0.55).timeout
 
 
 ## A charred roof beam: `length` along its local X, centred at `pos`.

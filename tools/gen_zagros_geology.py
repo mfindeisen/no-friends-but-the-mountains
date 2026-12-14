@@ -53,6 +53,7 @@ PALETTE = {
     "Mat_LimestoneCrevice": hex_to_linear("#8D806F"),    # Dry weathered shadow/crevice limestone
     "Mat_LimestoneScree": hex_to_linear("#B7AA96"),      # Loose talus/scree limestone
     "Mat_LimestoneLichen": hex_to_linear("#8E8A72"),     # Very sparse dry muted crevice lichen
+    "Mat_LimestoneWet": hex_to_linear("#767065"),        # Darkened water-splashed limestone base
 }
 
 
@@ -531,8 +532,181 @@ def restyle_stone_prop(filename: str, mapping: dict) -> None:
     export_glb(path)
 
 
+def _add_stepping_slab(
+    bm: bmesh.types.BMesh,
+    cx: float,
+    cy: float,
+    top_z: float,
+    bot_z: float,
+    rx: float,
+    ry: float,
+    yaw_deg: float,
+    top_mat_idx: int,
+    wet_mat_idx: int,
+    rng: random.Random,
+    water_z: float = -0.67,
+) -> None:
+    """Create a flat-topped, water-worn stratified Zagros limestone stepping boulder.
+
+    Blender coordinates: X = across river, Y = along river (-Godot Z), Z = up (Godot Y).
+    """
+    sides = rng.randint(8, 11)
+    yaw = math.radians(yaw_deg)
+    cos_y, sin_y = math.cos(yaw), math.sin(yaw)
+
+    def to_world(lx: float, ly: float, lz: float) -> Vector:
+        wx = cx + lx * cos_y - ly * sin_y
+        wy = cy + lx * sin_y + ly * cos_y
+        return Vector((wx, wy, lz))
+
+    # Build 4 vertical rings: flat inner top, bevelled rim, mid-waterline shoulder, broad buried base
+    rings_def = [
+        (0.78, top_z),                          # inner flat walkable crown
+        (1.00, top_z - rng.uniform(0.05, 0.08)), # chipped upper bevel rim
+        (1.09, min(top_z - 0.16, water_z + 0.03)),  # waterline shoulder
+        (1.22, bot_z),                          # broad riverbed anchor
+    ]
+
+    angles = []
+    radii = []
+    phase = rng.uniform(0.0, math.tau)
+    for i in range(sides):
+        a = phase + math.tau * (i + rng.uniform(-0.22, 0.22)) / sides
+        r = rng.uniform(0.84, 1.06)
+        angles.append(a)
+        radii.append(r)
+
+    ring_verts = []
+    for r_idx, (scale_xy, z_base) in enumerate(rings_def):
+        ring = []
+        for i in range(sides):
+            jitter_r = 1.0 if r_idx == 0 else rng.uniform(0.95, 1.05)
+            lx = math.cos(angles[i]) * rx * radii[i] * scale_xy * jitter_r
+            ly = math.sin(angles[i]) * ry * radii[i] * scale_xy * jitter_r
+            z_jit = rng.uniform(-0.010, 0.010) if r_idx == 0 else rng.uniform(-0.025, 0.025)
+            ring.append(bm.verts.new(to_world(lx, ly, z_base + z_jit)))
+        ring_verts.append(ring)
+
+    # Flat top center vertex
+    v_top = bm.verts.new(to_world(0.0, 0.0, top_z + rng.uniform(0.004, 0.012)))
+    for i in range(sides):
+        j = (i + 1) % sides
+        f = bm.faces.new((v_top, ring_verts[0][i], ring_verts[0][j]))
+        f.material_index = top_mat_idx
+
+    # Connect rings top -> bottom
+    for r_idx in range(len(ring_verts) - 1):
+        upper = ring_verts[r_idx]
+        lower = ring_verts[r_idx + 1]
+        for i in range(sides):
+            j = (i + 1) % sides
+            f = bm.faces.new((upper[i], lower[i], lower[j], upper[j]))
+            avg_z = (upper[i].co.z + lower[i].co.z) * 0.5
+            f.material_index = wet_mat_idx if avg_z < (water_z + 0.08) else top_mat_idx
+
+
+def build_river_stepping_stones(name: str = "river_stepping_stones") -> bpy.types.Object:
+    """Natural Zagros limestone stepping-stone ford across the Chapter 1 mountain river.
+
+    Origin sits at (river_x = -12.6, y = 0.0, z = 1.5) in Godot world space.
+    Water surface at z = 1.5 is y = -0.67; riverbed is y = -1.25.
+    """
+    rng = random.Random(198809)
+    bm = bmesh.new()
+
+    mats = [
+        make_mat("Mat_LimestoneWarmGrey", PALETTE["Mat_LimestoneWarmGrey"], 0.95),
+        make_mat("Mat_LimestoneChalk", PALETTE["Mat_LimestoneChalk"], 0.95),
+        make_mat("Mat_LimestoneBuff", PALETTE["Mat_LimestoneBuff"], 0.95),
+        make_mat("Mat_LimestoneCream", PALETTE["Mat_LimestoneCream"], 0.95),
+        make_mat("Mat_LimestoneWet", PALETTE["Mat_LimestoneWet"], 0.68),
+    ]
+    wet_idx = 4
+
+    # Main walkable stepping stones from west bank (x = -3.45) to east bank (x = +3.48)
+    # Format: (x, godot_z, top_y, rx, rz, yaw_deg, mat_idx)
+    # Note: Blender Y = -godot_z
+    main_stones = [
+        (-3.48,  0.05, -0.18, 0.56, 0.62,  14.0, 2),  # West upper bank threshold slab
+        (-2.54, -0.14, -0.36, 0.46, 0.54, -18.0, 0),  # West bank-edge step
+        (-1.62,  0.15, -0.48, 0.42, 0.50,  22.0, 1),  # Water stone 1 (west)
+        (-0.76, -0.16, -0.49, 0.41, 0.48, -28.0, 3),  # Water stone 2 (west-mid)
+        ( 0.10,  0.12, -0.48, 0.45, 0.52,   8.0, 0),  # Water stone 3 (broad central boulder)
+        ( 0.96, -0.14, -0.49, 0.41, 0.48,  34.0, 1),  # Water stone 4 (east-mid)
+        ( 1.78,  0.14, -0.47, 0.43, 0.50, -16.0, 2),  # Water stone 5 (east)
+        ( 2.64, -0.09, -0.35, 0.47, 0.55,  19.0, 0),  # East bank-edge step
+        ( 3.52,  0.04, -0.16, 0.56, 0.62, -11.0, 3),  # East upper bank threshold slab
+    ]
+
+    for (sx, gz, top_y, rx, rz, yaw, m_idx) in main_stones:
+        _add_stepping_slab(
+            bm,
+            cx=sx,
+            cy=-gz,
+            top_z=top_y,
+            bot_z=-1.40,
+            rx=rx,
+            ry=rz,
+            yaw_deg=yaw,
+            top_mat_idx=m_idx,
+            wet_mat_idx=wet_idx,
+            rng=rng,
+        )
+
+    # Secondary half-submerged flank boulders & bank anchor cobbles (visual grounding in the current)
+    flank_stones = [
+        (-2.98,  0.66, -0.34, 0.34, 0.30,  42.0, 0),
+        (-2.12, -0.78, -0.54, 0.38, 0.32, -31.0, 2),
+        (-1.18,  0.76, -0.57, 0.35, 0.28,  17.0, 1),
+        (-0.28, -0.82, -0.59, 0.34, 0.30,  52.0, 0),
+        ( 0.58,  0.80, -0.58, 0.38, 0.31, -24.0, 3),
+        ( 1.44, -0.76, -0.56, 0.33, 0.29,  38.0, 1),
+        ( 2.26,  0.72, -0.46, 0.36, 0.32, -45.0, 2),
+        ( 3.08, -0.64, -0.28, 0.35, 0.30,  26.0, 0),
+        # Low nearly-submerged current breakers slightly upstream/downstream
+        (-0.82,  1.08, -0.63, 0.28, 0.24,  12.0, 4),
+        ( 0.92, -1.06, -0.62, 0.30, 0.25, -19.0, 4),
+        (-1.95,  0.96, -0.61, 0.26, 0.24,  63.0, 4),
+        ( 1.96, -0.98, -0.61, 0.27, 0.24, -55.0, 4),
+    ]
+
+    for (sx, gz, top_y, rx, rz, yaw, m_idx) in flank_stones:
+        _add_stepping_slab(
+            bm,
+            cx=sx,
+            cy=-gz,
+            top_z=top_y,
+            bot_z=-1.40,
+            rx=rx,
+            ry=rz,
+            yaw_deg=yaw,
+            top_mat_idx=m_idx,
+            wet_mat_idx=wet_idx,
+            rng=rng,
+        )
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name + "_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+
+    for m in mats:
+        mesh.materials.append(m)
+
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def main() -> None:
+    import sys
     os.makedirs(BLEND_SRC_DIR, exist_ok=True)
+
+    if "--only-stepping-stones" in sys.argv:
+        reset_scene()
+        build_river_stepping_stones("river_stepping_stones")
+        export_glb(os.path.join(MODELS_DIR, "river_stepping_stones.glb"))
+        return
 
     # 1. Mountain ridge
     reset_scene()
@@ -548,6 +722,11 @@ def main() -> None:
     reset_scene()
     build_limestone_rock("limestone_rock")
     export_glb(os.path.join(MODELS_DIR, "limestone_rock.glb"))
+
+    # 3b. River stepping stones crossing
+    reset_scene()
+    build_river_stepping_stones("river_stepping_stones")
+    export_glb(os.path.join(MODELS_DIR, "river_stepping_stones.glb"))
 
     # Save combined .blend source for mountains, cliffs, and rocks
     reset_scene()

@@ -31,6 +31,8 @@ var _click_target: Vector3 = Vector3.ZERO
 var _click_wants_run: bool = false
 var _last_click_ms: int = 0
 var _click_marker: MeshInstance3D = null
+var _step_dust: GPUParticles3D = null
+var _cold_breath: GPUParticles3D = null
 ## Interactable Avîn walks towards after it was clicked; triggered once in reach.
 var _pending_click_interactable: Node = null
 var _hover_cursor_active: bool = false
@@ -78,6 +80,11 @@ func _ready() -> void:
 	interact_area.area_entered.connect(_on_interact_area_entered)
 	interact_area.area_exited.connect(_on_interact_area_exited)
 	_create_click_marker()
+	_step_dust = OrganicFX.make_step_dust()
+	add_child(_step_dust)
+	_cold_breath = OrganicFX.make_cold_breath(Vector3(0.0, 1.42, -0.18))
+	_cold_breath.emitting = false
+	visual_root.add_child(_cold_breath)
 
 
 func set_camera(cam: Camera3D) -> void:
@@ -203,6 +210,18 @@ func _on_action_finished(_action_name: String) -> void:
 
 func _on_footstep_triggered(run_amount: float) -> void:
 	AudioManager.play_footstep(run_amount)
+	if _step_dust != null:
+		var count: int = 2 if run_amount > 0.35 else 1
+		for _i in range(count):
+			var off := Vector3(randf_range(-0.14, 0.14), 0.04, randf_range(-0.14, 0.14))
+			var xform := Transform3D(Basis.IDENTITY, global_position + off)
+			var vel := Vector3(randf_range(-0.22, 0.22), randf_range(0.18, 0.38), randf_range(-0.22, 0.22))
+			_step_dust.emit_particle(xform, vel, Color.WHITE, Color.WHITE, GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VELOCITY)
+
+
+func set_cold_breath(enabled: bool) -> void:
+	if _cold_breath != null:
+		_cold_breath.emitting = enabled
 
 
 ## Click-to-move target: a thin, flat, half-transparent grey ring on the ground.
