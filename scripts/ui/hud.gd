@@ -1,7 +1,7 @@
 extends CanvasLayer
 class_name GameHUD
 
-## Minimalist atmospheric HUD: quiet objective line, clickable Keepsakes & Pause/Settings badges,
+## Minimalist atmospheric HUD: quiet objective line, clickable Carried & Pause/Settings badges,
 ## pickup/save toast, non-blocking running whispers, interaction prompt, and control hints.
 
 @onready var _objective_label: Label = $TopLeft/VBox/ObjectiveLabel
@@ -18,11 +18,20 @@ class_name GameHUD
 
 var _whisper_tween: Tween = null
 var _toast_tween: Tween = null
+## Whispers that arrive while a dialogue, the inventory or the menu is open wait here and
+## play, one after the other, once the way is clear. Each entry: [speaker, accent, text, duration].
+var _whisper_queue: Array = []
+var _whisper_current: Array = []
+const WHISPER_QUEUE_MAX: int = 3
 
 
 func _ready() -> void:
 	_prompt_panel.visible = false
 	_toast_label.visible = false
+	# The prompt doubles as a button: clicking it is the same as pressing E.
+	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_prompt_panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_prompt_panel.gui_input.connect(_on_prompt_gui_input)
 	_whisper_panel.visible = false
 
 	_inventory_btn.pressed.connect(func() -> void:
@@ -61,11 +70,52 @@ func hide_interact_prompt() -> void:
 	_prompt_panel.visible = false
 
 
+func _on_prompt_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_prompt_panel.accept_event()
+			get_tree().call_group("player", "interact_with_current")
+
+
 func show_whisper(speaker: String, accent_hex: String, text: String, duration: float = 5.5) -> void:
-	if GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open:
+	var entry: Array = [speaker, accent_hex, text, duration]
+	if _ui_blocked():
+		_queue_whisper(entry, false)
 		return
+	_play_whisper(entry)
+
+
+func _ui_blocked() -> bool:
+	return GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open
+
+
+func _queue_whisper(entry: Array, front: bool) -> void:
+	for queued: Array in _whisper_queue:
+		if queued[2] == entry[2]:
+			return
+	if front:
+		_whisper_queue.push_front(entry)
+	else:
+		_whisper_queue.append(entry)
+	while _whisper_queue.size() > WHISPER_QUEUE_MAX:
+		_whisper_queue.pop_front()
+
+
+func _play_next_whisper() -> void:
+	if _ui_blocked() or _whisper_queue.is_empty():
+		return
+	_play_whisper(_whisper_queue.pop_front())
+
+
+func _play_whisper(entry: Array) -> void:
+	var speaker: String = entry[0]
+	var accent_hex: String = entry[1]
+	var text: String = entry[2]
+	var duration: float = entry[3]
 	if _whisper_tween != null and _whisper_tween.is_valid():
 		_whisper_tween.kill()
+	_whisper_current = entry
 	_whisper_speaker.text = speaker
 	_whisper_speaker.add_theme_color_override("font_color", Color(accent_hex))
 	_whisper_text.text = text
@@ -75,7 +125,11 @@ func show_whisper(speaker: String, accent_hex: String, text: String, duration: f
 	_whisper_tween.tween_property(_whisper_panel, "modulate:a", 1.0, 0.4)
 	_whisper_tween.tween_interval(duration)
 	_whisper_tween.tween_property(_whisper_panel, "modulate:a", 0.0, 0.7)
-	_whisper_tween.tween_callback(func() -> void: _whisper_panel.visible = false)
+	_whisper_tween.tween_callback(func() -> void:
+		_whisper_panel.visible = false
+		_whisper_current = []
+		_play_next_whisper()
+	)
 
 
 func _on_objective_changed(text: String) -> void:
@@ -87,13 +141,16 @@ func _on_objective_changed(text: String) -> void:
 
 func _on_inventory_changed(items: Array[String]) -> void:
 	var count: int = items.size()
-	_inventory_btn.text = tr("I  Keepsakes  %d") % count
+	_inventory_btn.text = tr("I  Carried  %d") % count
 
 
 func _on_item_collected(item_id: String) -> void:
 	var info: Dictionary = GameState.get_item_info(item_id)
 	var item_name: String = String(info.get("name", item_id))
-	_show_toast(tr("%s  added to keepsakes") % tr(item_name))
+	if GameState.is_keepsake(item_id):
+		_show_toast(tr("%s  added to keepsakes") % tr(item_name))
+	else:
+		_show_toast(tr("Carrying  %s") % tr(item_name))
 
 
 func _on_pixel_style_changed(_mode: int) -> void:
@@ -117,6 +174,14 @@ func _on_ui_state_changed(_active: bool) -> void:
 	var blocked: bool = GameState.is_dialogue_active or GameState.is_inventory_open or GameState.is_pause_open
 	if blocked:
 		_prompt_panel.visible = false
+		if _whisper_panel.visible and not _whisper_current.is_empty():
+			# Cut off mid-way: it plays again from the start afterwards.
+			if _whisper_tween != null and _whisper_tween.is_valid():
+				_whisper_tween.kill()
+			_queue_whisper(_whisper_current, true)
+			_whisper_current = []
 		_whisper_panel.visible = false
+	else:
+		_play_next_whisper.call_deferred()
 	_controls_label.visible = not blocked
 	_top_right_row.visible = not GameState.is_dialogue_active and not GameState.is_pause_open

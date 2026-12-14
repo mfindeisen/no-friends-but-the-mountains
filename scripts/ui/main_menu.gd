@@ -32,7 +32,7 @@ func _ready() -> void:
 	GameState.is_pause_open = false
 	GameState.is_transitioning = false
 
-	_btn_continue.pressed.connect(_on_continue_journey)
+	_btn_continue.pressed.connect(_on_continue_game)
 	_btn_prologue.pressed.connect(_on_begin_prologue)
 	_btn_chapter1.pressed.connect(_on_begin_chapter1)
 	_btn_chapter2.pressed.connect(_on_begin_chapter2)
@@ -42,6 +42,9 @@ func _ready() -> void:
 	Localization.language_changed.connect(func(_c: String) -> void: _refresh_language_button())
 
 	_refresh_continue_button()
+	# Chapters appear in the menu once the player has reached them.
+	_btn_chapter1.visible = GameState.is_chapter_unlocked(1)
+	_btn_chapter2.visible = GameState.is_chapter_unlocked(2)
 	_refresh_language_button()
 	_setup_menu_items()
 	AudioManager.start_menu_music()
@@ -146,7 +149,7 @@ func _on_open_settings() -> void:
 	_settings_menu.open_menu()
 
 
-func _on_continue_journey() -> void:
+func _on_continue_game() -> void:
 	if _launching or not GameState.has_save_game():
 		return
 	_launching = true
@@ -179,6 +182,8 @@ func _on_begin_prologue() -> void:
 	_transition_to("res://scenes/ui/Intro.tscn")
 
 
+## Starting a chapter from the menu without having played what came before (in this
+## session): the doorstep choice falls back to the kelîm.
 func _on_begin_chapter1() -> void:
 	if GameState.prologue_choice == "":
 		GameState.prologue_choice = "kelim"

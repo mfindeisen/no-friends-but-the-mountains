@@ -21,16 +21,27 @@ const VEIL_COLOR := Color(0.0784, 0.0667, 0.0588, 1.0)
 ## Shown on every end-of-chapter card: the card waits for the player, nothing else.
 const FOOTER_CONTINUE: String = "Click or press any key to continue"
 
-var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end"
+## Historical afterword shown after the "End of Act I" card (moved out of the intro so the
+## intro runs straight toward August 1988, and this lands after the player has lost people).
+const AFTERWORD_KICKER: String = "Afterwards"
+const AFTERWORD_BODY: String = "In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. Many countries, among them Germany in 2023, recognise Anfal as genocide.\n\nMost of the missing have never been found."
+
+var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "act1_afterword"
 
 
 func _ready() -> void:
 	_veil.color = VEIL_COLOR
 	_center.modulate.a = 0.0
 	_footer.visible = false
+	# A loaded save starts without an opening card, so nothing else would lift the veil.
+	if GameState.has_pending_load():
+		_center.visible = false
+		var tw := create_tween()
+		tw.tween_property(_veil, "color:a", 0.0, 0.9)
+		tw.tween_callback(func() -> void: _veil.visible = false)
 
 
-func play_opening_card(kicker: String = "Prologue", title: String = "The Village", subtitle: String = "Zagros, 1988", veil_color: Color = VEIL_COLOR) -> void:
+func play_opening_card(kicker: String = "Prologue", title: String = "The Village", subtitle: String = "Kurdistan, 1988", veil_color: Color = VEIL_COLOR) -> void:
 	GameState.is_transitioning = true
 	_end_mode = ""
 	_kicker.text = kicker
@@ -87,14 +98,14 @@ func play_chapter1_ending() -> void:
 	GameState.chapter1_completed = true
 	_kicker.text = "End of Chapter I"
 	_title.text = "The Ridge"
-	var parts: Array[String] = [tr("Warm nanê tîrî")]
-	if GameState.has_tea:
-		parts.append(tr("fragrant çayê çiyayê"))
-	if GameState.has_water:
-		parts.append(tr("cold snowmelt"))
-	if GameState.shared_with_hesen:
-		parts.append(tr("and warmth shared with Bapîr Hesen"))
-	_subtitle.text = tr("%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave.") % ("، " if Localization.current_language == "ckb" else ", ").join(parts)
+	# One image, not a list of what was gathered; it only follows what came up from the doorstep.
+	match GameState.prologue_choice:
+		"kelim":
+			_subtitle.text = "Dayê slept under her own kelîm while the light went. Below, dust rose behind the trucks; at dark they would climb to the shepherds' cave."
+		"photograph":
+			_subtitle.text = "Dayê held Father's photograph to the last of the light. Below, dust rose behind the trucks; at dark they would climb to the shepherds' cave."
+		_:
+			_subtitle.text = "Dayê ate the warm bread slowly, as if there were time. Below, dust rose behind the trucks; at dark they would climb to the shepherds' cave."
 	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
@@ -134,6 +145,21 @@ func play_chapter2_ending(choice: String) -> void:
 	_end_mode = "chapter2_end"
 
 
+## Cross-fades the "End of Act I" card into the historical afterword (same veil, no title).
+func _show_act1_afterword() -> void:
+	var tw := create_tween()
+	tw.tween_property(_center, "modulate:a", 0.0, 0.8)
+	await tw.finished
+	_kicker.text = AFTERWORD_KICKER
+	_title.visible = false
+	_subtitle.text = AFTERWORD_BODY
+	tw = create_tween()
+	tw.tween_interval(0.5)
+	tw.tween_property(_center, "modulate:a", 1.0, 1.4)
+	await tw.finished
+	_end_mode = "act1_afterword"
+
+
 func fade_out_overlay() -> void:
 	_end_mode = ""
 	var tw := create_tween()
@@ -142,6 +168,7 @@ func fade_out_overlay() -> void:
 	await tw.finished
 	_veil.visible = false
 	_center.visible = false
+	_title.visible = true
 	GameState.is_transitioning = false
 
 
@@ -172,5 +199,7 @@ func _input(event: InputEvent) -> void:
 		elif mode == "chapter1_end":
 			continue_requested.emit()
 		elif mode == "chapter2_end":
+			_show_act1_afterword()
+		elif mode == "act1_afterword":
 			await fade_out_overlay()
 			resume_explore_requested.emit()

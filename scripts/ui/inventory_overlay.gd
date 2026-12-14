@@ -1,10 +1,12 @@
 extends CanvasLayer
 class_name InventoryOverlay
 
-## Atmospheric Keepsakes & Supplies inventory with live rotatable 3D model inspection.
+## What Avîn carries: keepsakes (kelîm, photograph, tizbî) apart from what she carries for
+## others or for the way, each with a live rotatable 3D model.
 
 @onready var _backdrop: ColorRect = $Backdrop
 @onready var _panel: PanelContainer = $Center/Panel
+@onready var _list_header: Label = $Center/Panel/VBox/BodySplit/LeftCol/ListHeader
 @onready var _items_list: VBoxContainer = $Center/Panel/VBox/BodySplit/LeftCol/Scroll/ItemsList
 @onready var _empty_label: Label = $Center/Panel/VBox/BodySplit/LeftCol/EmptyLabel
 @onready var _preview_container: SubViewportContainer = $Center/Panel/VBox/BodySplit/RightCol/PreviewFrame/PreviewViewportContainer
@@ -26,6 +28,8 @@ var _sway_time: float = 0.0
 
 func _ready() -> void:
 	_set_overlay_visible(false)
+	# Section headers are built per group in _rebuild_list().
+	_list_header.visible = false
 	_close_btn.pressed.connect(close_inventory)
 	_preview_container.gui_input.connect(_on_preview_gui_input)
 	GameState.inventory_changed.connect(_on_inventory_changed)
@@ -115,9 +119,9 @@ func _rebuild_list() -> void:
 	if items.is_empty():
 		_empty_label.visible = true
 		_clear_preview()
-		_item_title.text = "Nothing Carried"
+		_item_title.text = "Empty hands"
 		_item_kurdish.text = ""
-		_item_desc.text = "Your hands are empty. Keepsakes and supplies you gather on the mountain will appear here for closer inspection."
+		_item_desc.text = "Nothing from home. Nothing yet for anyone else."
 		_item_note.text = ""
 		return
 
@@ -125,7 +129,32 @@ func _rebuild_list() -> void:
 	if not items.has(_selected_id):
 		_selected_id = items[items.size() - 1]
 
+	var keepsakes: Array[String] = []
+	var carried: Array[String] = []
 	for item_id in items:
+		if GameState.is_keepsake(item_id):
+			keepsakes.append(item_id)
+		else:
+			carried.append(item_id)
+	_add_section("Keepsakes", keepsakes)
+	_add_section("Carried", carried)
+
+	_show_item(_selected_id)
+
+
+func _add_section(title: String, ids: Array[String]) -> void:
+	if ids.is_empty():
+		return
+	var header := Label.new()
+	header.theme_type_variation = &"SectionLabel"
+	header.add_theme_font_size_override("font_size", 24)
+	header.text = title
+	if _items_list.get_child_count() > 0:
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		_items_list.add_child(gap)
+	_items_list.add_child(header)
+	for item_id in ids:
 		var info: Dictionary = GameState.get_item_info(item_id)
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -143,8 +172,6 @@ func _rebuild_list() -> void:
 		_items_list.add_child(btn)
 		if is_sel:
 			btn.add_theme_stylebox_override("normal", btn.get_theme_stylebox("hover"))
-
-	_show_item(_selected_id)
 
 
 func _clear_preview() -> void:

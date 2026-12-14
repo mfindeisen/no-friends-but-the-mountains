@@ -1,7 +1,7 @@
 extends Control
 class_name IntroController
 
-## Historical introduction played when a new journey starts, before the prologue.
+## Historical introduction played when a new game starts, before the prologue.
 ## Each page fades in; any key, mouse click or gamepad button advances (a press during the
 ## fade-in finishes the fade first). Esc skips straight to the prologue.
 ## Text is English message ids, translated through localization/<code>/strings.json.
@@ -10,42 +10,15 @@ const NEXT_SCENE: String = "res://scenes/prologue/Prologue.tscn"
 const FADE_IN: float = 1.1
 const FADE_OUT: float = 0.6
 
-## kicker: small amber line above the text; body: the page text.
-const PAGES: Array[Dictionary] = [
-	{
-		"kicker": "Content note",
-		"body": "This game is set during the Anfal campaign, the genocide against the Kurds of Iraq in 1988. It depicts flight, loss and violence against civilians.",
-	},
-	{
-		"kicker": "Iraqi Kurdistan · 1980–1987",
-		"body": "Since 1980 Iraq has been at war with Iran. In the mountains of the north, Kurdish families have lived for generations from their fields, orchards and herds.\n\nIn 1987 Saddam Hussein's Ba'ath regime gave Ali Hassan al-Majid command over the entire Kurdish north. Thousands of villages were declared \"prohibited areas\". Any person found there was to be killed.",
-	},
-	{
-		"kicker": "February – September 1988",
-		"body": "In eight military offensives the army swept through Kurdish Iraq. The regime named them \"al-Anfal\" – \"the spoils\", after a chapter of the Qur'an.\n\nVillages were bombed, many with poison gas. On 16 March 1988 chemical weapons struck the town of Halabja: around 5,000 people died within a few hours.",
-	},
-	{
-		"kicker": "February – September 1988",
-		"body": "Families who did not escape were rounded up and taken to camps. Men and boys were separated from them, driven away and shot in the desert, buried in mass graves. Many women, children and elderly people died as well.\n\nThousands of villages were dynamited and bulldozed so that no one could return.",
-	},
-	{
-		"kicker": "August – September 1988",
-		"body": "When the war with Iran ended in August 1988, the army turned its full force on the last Kurdish valleys in the north. Tens of thousands fled on foot across the mountains toward Turkey and Iran.\n\nAccording to Human Rights Watch, between 50,000 and 100,000 people were killed during Anfal. Kurdish sources speak of up to 182,000.",
-	},
-	{
-		"kicker": "Afterwards",
-		"body": "In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. Many countries, among them Germany in 2023, recognise Anfal as genocide.\n\nMost of the missing have never been found.",
-	},
-	{
-		"kicker": "",
-		"body": "Avîn, her family and her village are invented.\nWhat happened to families like hers is not.\n\n\"The Kurds have no friends but the mountains.\"\n– Kurdish saying",
-	},
-]
+## The pages live in dialogue/intro.json: {"pages": [{"kicker", "body"}, ...]}.
+## kicker: small amber line above the text (may be empty); body: the page text.
+const PAGES_FILE: String = "res://dialogue/intro.json"
 
 @onready var _text_box: VBoxContainer = $Center/VBox
 @onready var _kicker: Label = $Center/VBox/Kicker
 @onready var _body: Label = $Center/VBox/Body
 @onready var _hint: Label = $Hint
+var _pages: Array = []
 var _page: int = -1
 var _tween: Tween = null
 var _fading_in: bool = false
@@ -56,15 +29,27 @@ func _ready() -> void:
 	GameState.is_transitioning = false
 	_text_box.modulate.a = 0.0
 	_hint.modulate.a = 0.0
+	_pages = _load_pages()
+	if _pages.is_empty():
+		_leave()
+		return
 	_show_page(0)
+
+
+func _load_pages() -> Array:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PAGES_FILE))
+	if parsed is Dictionary and (parsed as Dictionary).get("pages") is Array:
+		return (parsed as Dictionary)["pages"]
+	push_error("Intro pages missing or invalid: " + PAGES_FILE)
+	return []
 
 
 func _show_page(index: int) -> void:
 	_page = index
-	var page: Dictionary = PAGES[index]
-	_kicker.text = String(page["kicker"])
+	var page: Dictionary = _pages[index]
+	_kicker.text = String(page.get("kicker", ""))
 	_kicker.visible = _kicker.text != ""
-	_body.text = String(page["body"])
+	_body.text = String(page.get("body", ""))
 	_fading_in = true
 	_kill_tween()
 	_tween = create_tween()
@@ -83,7 +68,7 @@ func _advance() -> void:
 		_hint.modulate.a = 0.55
 		_fading_in = false
 		return
-	if _page + 1 >= PAGES.size():
+	if _page + 1 >= _pages.size():
 		_leave()
 		return
 	_kill_tween()

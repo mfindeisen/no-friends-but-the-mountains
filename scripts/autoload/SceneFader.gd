@@ -38,6 +38,11 @@ func reload_scene(color: Color = DEFAULT_COLOR, fade_in: float = 0.45, fade_out:
 	await _cover_and_run(func() -> void: get_tree().reload_current_scene(), color, fade_in, fade_out)
 
 
+## Dims the screen, runs `action` (a short cut inside the scene) and fades back in.
+func cover(action: Callable, fade_in: float = 0.45, fade_out: float = 0.55) -> void:
+	await _cover_and_run(action, DEFAULT_COLOR, fade_in, fade_out)
+
+
 func _cover_and_run(action: Callable, color: Color, fade_in: float, fade_out: float) -> void:
 	if _busy:
 		return

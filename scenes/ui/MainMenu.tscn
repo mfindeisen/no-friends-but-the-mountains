@@ -11,7 +11,7 @@
 shader = ExtResource("5_scrim")
 shader_parameter/tint = Color(0.07, 0.05, 0.09, 1)
 shader_parameter/max_alpha = 0.84
-shader_parameter/reach = 0.62
+shader_parameter/reach = 0.54
 shader_parameter/pixel_size = 3.0
 shader_parameter/steps = 5.0
 
@@ -57,17 +57,17 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="Embers" type="CPUParticles2D" parent="."]
-position = Vector2(820, 560)
-amount = 18
-lifetime = 7.0
+position = Vector2(355, 385)
+amount = 14
+lifetime = 6.0
 preprocess = 5.0
 emission_shape = 3
-emission_rect_extents = Vector2(460, 200)
-direction = Vector2(0.2, -1)
-spread = 40.0
+emission_rect_extents = Vector2(65, 18)
+direction = Vector2(-0.35, -1)
+spread = 28.0
 gravity = Vector2(0, -3)
-initial_velocity_min = 5.0
-initial_velocity_max = 14.0
+initial_velocity_min = 6.0
+initial_velocity_max = 15.0
 scale_amount_min = 2.0
 scale_amount_max = 2.0
 color_ramp = SubResource("Gradient_ember")
@@ -90,7 +90,7 @@ theme_override_constants/separation = 0
 layout_mode = 2
 theme_type_variation = &"SectionLabel"
 theme_override_colors/font_color = Color(0.941176, 0.698039, 0.352941, 0.9)
-text = "Zagros, 1988"
+text = "Kurdistan, 1988"
 
 [node name="KickerGap" type="Control" parent="LeftMargin/VBox"]
 custom_minimum_size = Vector2(0, 6)
@@ -146,7 +146,7 @@ text = "Act I · The Trail to the Şikeft"
 layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"MenuItem"
-text = "New Journey"
+text = "Begin"
 alignment = 0
 
 [node name="ChaptersGap" type="Control" parent="LeftMargin/VBox/Buttons"]
