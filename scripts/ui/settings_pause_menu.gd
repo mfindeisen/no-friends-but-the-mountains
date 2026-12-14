@@ -40,8 +40,14 @@ func _ready() -> void:
 	_set_vis(false)
 	_game_col.visible = in_game_mode
 	_panel.custom_minimum_size = Vector2(760, 460) if in_game_mode else Vector2(560, 410)
+	var mobile: bool = GameState.is_mobile()
 	_title_label.text = "Paused" if in_game_mode else "Settings"
-	_close_btn.text = "Resume  Esc" if in_game_mode else "Back  Esc"
+	if mobile:
+		_close_btn.text = "Resume" if in_game_mode else "Back"
+		_btn_quit.visible = false
+		_btn_fullscreen.visible = false
+	else:
+		_close_btn.text = "Resume  Esc" if in_game_mode else "Back  Esc"
 
 	_close_btn.pressed.connect(close_menu)
 	_btn_resume.pressed.connect(close_menu)

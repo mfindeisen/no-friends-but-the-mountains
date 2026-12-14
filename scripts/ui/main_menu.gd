@@ -45,6 +45,10 @@ func _ready() -> void:
 	# Chapters appear in the menu once the player has reached them.
 	_btn_chapter1.visible = GameState.is_chapter_unlocked(1)
 	_btn_chapter2.visible = GameState.is_chapter_unlocked(2)
+	if GameState.is_mobile():
+		_btn_quit.visible = false
+		_apply_safe_area()
+		get_viewport().size_changed.connect(_apply_safe_area)
 	_refresh_language_button()
 	_setup_menu_items()
 	AudioManager.start_menu_music()
@@ -194,6 +198,16 @@ func _on_begin_chapter2() -> void:
 	if GameState.prologue_choice == "":
 		GameState.prologue_choice = "kelim"
 	_transition_to("res://scenes/chapter2/Chapter2.tscn")
+
+
+func _apply_safe_area() -> void:
+	var screen_size: Vector2i = DisplayServer.screen_get_size()
+	if screen_size.x <= 0:
+		return
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var inset_left: int = int(ceil(float(safe.position.x) * (vp_size.x / float(screen_size.x))))
+	_content_box.add_theme_constant_override("margin_left", 72 + inset_left)
 
 
 func _on_quit() -> void:

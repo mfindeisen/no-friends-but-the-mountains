@@ -59,6 +59,15 @@ size_flags_horizontal = 8
 size_flags_vertical = 0
 theme_override_constants/separation = 10
 
+[node name="LampButton" type="Button" parent="TopRight/Row"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "F  Cover çira"
+
 [node name="InventoryButton" type="Button" parent="TopRight/Row"]
 layout_mode = 2
 size_flags_horizontal = 8

@@ -13,6 +13,7 @@ signal pause_toggled(open: bool)
 signal pixel_style_changed(mode: int)
 signal audio_settings_changed
 signal game_saved(message: String)
+signal cira_holding_changed(holding: bool)
 signal cira_covered_changed(covered: bool)
 
 const SETTINGS_PATH: String = "user://settings.cfg"
@@ -183,6 +184,7 @@ var gave_tizbi: bool = false # the prayer beads went to Xaltîka Şîrîn in the
 var daye_in_cave: bool = false # Dayê has let go of Avîn's arm and sits on her bedding in the şikeft
 var gave_kelim: bool = false # Dayê's kelîm went over the sleeping Azad
 var carried_azad: bool = false # empty-handed, Avîn carried Azad to the warm stones
+var is_holding_cira: bool = false
 var is_cira_covered: bool = false
 
 # Keepsakes & Supplies inventory
@@ -302,7 +304,13 @@ func set_fullscreen(enabled: bool) -> void:
 	save_settings()
 
 
+func is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+
+
 func _apply_window_mode() -> void:
+	if is_mobile():
+		return
 	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != mode:
 		DisplayServer.window_set_mode(mode)
@@ -548,6 +556,7 @@ func start_chapter2_state() -> void:
 	current_chapter = "chapter2"
 	unlock_chapter(2)
 	_reset_flags(["chapter2"])
+	is_holding_cira = false
 	is_cira_covered = false
 	is_dialogue_active = false
 	is_inventory_open = false
@@ -563,6 +572,13 @@ func start_chapter2_state() -> void:
 	inventory_changed.emit(inventory)
 	# Replace Chapter I's objective immediately so it never lingers on the new HUD.
 	set_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
+
+
+func set_holding_cira(holding: bool) -> void:
+	if is_holding_cira == holding:
+		return
+	is_holding_cira = holding
+	cira_holding_changed.emit(holding)
 
 
 func set_cira_covered(covered: bool) -> void:

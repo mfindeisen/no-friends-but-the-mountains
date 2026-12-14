@@ -80,6 +80,8 @@ func _ready() -> void:
 	interact_area.area_entered.connect(_on_interact_area_entered)
 	interact_area.area_exited.connect(_on_interact_area_exited)
 	_create_click_marker()
+	if GameState.is_mobile():
+		click_pick_radius = maxf(click_pick_radius, 1.55)
 	_step_dust = OrganicFX.make_step_dust()
 	add_child(_step_dust)
 	_cold_breath = OrganicFX.make_cold_breath(Vector3(0.0, 1.42, -0.18))
@@ -122,10 +124,18 @@ func _disable_shadows(node: Node) -> void:
 func set_holding_cira(holding: bool) -> void:
 	_holding_cira = holding
 	carried_cira.visible = holding
+	GameState.set_holding_cira(holding)
 	if _animator != null:
 		_animator.holding_cira_lamp = holding
 		_animator.cira_covered = GameState.is_cira_covered if holding else false
 	_apply_cira_visuals(GameState.is_cira_covered)
+
+
+func toggle_cira_cover() -> void:
+	if not _holding_cira or not GameState.can_player_move() or _action_lock_movement:
+		return
+	AudioManager.play_foley("cloth")
+	GameState.set_cira_covered(not GameState.is_cira_covered)
 
 
 func is_holding_cira() -> bool:
@@ -284,12 +294,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseMotion:
-		_set_hover_cursor(_pick_interactable_at((event as InputEventMouseMotion).position) != null)
+		if not GameState.is_mobile():
+			_set_hover_cursor(_pick_interactable_at((event as InputEventMouseMotion).position) != null)
 		return
 
 	if _holding_cira and event.is_action_pressed("toggle_cira"):
-		AudioManager.play_foley("cloth")
-		GameState.set_cira_covered(not GameState.is_cira_covered)
+		toggle_cira_cover()
 		get_viewport().set_input_as_handled()
 		return
 
