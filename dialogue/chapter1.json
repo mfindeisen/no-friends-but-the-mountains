@@ -66,7 +66,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Go see Xaltîka Şîrîn by the stones. Perhaps together we can wake a little warmth before the cloud settles lower."
+        "text": "Go see Xaltîka Şîrîn by the stones. Perhaps together we can coax a little warmth before the cloud settles lower."
       }
     ]
   },
@@ -283,7 +283,7 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Listen to the river down in the gorge, Avîn. Even in dark years, the Zagros snowmelt never forgets its way."
+        "text": "Listen to the river, Avîn. Even in dark years, the water never forgets its way down."
       }
     ]
   },
@@ -344,7 +344,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "The çaydan is singing warmly now. If you find wild cehter across the wooden footbridge, bring me a sprig—it makes the tea twice as comforting."
+        "text": "The çaydan is singing now. If you find wild cehter across the wooden footbridge, bring me a sprig—it makes the tea twice as comforting."
       }
     ]
   },
@@ -382,7 +382,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Cold Zagros water and warm bread... You think of everything, Avîn. Sit beside me beneath the tarp. For this quiet hour, the mountain keeps us."
+        "text": "Cold water and warm bread... You think of everything, Avîn. Sit beside me beneath the tarp. For this quiet hour, the mountain keeps us."
       }
     ],
     "next": "daye_father"
@@ -402,7 +402,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Sit with me a breath, my girl. Whatever comes before nightfall, you gave us a piece of home up here."
+        "text": "Sit with me for a breath, my girl. Whatever comes before nightfall, you gave us a piece of home up here."
       }
     ],
     "next": "daye_father"
@@ -512,7 +512,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Where they have come before, they came back afterwards with machines and left nothing standing. Walls can be built again, Avîn. Today I count people, not houses."
+        "text": "Wherever they have struck before, they came back afterwards with machines and left nothing standing. Walls can be built again, Avîn. Today I count people, not houses."
       }
     ]
   },

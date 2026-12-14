@@ -2,7 +2,8 @@
 """Collect every player-facing English string (the msgids for localization).
 
 Sources:
-  * dialogue/*.json        speaker names, line text, choice labels
+  * dialogue/*.json        speaker names, line text, choice labels; intro.json pages
+                           (kicker, body)
   * scenes/**/*.tscn       `text = "..."` properties
   * scripts/**/*.gd        string literals that read like prose (contain a space and a
                            letter), plus single-word literals listed in EXTRA below
@@ -22,11 +23,12 @@ LOCALES = ["de", "ckb", "ku"]
 # Single-word UI strings that the "has a space" heuristic misses.
 EXTRA = [
     "Gentle", "Fast", "Normal", "Fullscreen", "Windowed", "Prologue", "Language",
+    "Afterwards", "Keepsakes", "Carried",
 ]
 
 # Scene placeholders that code always overwrites before they are shown.
 IGNORE = {
-    "I  Keepsakes  0", "Visual Style:  Cozy Pixel", "Display:  Windowed",
+    "I  Carried  0", "Visual Style:  Cozy Pixel", "Display:  Windowed",
     "Dialogue Speed:  Normal", "E   Examine",
     "Language  ‹ English ›", "Kurdî (Kurmancî)",
 }
@@ -48,6 +50,11 @@ def from_dialogue(out: dict) -> None:
     for f in sorted((ROOT / "dialogue").glob("*.json")):
         data = json.loads(f.read_text(encoding="utf-8"))
         for node in data.values():
+            if isinstance(node, list):  # intro.json: {"pages": [{"kicker", "body"}]}
+                for page in node:
+                    for field in ("kicker", "title", "body"):
+                        out.setdefault(page.get(field, ""), f.name)
+                continue
             for line in node.get("lines", []):
                 out.setdefault(line.get("speaker", ""), f.name)
                 out.setdefault(line.get("text", ""), f.name)
@@ -90,6 +97,8 @@ def collect() -> dict:
 
 
 def main() -> None:
+    # The Windows console is cp1252 by default; the msgids carry Kurdish letters.
+    sys.stdout.reconfigure(encoding="utf-8")
     ids = collect()
     if "--all" in sys.argv:
         print(json.dumps(ids, ensure_ascii=False, indent=1))

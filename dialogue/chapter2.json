@@ -4,7 +4,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "The mist is thinning along the gorge, Avîn. Keep the çira low and follow the cairns up the goat trail."
+        "text": "I will go ahead and watch the bend, Avîn. Keep the çira low and follow the cairns."
       },
       {
         "speaker": "Dayê",
@@ -14,7 +14,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I have you, Dayê. One step at a time. Mam Rostem already carried Dapîr Gulê up—Xaltîk and Bapîr Hesen went ahead with the children."
+        "text": "I have you, Dayê. One step at a time. Xaltîk and Bapîr Hesen went ahead with the children, and Mam Rostem has already carried Dapîr Gulê up once tonight."
       }
     ]
   },
@@ -23,7 +23,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Wait a breath, Avîn... this ledge is steeper than it looked from below."
+        "text": "Give me a breath, Avîn... this ledge is steeper than it looked from below."
       },
       {
         "speaker": "Avîn",
@@ -47,7 +47,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Hold a moment, Avîn... let me catch my breath on this rock. That warm mountain cehter tea still sits kindly in my chest, or my legs would have given out long ago."
+        "text": "Hold a moment, Avîn... let me catch my breath on this rock. That warm mountain cehter tea still sits warmly in my chest, or my legs would have given out long ago."
       },
       {
         "speaker": "Avîn",
@@ -95,7 +95,14 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "If he is somewhere in these mountains, he knows to follow them."
+        "text": "If he is somewhere in these mountains, he knows to follow them.",
+        "if": "father_answer!=silence"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I set one more stone on top. Dayê's hand tightens on my arm. Neither of us says his name.",
+        "if": "father_answer=silence"
       }
     ]
   },
@@ -114,7 +121,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "The kindling catches quickly out of the wind. The light climbs the ceiling—black with the soot of other people's fires."
+        "text": "The kindling catches quickly, sheltered from the wind. The light climbs the ceiling—black with the soot of other people's fires."
       }
     ]
   },
@@ -134,6 +141,18 @@
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
         "text": "I will count them slowly tonight. One for every step he still has to climb."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I brought Father's photograph with me, Xaltîk.",
+        "if": "has:photograph"
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Hold it up to the fire, keça min. Let him see how far you came.",
+        "if": "has:photograph"
       }
     ]
   },
@@ -153,6 +172,18 @@
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
         "text": "...From your mouth to God's ear."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I brought Father's photograph with me, Xaltîk.",
+        "if": "has:photograph"
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Hold it up to the fire, keça min. Let him see how far you came.",
+        "if": "has:photograph"
       }
     ]
   },
@@ -198,17 +229,60 @@
       }
     ]
   },
+  "azad_kelim": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "He is shivering in his sleep, this close to the cave mouth."
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Your mother's kelîm? I remember the summer she dyed that red. The whole lane smelled of madder root."
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "It smells like your house."
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Let it keep him warm. It kept you warm once."
+      }
+    ]
+  },
+  "azad_carried": {
+    "lines": [
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "He weighs almost nothing. He does not even wake."
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Your arms must be tired, keça min. All the way up the mountain."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I brought nothing from home, Dapîr. Only people."
+      }
+    ]
+  },
   "sikeft_council": {
     "lines": [
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Every soul from the ridge is under stone now. The rotors have turned back toward the lowlands—for tonight."
+        "text": "Every soul from the ridge is sheltered under stone now. The rotors have turned back toward the lowlands—for tonight."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "We have bread for one more morning. After that, nothing."
+        "text": "Şîrîn packed the last of the bread—enough for one more morning. After that, nothing."
       },
       {
         "speaker": "Mam Rostem",
@@ -223,7 +297,14 @@
       {
         "speaker": "Hêvî",
         "accent": "#C0566A",
-        "text": "Mama has a red scarf. You can see it from very far away."
+        "text": "Mama has a red scarf. You can see it from very far away.",
+        "if": "!talked_to_gule"
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "Mama has a red scarf. You promised to tell me the moment you see it, Avîn.",
+        "if": "talked_to_gule"
       },
       {
         "speaker": "Mam Rostem",
