@@ -27,7 +27,7 @@ theme_override_colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745
 theme_override_constants/outline_size = 6
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = ""
 
 [node name="ToastLabel" type="Label" parent="TopLeft/VBox"]
@@ -39,7 +39,7 @@ theme_override_colors/font_outline_color = Color(0.0705882, 0.0509804, 0.0862745
 theme_override_constants/outline_size = 6
 theme_override_constants/shadow_offset_x = 1
 theme_override_constants/shadow_offset_y = 1
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = ""
 
 [node name="TopRight" type="MarginContainer" parent="."]
@@ -64,7 +64,7 @@ layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
 focus_mode = 0
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "I  Keepsakes  0"
 
 [node name="MenuButton" type="Button" parent="TopRight/Row"]
@@ -72,7 +72,7 @@ layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 0
 focus_mode = 0
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Esc  Menu"
 
 [node name="BottomWhisper" type="MarginContainer" parent="."]
@@ -103,13 +103,13 @@ theme_override_constants/separation = 4
 
 [node name="WhisperSpeaker" type="Label" parent="BottomWhisper/WhisperPanel/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Avîn"
 
 [node name="WhisperText" type="Label" parent="BottomWhisper/WhisperPanel/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.909804, 0.894118, 0.858824, 0.96)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 text = ""
 
@@ -138,7 +138,7 @@ mouse_filter = 2
 [node name="PromptLabel" type="Label" parent="BottomCenter/PromptPanel"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94902, 0.870588, 0.729412, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "E   Examine"
 
 [node name="BottomRight" type="MarginContainer" parent="."]
@@ -158,6 +158,6 @@ theme_override_constants/margin_bottom = 14
 [node name="ControlsLabel" type="Label" parent="BottomRight"]
 theme_type_variation = &"HintLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "WASD  move     Shift  run     E  interact"
 horizontal_alignment = 2

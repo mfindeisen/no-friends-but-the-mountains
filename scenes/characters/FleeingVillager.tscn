@@ -1,11 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/fleeing_villager.gd" id="1_villager"]
-[ext_resource type="PackedScene" path="res://assets/models/villager.glb" id="2_villager_glb"]
 
 [node name="FleeingVillager" type="Node3D"]
 script = ExtResource("1_villager")
 
 [node name="Visual" type="Node3D" parent="."]
-
-[node name="VillagerModel" parent="Visual" instance=ExtResource("2_villager_glb")]

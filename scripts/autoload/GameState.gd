@@ -185,6 +185,8 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
 		return
+	if cfg.has_section_key("general", "language"):
+		Localization.apply_language(String(cfg.get_value("general", "language", "en")))
 	master_volume = clampf(float(cfg.get_value("audio", "master", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music", 0.80)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience", 0.85)), 0.0, 1.0)
@@ -203,6 +205,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "pixel_style_mode", pixel_style_mode)
 	cfg.set_value("video", "fullscreen", fullscreen_enabled)
 	cfg.set_value("gameplay", "text_speed_mode", text_speed_mode)
+	cfg.set_value("general", "language", Localization.current_language)
 	cfg.save(SETTINGS_PATH)
 
 
@@ -338,7 +341,7 @@ func save_game(player_pos: Vector3, player_yaw: float = 0.0, silent: bool = fals
 	f.store_string(JSON.stringify(payload, "  "))
 	f.close()
 	if not silent:
-		game_saved.emit("Game saved  (%s)" % stamp)
+		game_saved.emit(tr("Game saved  (%s)") % stamp)
 	return true
 
 

@@ -23,6 +23,15 @@ const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.g
 const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
 const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
 const BRIDGE_SCENE: PackedScene = preload("res://assets/models/wooden_footbridge.glb")
+## Footbridge placement: across the river at z = 1.5, its ends resting on both banks.
+const BRIDGE_X: float = -12.6
+const BRIDGE_Z: float = 1.5
+const BRIDGE_Y: float = -0.45
+const BRIDGE_SCALE: float = 1.05
+## Top of the bridge model's planks (model units, from the crown out to one end).
+const BRIDGE_ARCH: Array[Vector2] = [
+	Vector2(0.0, 1.02), Vector2(1.0, 1.0), Vector2(2.0, 0.9), Vector2(3.0, 0.69), Vector2(4.0, 0.41),
+]
 const BREAD_STATION_SCENE: PackedScene = preload("res://assets/models/kurdish_bread_station.glb")
 const TEA_TRAY_SCENE: PackedScene = preload("res://assets/models/kurdish_tea_tray.glb")
 const DAYE_BEDDING_SCENE: PackedScene = preload("res://assets/models/daye_bedding_cushions.glb")
@@ -257,6 +266,7 @@ func _build_ridge_terrain() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.92
+	OrganicFX.apply_ground_detail(mat)
 	mesh.surface_set_material(0, mat)
 
 	var ground := MeshInstance3D.new()
@@ -309,23 +319,38 @@ func _build_ridge_boundaries() -> void:
 		sb.add_child(cs)
 		env_root.add_child(sb)
 
-	# Solid walkable wooden footbridge collision deck (layer 1 = walkable & click-to-move!)
+	# Walkable footbridge deck (layer 1 = walkable & click-to-move). It follows the arch
+	# of the bridge model's planks and runs a little past both ends, sunk just under the
+	# bank, so Avîn walks onto it without meeting a ledge (a lip of even 10 cm reads
+	# as a wall to her capsule and stops her).
 	var deck_body := StaticBody3D.new()
 	deck_body.name = "WoodenFootbridgeDeck"
 	deck_body.collision_layer = 1
 	deck_body.collision_mask = 0
-	var segs: Array[Dictionary] = [
-		{"pos": Vector3(-10.1, 0.24, 1.5), "size": Vector3(3.4, 0.24, 2.55), "rot_z": -8.0},
-		{"pos": Vector3(-12.6, 0.44, 1.5), "size": Vector3(2.8, 0.24, 2.55), "rot_z": 0.0},
-		{"pos": Vector3(-15.1, 0.24, 1.5), "size": Vector3(3.4, 0.24, 2.55), "rot_z": 8.0},
-	]
-	for seg in segs:
+	var thickness: float = 0.3
+	var pts: Array[Vector2] = []
+	for side in [-1.0, 1.0]:
+		for i in range(BRIDGE_ARCH.size()):
+			var a: Vector2 = BRIDGE_ARCH[i if side > 0.0 else BRIDGE_ARCH.size() - 1 - i]
+			if side < 0.0 and a.x == 0.0:
+				continue # the crown is added once, from the east half
+			pts.append(Vector2(BRIDGE_X + a.x * side * BRIDGE_SCALE, BRIDGE_Y + a.y * BRIDGE_SCALE))
+	# pts now runs west to east; add the sunk ramps onto each bank.
+	pts.push_front(Vector2(BRIDGE_X - 5.6, ridge_y(BRIDGE_X - 5.6, BRIDGE_Z) - 0.1))
+	pts.push_back(Vector2(BRIDGE_X + 5.6, ridge_y(BRIDGE_X + 5.6, BRIDGE_Z) - 0.1))
+	for i in range(pts.size() - 1):
+		var p0: Vector2 = pts[i]
+		var p1: Vector2 = pts[i + 1]
+		var seg: Vector2 = p1 - p0
+		var ang: float = atan2(seg.y, seg.x)
+		var normal := Vector2(-sin(ang), cos(ang))
+		var mid: Vector2 = (p0 + p1) * 0.5 - normal * thickness * 0.5
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = seg["size"]
+		box.size = Vector3(seg.length() + 0.12, thickness, 2.55)
 		cs.shape = box
-		cs.position = seg["pos"]
-		cs.rotation_degrees.z = seg["rot_z"]
+		cs.position = Vector3(mid.x, mid.y, BRIDGE_Z)
+		cs.rotation.z = ang
 		deck_body.add_child(cs)
 	env_root.add_child(deck_body)
 
@@ -458,7 +483,7 @@ func _build_camp_and_environment() -> void:
 
 func _build_cozy_ridge_details() -> void:
 	# Rustic shepherd timber footbridge spanning the rushing Zagros snowmelt river
-	_place_prop(BRIDGE_SCENE, Vector3(-12.6, ridge_y(-12.6, 1.5) + 0.35, 1.5), 4.0, Vector3(1.05, 1.05, 1.05))
+	_place_prop(BRIDGE_SCENE, Vector3(BRIDGE_X, BRIDGE_Y, BRIDGE_Z), 0.0, Vector3.ONE * BRIDGE_SCALE)
 
 	# === ISLAND 1 OF "ZERBRECHLICHE WÄRME": Dayê's Makeshift Sanctuary (1988 Plausible!) ===
 	# Reflects Avin's actual Prologue choice: ornate kelîm bedding ONLY if Avin carried the kelîm uphill;
@@ -570,6 +595,7 @@ func _build_cozy_ridge_details() -> void:
 	var step_mat := StandardMaterial3D.new()
 	step_mat.albedo_color = Color("#8E918F")
 	step_mat.roughness = 0.90
+	OrganicFX.apply_ground_detail(step_mat, 0.06)
 	var paths: Array[Array] = [
 		[Vector2(-0.6, 7.2), Vector2(-2.2, 5.5), Vector2(-3.8, 4.2)], # Entry -> Daye shelter
 		[Vector2(-3.0, 3.6), Vector2(-1.2, 3.0), Vector2(0.4, 2.5)],  # Shelter -> Campfire
@@ -643,9 +669,8 @@ func _build_cozy_ridge_details() -> void:
 	mp.scale_max = 0.10
 	mp.color = Color("#FFE28A")
 	motes.process_material = mp
-	var mm := SphereMesh.new()
-	mm.radius = 0.45
-	mm.height = 0.9
+	var mm := BoxMesh.new()
+	mm.size = Vector3(0.8, 0.8, 0.8)
 	var mmat := StandardMaterial3D.new()
 	mmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mmat.albedo_color = Color("#FFE28A")
@@ -715,7 +740,7 @@ func _build_mountain_river() -> void:
 		{"pos": Vector3(-11.2, ridge_y(-11.2, -13.5), -13.5), "rot": 18.0,  "sc": Vector3(1.1, 0.9, 1.0)},
 		{"pos": Vector3(-14.1, ridge_y(-14.1, -9.2), -9.2),   "rot": -40.0, "sc": Vector3(1.3, 1.0, 1.1)},
 		{"pos": Vector3(-11.8, ridge_y(-11.8, -4.5), -4.5),   "rot": 55.0,  "sc": Vector3(0.95, 0.8, 0.9)},
-		{"pos": Vector3(-13.6, ridge_y(-13.6, 1.5), 1.5),     "rot": -22.0, "sc": Vector3(1.25, 0.95, 1.1)},
+		{"pos": Vector3(-13.6, ridge_y(-13.6, -1.6), -1.6),   "rot": -22.0, "sc": Vector3(1.25, 0.95, 1.1)}, # just upstream of the footbridge
 		{"pos": Vector3(-11.0, ridge_y(-11.0, 7.2), 7.2),     "rot": 32.0,  "sc": Vector3(1.15, 0.85, 1.0)},
 		# Bank framing ledges
 		{"pos": Vector3(-9.5,  ridge_y(-9.5, -11.0), -11.0),  "rot": 12.0,  "sc": Vector3(1.4, 1.1, 1.2)},
@@ -759,8 +784,10 @@ func _build_zagros_mountains() -> void:
 	# Monumental layered Zagros limestone peaks & canyon cliffs rising into alpine mist!
 	var formations: Array[Dictionary] = [
 		# Steep cliff wall rising immediately west of the rushing river (matches Act I Concept Art!)
-		{"scene": CLIFF_WALL, "pos": Vector3(-34.0, 2.0, -14.0),  "rot": 84.0,   "sc": Vector3(1.9, 2.5, 1.7)},
-		{"scene": CLIFF_WALL, "pos": Vector3(-32.0, 0.0, 12.0),   "rot": 92.0,   "sc": Vector3(1.6, 2.0, 1.5)},
+		# Their flat moss apron is hidden ("no_apron"): it would cut across the walkable
+		# west terrace as a smooth green ramp; the terrain's own slope meets the rock instead.
+		{"scene": CLIFF_WALL, "pos": Vector3(-34.0, 2.0, -14.0),  "rot": 84.0,   "sc": Vector3(1.9, 2.5, 1.7), "no_apron": true},
+		{"scene": CLIFF_WALL, "pos": Vector3(-32.0, 0.0, 12.0),   "rot": 92.0,   "sc": Vector3(1.6, 2.0, 1.5), "no_apron": true},
 		# Towering central & northern Zagros limestone massifs behind the camp
 		{"scene": MTN_PEAK,   "pos": Vector3(-16.0, 2.0, -68.0),  "rot": 14.0,   "sc": Vector3(2.3, 2.7, 2.0)},
 		{"scene": MTN_PEAK,   "pos": Vector3(18.0, 0.0, -76.0),   "rot": -18.0,  "sc": Vector3(2.6, 3.0, 2.2)},
@@ -773,7 +800,24 @@ func _build_zagros_mountains() -> void:
 		{"scene": CLIFF_WALL, "pos": Vector3(62.0, -18.0, 10.0),  "rot": -96.0,  "sc": Vector3(2.2, 2.6, 1.9)},
 	]
 	for fm in formations:
-		_place_prop(fm["scene"], fm["pos"], fm["rot"], fm["sc"])
+		var inst: Node3D = _place_prop(fm["scene"], fm["pos"], fm["rot"], fm["sc"])
+		if fm.get("no_apron", false):
+			_hide_surfaces_with_material(inst, "Mat_ZagrosAlpineMoss")
+
+
+## Makes every surface using the named material invisible (alpha-scissor discard, so
+## it stays in the opaque pass).
+func _hide_surfaces_with_material(root_node: Node, material_name: String) -> void:
+	var hidden := StandardMaterial3D.new()
+	hidden.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	hidden.alpha_scissor_threshold = 0.5
+	hidden.albedo_color = Color(0, 0, 0, 0)
+	for n in root_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(i)
+			if mat != null and mat.resource_name == material_name:
+				mi.set_surface_override_material(i, hidden)
 
 
 func _add_interact_zone(zone_name: String, pos: Vector3, radius: float, prompt: String, one_shot: bool, callback: Callable) -> InteractableZone:
@@ -1117,11 +1161,8 @@ func _spawn_water_splash_burst(world_pos: Vector3) -> void:
 	pmat.scale_max = 0.065
 	burst.process_material = pmat
 
-	var drop := SphereMesh.new()
-	drop.radius = 0.5
-	drop.height = 1.0
-	drop.radial_segments = 6
-	drop.rings = 4
+	var drop := BoxMesh.new()
+	drop.size = Vector3(0.9, 0.9, 0.9)
 	var dmat := StandardMaterial3D.new()
 	dmat.albedo_color = Color(0.86, 0.96, 1.0, 0.88)
 	dmat.emission_enabled = true

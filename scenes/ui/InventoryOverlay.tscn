@@ -54,12 +54,12 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.94902, 0.662745, 0.231373, 1)
-theme_override_font_sizes/font_size = 33
+theme_override_font_sizes/font_size = 36
 text = "Keepsakes"
 
 [node name="CloseButton" type="Button" parent="Center/Panel/VBox/HeaderRow"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Close  I"
 
 [node name="BodySplit" type="HBoxContainer" parent="Center/Panel/VBox"]
@@ -75,14 +75,14 @@ theme_override_constants/separation = 10
 [node name="ListHeader" type="Label" parent="Center/Panel/VBox/BodySplit/LeftCol"]
 theme_type_variation = &"SectionLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Carried"
 
 [node name="EmptyLabel" type="Label" parent="Center/Panel/VBox/BodySplit/LeftCol"]
 visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.678431, 0.709804, 0.745098, 0.75)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 text = "Your hands are empty."
 
@@ -147,32 +147,32 @@ theme_override_constants/separation = 6
 [node name="ItemTitle" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.933333, 0.917647, 0.882353, 1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = ""
 
 [node name="ItemKurdish" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94902, 0.662745, 0.231373, 0.92)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = ""
 
 [node name="ItemDesc" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.847059, 0.835294, 0.807843, 0.95)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 text = ""
 
 [node name="ItemNote" type="Label" parent="Center/Panel/VBox/BodySplit/RightCol/InfoBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.619608, 0.666667, 0.709804, 0.85)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 text = ""
 
 [node name="FooterHint" type="Label" parent="Center/Panel/VBox"]
 theme_type_variation = &"HintLabel"
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 text = "Drag to turn it in your hands"
 horizontal_alignment = 2

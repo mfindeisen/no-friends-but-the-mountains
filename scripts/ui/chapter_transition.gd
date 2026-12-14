@@ -93,14 +93,14 @@ func play_chapter1_ending() -> void:
 	GameState.chapter1_completed = true
 	_kicker.text = "End of Chapter I"
 	_title.text = "The Ridge"
-	var parts: Array[String] = ["Warm nanê tîrî"]
+	var parts: Array[String] = [tr("Warm nanê tîrî")]
 	if GameState.has_tea:
-		parts.append("fragrant çayê çiyayê")
+		parts.append(tr("fragrant çayê çiyayê"))
 	if GameState.has_water:
-		parts.append("cold snowmelt")
+		parts.append(tr("cold snowmelt"))
 	if GameState.shared_with_hesen:
-		parts.append("and warmth shared with Bapîr Hesen")
-	_subtitle.text = "%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave." % ", ".join(parts)
+		parts.append(tr("and warmth shared with Bapîr Hesen"))
+	_subtitle.text = tr("%s against the gathering Zagros dusk. As truck dust rises below, the group prepares to climb toward the shepherd's cave.") % ("، " if Localization.current_language == "ckb" else ", ").join(parts)
 	_footer.text = "E  on to Chapter II        R  title screen"
 	_footer.visible = true
 

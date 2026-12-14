@@ -164,7 +164,7 @@ func _present_choices() -> void:
 		var choice: Dictionary = _choices[i]
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.text = "%d   %s" % [i + 1, String(choice.get("label", ""))]
+		btn.text = "%d   %s" % [i + 1, tr(String(choice.get("label", "")))]
 		var idx: int = i
 		btn.pressed.connect(func() -> void: _pick_choice(idx))
 		_choices_box.add_child(btn)

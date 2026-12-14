@@ -16,8 +16,10 @@ const ARROW_BLANK: Texture2D = preload("res://assets/ui/pixel/arrow_blank.png")
 @onready var _btn_chapter1: Button = $LeftMargin/VBox/Buttons/BtnChapter1
 @onready var _btn_chapter2: Button = $LeftMargin/VBox/Buttons/BtnChapter2
 @onready var _btn_settings: Button = $LeftMargin/VBox/Buttons/BtnSettings
+@onready var _btn_language: Button = $LeftMargin/VBox/Buttons/BtnLanguage
 @onready var _btn_quit: Button = $LeftMargin/VBox/Buttons/BtnQuit
 @onready var _content_box: MarginContainer = $LeftMargin
+@onready var _title: Label = $LeftMargin/VBox/Title
 @onready var _settings_menu: SettingsPauseMenu = $SettingsMenu
 
 var _t: float = 0.0
@@ -35,9 +37,12 @@ func _ready() -> void:
 	_btn_chapter1.pressed.connect(_on_begin_chapter1)
 	_btn_chapter2.pressed.connect(_on_begin_chapter2)
 	_btn_settings.pressed.connect(_on_open_settings)
+	_btn_language.pressed.connect(_on_cycle_language)
 	_btn_quit.pressed.connect(_on_quit)
+	Localization.language_changed.connect(func(_c: String) -> void: _refresh_language_button())
 
 	_refresh_continue_button()
+	_refresh_language_button()
 	_setup_menu_items()
 	AudioManager.start_menu_music()
 
@@ -53,7 +58,7 @@ func _ready() -> void:
 
 
 func _menu_items() -> Array[Button]:
-	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_settings, _btn_quit]
+	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_settings, _btn_language, _btn_quit]
 
 
 func _setup_menu_items() -> void:
@@ -90,6 +95,32 @@ func _refresh_continue_button() -> void:
 	_continue_info.visible = has_save
 	if has_save:
 		_continue_info.text = String(summary.get("label", "")).replace(" — ", " · ")
+
+
+func _refresh_language_button() -> void:
+	_btn_language.text = tr("Language  ‹ %s ›") % Localization.get_language_name()
+	_apply_script_sizes()
+
+
+## Arabic-script glyphs are much taller than the pixel font at the same size, so the
+## Sorani title and entries are set smaller to keep the whole column on screen.
+func _apply_script_sizes() -> void:
+	var arabic: bool = Localization.current_language == "ckb"
+	_title.add_theme_font_size_override("font_size", 50 if arabic else 72)
+	_title.add_theme_constant_override("line_spacing", -22 if arabic else -10)
+	for btn in [_btn_continue, _btn_prologue, _btn_settings, _btn_language, _btn_quit]:
+		if arabic:
+			btn.add_theme_font_size_override("font_size", 28)
+		else:
+			btn.remove_theme_font_size_override("font_size")
+
+
+func _on_cycle_language() -> void:
+	if _launching:
+		return
+	AudioManager.play_choice_chime()
+	Localization.cycle_language()
+	GameState.save_settings()
 
 
 func _process(delta: float) -> void:

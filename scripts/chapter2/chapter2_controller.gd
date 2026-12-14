@@ -232,6 +232,7 @@ func _build_trail_terrain() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.94
+	OrganicFX.apply_ground_detail(mat)
 	mesh.surface_set_material(0, mat)
 
 	var ground := MeshInstance3D.new()
@@ -317,6 +318,7 @@ func _build_goat_trail_environment() -> void:
 	var stone_mat := StandardMaterial3D.new()
 	stone_mat.albedo_color = Color("#7C7A74")
 	stone_mat.roughness = 0.92
+	OrganicFX.apply_ground_detail(stone_mat, 0.06)
 	stone_mat.vertex_color_use_as_albedo = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19882

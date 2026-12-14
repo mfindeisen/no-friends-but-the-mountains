@@ -30,6 +30,7 @@ signal closed
 @onready var _btn_style: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnStyle
 @onready var _btn_fullscreen: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnFullscreen
 @onready var _btn_text_speed: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnTextSpeed
+@onready var _btn_language: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnLanguage
 
 var _is_open: bool = false
 var _syncing: bool = false
@@ -38,7 +39,7 @@ var _syncing: bool = false
 func _ready() -> void:
 	_set_vis(false)
 	_game_col.visible = in_game_mode
-	_panel.custom_minimum_size = Vector2(720, 420) if in_game_mode else Vector2(520, 370)
+	_panel.custom_minimum_size = Vector2(760, 460) if in_game_mode else Vector2(560, 410)
 	_title_label.text = "Paused" if in_game_mode else "Settings"
 	_close_btn.text = "Resume  Esc" if in_game_mode else "Back  Esc"
 
@@ -55,9 +56,11 @@ func _ready() -> void:
 	_btn_style.pressed.connect(_on_style_pressed)
 	_btn_fullscreen.pressed.connect(_on_fullscreen_pressed)
 	_btn_text_speed.pressed.connect(_on_text_speed_pressed)
+	_btn_language.pressed.connect(_on_language_pressed)
 
 	GameState.pause_toggled.connect(_on_pause_toggled)
 	GameState.pixel_style_changed.connect(func(_m: int) -> void: _refresh_controls())
+	Localization.language_changed.connect(func(_c: String) -> void: _refresh_controls())
 
 
 func open_menu() -> void:
@@ -130,9 +133,10 @@ func _refresh_controls() -> void:
 	_update_volume_labels()
 	_syncing = false
 
-	_btn_style.text = "Style     ‹ %s ›" % GameState.get_pixel_style_name()
-	_btn_fullscreen.text = "Window    ‹ %s ›" % ("Fullscreen" if GameState.fullscreen_enabled else "Windowed")
-	_btn_text_speed.text = "Text Speed  ‹ %s ›" % GameState.get_text_speed_name()
+	_btn_style.text = tr("Style     ‹ %s ›") % tr(GameState.get_pixel_style_name())
+	_btn_fullscreen.text = tr("Window    ‹ %s ›") % tr("Fullscreen" if GameState.fullscreen_enabled else "Windowed")
+	_btn_text_speed.text = tr("Text Speed  ‹ %s ›") % tr(GameState.get_text_speed_name())
+	_btn_language.text = tr("Language  ‹ %s ›") % Localization.get_language_name()
 
 	if in_game_mode:
 		var summary: Dictionary = GameState.get_save_summary()
@@ -141,7 +145,7 @@ func _refresh_controls() -> void:
 			_save_info_label.text = "No save file yet."
 		else:
 			_btn_load.disabled = false
-			_save_info_label.text = "Last saved\n%s\n%s" % [String(summary.get("label", "")).replace(" — ", " · "), String(summary.get("timestamp", ""))]
+			_save_info_label.text = tr("Last saved\n%s\n%s") % [tr(String(summary.get("label", ""))), String(summary.get("timestamp", ""))]
 
 
 func _update_volume_labels() -> void:
@@ -176,6 +180,13 @@ func _on_fullscreen_pressed() -> void:
 func _on_text_speed_pressed() -> void:
 	AudioManager.play_choice_chime()
 	GameState.cycle_text_speed()
+	_refresh_controls()
+
+
+func _on_language_pressed() -> void:
+	AudioManager.play_choice_chime()
+	Localization.cycle_language()
+	GameState.save_settings()
 	_refresh_controls()
 
 

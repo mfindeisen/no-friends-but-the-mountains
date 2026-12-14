@@ -241,8 +241,13 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 
 	var wind_flutter: float = sin(_idle_time * 3.6) * 0.06 + sin(_idle_time * 6.2) * 0.03
 	var trail_back: float = -lerpf(0.16, 0.68, r) * m
-	var feq_l_x: float = trail_back + wind_flutter - maxf(0.0, sin(_gait_phase + PI)) * 0.18 * m
-	var feq_r_x: float = trail_back - wind_flutter - maxf(0.0, sin(_gait_phase)) * 0.18 * m
+	# The long sleeve tails (feqiyane) hang from the wrist with gravity: undo the pitch the
+	# torso, shoulder and elbow add, so a raised or bent forearm (the çira lamp held out
+	# or tucked against the chest) no longer swings the cloth out level with it.
+	var hang_l: float = -(pelvis_rot.x + torso_rot.x + sh_l_rot.x + fa_l_x)
+	var hang_r: float = -(pelvis_rot.x + torso_rot.x + sh_r_rot.x + fa_r_x)
+	var feq_l_x: float = hang_l + trail_back + wind_flutter - maxf(0.0, sin(_gait_phase + PI)) * 0.18 * m
+	var feq_r_x: float = hang_r + trail_back - wind_flutter - maxf(0.0, sin(_gait_phase)) * 0.18 * m
 
 	# --- Blend active full-body interaction pose over locomotion ---
 	if _action_name != "":

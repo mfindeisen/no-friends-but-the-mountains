@@ -59,6 +59,7 @@ var _doorstep_photo_node: Node3D = null
 var _doorstep_light: OmniLight3D = null
 var _doorstep_zone: InteractableZone = null
 var _dialogue_data: Dictionary = {}
+var _rubble_mats: Dictionary = {}
 var _pass_reached: bool = false
 var _sway_nodes: Array[Node3D] = []
 var _env_time: float = 0.0
@@ -75,11 +76,13 @@ func _ready() -> void:
 	_build_village_props()
 	_build_cozy_village_details()
 	_build_cobblestone_path()
+	_build_wall_rubble()
 	_build_global_embers()
 	_build_zagros_backdrop_mountains()
 	_build_fires()
 	_build_searchlight()
 	_build_fleeing_villagers()
+	_build_stranded_villagers()
 	_build_story_triggers()
 
 	avin.set_camera(camera_rig.camera)
@@ -208,6 +211,7 @@ func _build_terrain() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.94
+	OrganicFX.apply_ground_detail(mat)
 	mesh.surface_set_material(0, mat)
 
 	var ground_inst := MeshInstance3D.new()
@@ -475,6 +479,7 @@ func _build_cobblestone_path() -> void:
 	var stone_mat := StandardMaterial3D.new()
 	stone_mat.albedo_color = Color("#5A5652")
 	stone_mat.roughness = 0.92
+	OrganicFX.apply_ground_detail(stone_mat, 0.06)
 	stone_mat.vertex_color_use_as_albedo = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1988
@@ -494,6 +499,51 @@ func _build_cobblestone_path() -> void:
 			slab.rotation_degrees = Vector3(rng.randf_range(-2.0, 2.0) - (9.8 if sz < 2.0 and sz > -54.0 else 0.0), rng.randf_range(-22.0, 22.0), rng.randf_range(-2.0, 2.0))
 			env_root.add_child(slab)
 		z -= rng.randf_range(1.65, 2.35)
+
+
+func _build_wall_rubble() -> void:
+	# Fallen mudbrick and limestone chips heaped against the alley house fronts, with
+	# the odd grass tuft pushing through, so walls meet the ground instead of floating
+	# on it. The family house (-x, z 4.5) is left clear for the doorstep choice props.
+	var fronts: Array[Vector2] = [
+		Vector2(1.0, 6.4), Vector2(-1.0, -3.8), Vector2(1.0, -2.8), Vector2(-1.0, -12.5),
+		Vector2(1.0, -11.0), Vector2(-1.0, -21.5), Vector2(1.0, -19.5), Vector2(-1.0, -29.5),
+	]
+	var tones: Array[Color] = [Color("#6B5546"), Color("#5A5652"), Color("#4A3B32"), Color("#7A6A5C")]
+	var rubble_mat := StandardMaterial3D.new()
+	rubble_mat.vertex_color_use_as_albedo = true
+	rubble_mat.roughness = 0.95
+	OrganicFX.apply_ground_detail(rubble_mat, 0.05)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 880316
+	for front in fronts:
+		var side: float = front.x
+		for _cluster in range(rng.randi_range(2, 3)):
+			var cz: float = front.y + rng.randf_range(-2.3, 2.3)
+			var cx: float = side * rng.randf_range(4.35, 4.85)
+			for _r in range(rng.randi_range(3, 6)):
+				var rz: float = cz + rng.randf_range(-0.45, 0.45)
+				var rx: float = cx + side * rng.randf_range(-0.15, 0.3)
+				var chip := MeshInstance3D.new()
+				var s: float = rng.randf_range(0.14, 0.38)
+				chip.mesh = OrganicFX.flagstone_mesh(rng, Vector2(s, s * rng.randf_range(0.7, 1.1)), s * rng.randf_range(0.45, 0.8))
+				chip.material_override = _tinted_rubble(rubble_mat, tones[rng.randi() % tones.size()])
+				chip.position = Vector3(rx, slope_y(rz) + s * 0.18, rz)
+				chip.rotation_degrees = Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0))
+				env_root.add_child(chip)
+			if rng.randf() < 0.55:
+				var tz: float = cz + rng.randf_range(-0.6, 0.6)
+				var ts: float = rng.randf_range(0.5, 0.75)
+				var tuft: Node3D = _place_prop(TUFT_SCENE, Vector3(side * rng.randf_range(4.3, 4.7), slope_y(tz), tz), rng.randf_range(0.0, 360.0), Vector3(ts, ts, ts))
+				_sway_nodes.append(tuft)
+
+
+func _tinted_rubble(base: StandardMaterial3D, tone: Color) -> StandardMaterial3D:
+	if not _rubble_mats.has(tone):
+		var m := base.duplicate() as StandardMaterial3D
+		m.albedo_color = tone.lightened(0.35)
+		_rubble_mats[tone] = m
+	return _rubble_mats[tone]
 
 
 func _build_global_embers() -> void:
@@ -574,42 +624,150 @@ func _build_searchlight() -> void:
 	env_root.add_child(sl)
 
 
+# Uphill escape line through the alley (x, z): weaves past the bundles, threads the
+# gap between the overturned cart (-1.35, -27) and the tanûr (3.4, -29.5), and ends on
+# the pass, short of the rocks and the mountain behind it. Villagers fade out over the
+# last few metres, as if dropping out of sight beyond the crest, and free themselves.
+const FLEE_SKELETON: Array[Vector2] = [
+	Vector2(0.6, -8.0), Vector2(0.9, -16.0), Vector2(1.2, -23.0), Vector2(1.1, -27.5),
+	Vector2(0.9, -32.0), Vector2(0.4, -40.0), Vector2(0.1, -48.0), Vector2(0.0, -55.0),
+	Vector2(0.0, -60.5),
+]
+const K := VillagerLook.Kind
+
+## Groups of villagers leaving their houses. Each group is released once Avîn climbs
+## past `trigger_z`, so it appears ahead of her, in view. `from` is the house's front
+## door, just outside the wall (where they fade in), `step` where they reach the alley;
+## the straight line between the two stays clear of the dry-stone walls along the
+## alley. The door points follow the houses placed in _build_village_props: move a
+## house and its door point here must move with it. Members share the group's pace
+## (the slowest member's) and leave one after another.
+var _flee_groups: Array[Dictionary] = []
+
+
 func _build_fleeing_villagers() -> void:
-	var paths: Array[Dictionary] = [
-		{
-			"speed": 4.3,
-			"pts": PackedVector3Array([
-				Vector3(1.6, slope_y(-3.0), -3.0),
-				Vector3(1.2, slope_y(-18.0), -18.0),
-				Vector3(2.2, slope_y(-30.0), -30.0),
-				Vector3(0.8, slope_y(-48.0), -48.0),
-				Vector3(0.2, slope_y(-60.0), -60.0),
-			])
-		},
-		{
-			"speed": 3.8,
-			"pts": PackedVector3Array([
-				Vector3(-1.4, slope_y(-14.0), -14.0),
-				Vector3(1.9, slope_y(-27.0), -27.0),
-				Vector3(-0.6, slope_y(-44.0), -44.0),
-				Vector3(-0.4, slope_y(-59.0), -59.0),
-			])
-		},
-		{
-			"speed": 4.6,
-			"pts": PackedVector3Array([
-				Vector3(0.5, slope_y(-32.0), -32.0),
-				Vector3(-1.2, slope_y(-46.0), -46.0),
-				Vector3(0.0, slope_y(-61.0), -61.0),
-			])
-		},
+	_flee_groups = [
+		# Neighbours' family bursts out of the low hut beside the courtyard as Avîn sets off.
+		{"trigger_z": 7.6, "from": Vector2(4.7, 7.3), "step": Vector2(1.5, 7.0), "speed": 3.7, "members": [
+			{"kind": K.MAN, "carrying": true}, {"kind": K.GIRL}, {"kind": K.WOMAN}, {"kind": K.BOY}]},
+		# A daughter guiding her mother out of the stone tower: slow, careful.
+		{"trigger_z": 4.0, "from": Vector2(-4.8, -4.1), "step": Vector2(-2.3, -4.4), "speed": 1.7, "members": [
+			{"kind": K.OLD_WOMAN}, {"kind": K.WOMAN}]},
+		# A young man running out of the terraced house on the right.
+		{"trigger_z": 1.0, "from": Vector2(5.1, -1.85), "step": Vector2(2.5, -2.6), "speed": 4.6, "members": [
+			{"kind": K.MAN}]},
+		# A mother with her two children from the terraced house.
+		{"trigger_z": -3.0, "from": Vector2(-5.1, -13.1), "step": Vector2(-2.2, -13.0), "speed": 3.3, "members": [
+			{"kind": K.WOMAN, "carrying": true}, {"kind": K.BOY}, {"kind": K.GIRL}]},
+		# An old man alone with his stick; Avîn will overtake him.
+		{"trigger_z": -6.0, "from": Vector2(4.65, -10.8), "step": Vector2(2.4, -11.6), "speed": 1.5, "members": [
+			{"kind": K.OLD_MAN}]},
+		# Three generations from the eywan house, held to the grandmother's pace.
+		{"trigger_z": -12.0, "from": Vector2(-4.9, -21.3), "step": Vector2(-1.8, -21.0), "speed": 1.9, "members": [
+			{"kind": K.OLD_WOMAN}, {"kind": K.MAN, "carrying": true}, {"kind": K.GIRL}, {"kind": K.WOMAN}]},
+		# A young couple running out of the tower across the alley.
+		{"trigger_z": -14.0, "from": Vector2(4.9, -19.2), "step": Vector2(2.2, -20.2), "speed": 4.1, "members": [
+			{"kind": K.WOMAN}, {"kind": K.MAN, "carrying": true}]},
+		# Grandfather and grandson from the last hut before the cart.
+		{"trigger_z": -21.0, "from": Vector2(-5.0, -30.35), "step": Vector2(-0.8, -31.0), "speed": 2.0, "members": [
+			{"kind": K.OLD_MAN}, {"kind": K.BOY}]},
+		# Stragglers stepping out of the dark scrub below the rocks on the right.
+		{"trigger_z": -30.0, "from": Vector2(4.3, -36.2), "step": Vector2(2.0, -39.0), "speed": 3.6, "members": [
+			{"kind": K.WOMAN, "carrying": true}, {"kind": K.MAN}, {"kind": K.BOY}]},
 	]
-	for p in paths:
+
+
+## Those who are not running: elders resting against the walls because they cannot
+## climb, and people lying in the lane, some tended by family. Kept to the alley's
+## edges, clear of the escape line. Lying figures are placed across the slope (head
+## toward or away from the wall), where the ground is level.
+const SV := StrandedVillager.Pose
+const STRANDED: Array[Dictionary] = [
+	# An old man by the tower wall, stick laid down beside him; he has stopped here.
+	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(-4.25, -5.7), "face": -90.0, "stick": true},
+	# A man face down across the lane's right edge, a woman on her knees reaching for him.
+	{"kind": K.MAN, "pose": SV.LIE_FRONT, "at": Vector2(4.4, -9.6), "face": 90.0, "breathing": false},
+	{"kind": K.WOMAN, "pose": SV.KNEEL_TEND, "at": Vector2(3.3, -8.85), "face": 0.0},
+	# A grandmother against the terrace wall, her granddaughter leaning on her shoulder.
+	{"kind": K.OLD_WOMAN, "pose": SV.SIT_WALL, "at": Vector2(-4.25, -15.25), "face": -90.0},
+	{"kind": K.GIRL, "pose": SV.SIT_WALL, "at": Vector2(-4.25, -14.6), "face": -90.0, "lean": 0.32},
+	# An old man under the tower on the right, head down.
+	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(4.2, -22.6), "face": 90.0, "lean": -0.12},
+	# A boy curled on the ground by the last hut; his mother bends over him.
+	{"kind": K.BOY, "pose": SV.LIE_SIDE, "at": Vector2(-2.6, -24.4), "face": 0.0},
+	{"kind": K.WOMAN, "pose": SV.KNEEL_TEND, "at": Vector2(-3.25, -23.65), "face": 0.0},
+	# A wounded man on his back past the cart, a woman sitting by him with her head bowed.
+	{"kind": K.MAN, "pose": SV.LIE_BACK, "at": Vector2(-2.45, -32.6), "face": -90.0},
+	{"kind": K.OLD_WOMAN, "pose": SV.SIT_HEELS, "at": Vector2(-3.4, -31.7), "face": 180.0},
+	# An old couple who got as far as the rocks below the pass, looking back at the village.
+	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(4.4, -41.3), "face": 180.0, "stick": true},
+	{"kind": K.OLD_WOMAN, "pose": SV.SIT_WALL, "at": Vector2(3.8, -41.1), "face": 180.0, "lean": -0.28},
+]
+
+
+func _build_stranded_villagers() -> void:
+	for i in range(STRANDED.size()):
+		var spec: Dictionary = STRANDED[i]
+		var at: Vector2 = spec["at"]
+		var sv := StrandedVillager.new()
+		sv.name = "Stranded%d" % i
+		sv.kind = spec["kind"]
+		sv.pose = spec["pose"]
+		sv.facing_deg = spec["face"]
+		sv.head_lean = spec.get("lean", 0.0)
+		sv.breathing = spec.get("breathing", true)
+		sv.with_stick = spec.get("stick", false)
+		sv.look_seed = 4100 + i * 13
+		sv.position = _flee_point(at.x, at.y)
+		villagers_root.add_child(sv)
+
+
+func _update_fleeing_villagers() -> void:
+	if avin == null:
+		return
+	var z: float = avin.global_position.z
+	var i: int = 0
+	while i < _flee_groups.size():
+		var trigger_z: float = _flee_groups[i]["trigger_z"]
+		if z < trigger_z - 12.0:
+			# Far behind Avîn (e.g. after loading a save): those neighbours already left.
+			_flee_groups.remove_at(i)
+		elif z <= trigger_z:
+			_spawn_flee_group(_flee_groups[i], i)
+			_flee_groups.remove_at(i)
+		else:
+			i += 1
+
+
+func _spawn_flee_group(group: Dictionary, group_index: int) -> void:
+	var members: Array = group["members"]
+	var from: Vector2 = group["from"]
+	var step: Vector2 = group["step"]
+	for m in range(members.size()):
+		var member: Dictionary = members[m]
+		# Spread side by side; the first member leads, the rest fall in behind.
+		var lane: float = (float(m) - float(members.size() - 1) * 0.5) * 0.55
+		var pts := PackedVector3Array()
+		pts.append(_flee_point(from.x, from.y + lane * 0.2)) # through the doorway, nearly single file
+		pts.append(_flee_point(step.x + lane, step.y))
+		for sk in FLEE_SKELETON:
+			if sk.y < step.y - 1.5:
+				# Squeeze into single file through the cart/tanûr gap.
+				var squeeze: float = 0.3 if (sk.y < -24.0 and sk.y > -33.0) else 1.0
+				pts.append(_flee_point(sk.x + lane * squeeze, sk.y))
 		var v := VILLAGER_SCENE.instantiate() as FleeingVillager
-		v.move_speed = p["speed"]
-		v.waypoints = p["pts"]
-		v.loop_run = true
+		v.kind = member["kind"]
+		v.carrying = member.get("carrying", false)
+		v.move_speed = group["speed"]
+		v.waypoints = pts
+		v.start_delay = float(m) * 0.45
+		v.look_seed = 1988 + group_index * 17 + m
 		villagers_root.add_child(v)
+
+
+## Ground height at (x, z), matching the terrain's raised flanks beyond the alley.
+func _flee_point(x: float, z: float) -> Vector3:
+	return Vector3(x, slope_y(z) + maxf(0.0, absf(x) - 4.8) * 0.34, z)
 
 
 func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, callback: Callable) -> void:
@@ -663,6 +821,7 @@ func _build_story_triggers() -> void:
 
 func _process(delta: float) -> void:
 	_env_time += delta
+	_update_fleeing_villagers()
 	# Gentle mountain wind swaying oaks, tufts & wildflowers
 	for i in range(_sway_nodes.size()):
 		var n: Node3D = _sway_nodes[i]

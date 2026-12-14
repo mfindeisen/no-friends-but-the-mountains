@@ -31,5 +31,10 @@ void fragment() {
 	float frac_part = banded - lo;
 	vec2 cell = floor(FRAGCOORD.xy / pixel_size);
 	float level = (frac_part > bayer4(cell) ? lo + 1.0 : lo) / steps;
-	COLOR = vec4(tint.rgb, level * max_alpha);
+	// In the faint tail, dots would start abruptly at a fixed strength and draw a
+	// visible vertical seam. Blend the tail into a smooth ramp that reaches zero, so
+	// the dither dissolves instead of stopping.
+	float tail = smoothstep(0.0, 0.45, a);
+	float alpha = mix(a, level, tail) * max_alpha * smoothstep(0.0, 0.12, a);
+	COLOR = vec4(tint.rgb, alpha);
 }

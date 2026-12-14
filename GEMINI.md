@@ -10,6 +10,7 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 * **Genre:** Story-driven, atmospheric 3D narrative adventure
 * **Engine:** Godot 4 (Forward+ / Vulkan renderer, GDScript)
 * **Language:** All in-game text, UI, dialogue, and code identifiers/comments must be in **English**, incorporating authentic **Kurdish (Kurmanji/Sorani)** cultural terms naturally where appropriate.
+* **Localization:** English is the source text and the message id. Translations live in `localization/<code>/strings.json` (`de` German, `ku` Kurmanji, `ckb` Sorani in Arabic script) and are loaded by the `Localization` autoload; players switch language in the main menu or in Settings. Labels/Buttons/RichTextLabels translate English text automatically, so only `%s` templates and joined fragments need `tr()`. After adding or changing any player-facing English string, run `python3 tools/extract_strings.py` and add the missing entries for every language.
 * **Setting:** Iraqi Kurdistan — terraced Zagros mountain villages and high limestone ridges during the **1988 Anfal campaign**.
 * **Core Design Pillar:** Atmosphere and human storytelling take precedence over complex mechanics. Keep interactions simple, grounded, and emotionally resonant.
 

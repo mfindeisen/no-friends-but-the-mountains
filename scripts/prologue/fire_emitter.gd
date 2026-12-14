@@ -1,8 +1,9 @@
 extends Node3D
 class_name FireEmitter
 
-## Modular burning roof / hearth emitter with flickering firelight,
-## rising warm-grey smoke, and drifting ember sparks.
+## Modular burning roof / hearth emitter with flickering firelight, pixel-art
+## flame tongues that taper as they rise, eroding warm-grey smoke puffs, and
+## drifting voxel ember sparks.
 
 @export var base_energy: float = 6.5
 @export var light_range: float = 16.0
@@ -49,34 +50,26 @@ func _build_flames() -> void:
 	proc.initial_velocity_min = 1.2 * fire_scale
 	proc.initial_velocity_max = 2.6 * fire_scale
 	proc.gravity = Vector3(0.4, 0.8, -0.3)
-	proc.scale_min = 0.45 * fire_scale
-	proc.scale_max = 1.1 * fire_scale
+	proc.scale_min = 0.55
+	proc.scale_max = 1.0
+	proc.scale_curve = OrganicFX.taper_curve(0.18)
 
+	# The sprite sheet carries the fire palette; the ramp only cools and dissolves it.
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.35, 0.78, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.8, 1.0])
 	grad.colors = PackedColorArray([
-		Color("#F2A93B", 0.95),
-		Color("#E85D22", 0.85),
-		Color("#7A1F1F", 0.45),
-		Color("#2A2B2E", 0.0),
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 0.86, 0.72, 0.95),
+		Color(0.78, 0.42, 0.32, 0.55),
+		Color(0.45, 0.18, 0.16, 0.0),
 	])
 	var grad_tex := GradientTexture1D.new()
 	grad_tex.gradient = grad
 	proc.color_ramp = grad_tex
 	particles.process_material = proc
 
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.28
-	mesh.height = 0.56
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mesh.material = mat
-	particles.draw_pass_1 = mesh
+	# Pixel-art flame tongues (16x16 sheet, nearest filtered, dithered fade).
+	particles.draw_pass_1 = OrganicFX.pixel_flame_mesh(1.15 * fire_scale)
 	add_child(particles)
 
 
@@ -131,25 +124,25 @@ func _build_smoke() -> void:
 	proc.initial_velocity_min = 1.1
 	proc.initial_velocity_max = 2.1
 	proc.gravity = Vector3(0.55, 0.2, -0.3)
-	proc.scale_min = 1.1 * fire_scale
-	proc.scale_max = 2.8 * fire_scale
+	proc.scale_min = 0.6 * fire_scale
+	proc.scale_max = 1.25 * fire_scale
+	proc.scale_curve = OrganicFX.billow_curve()
 
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.25, 0.8, 1.0])
 	grad.colors = PackedColorArray([
-		Color("#4A3B32", 0.0),
-		Color("#2A2B2E", 0.42),
-		Color("#22252C", 0.28),
-		Color("#161B26", 0.0),
+		Color("#5A463A", 0.0),
+		Color("#3A3634", 0.78),
+		Color("#2A2B2E", 0.62),
+		Color("#1C2029", 0.0),
 	])
 	var grad_tex := GradientTexture1D.new()
 	grad_tex.gradient = grad
 	proc.color_ramp = grad_tex
-	OrganicFX.randomize_puff_rotation(proc)
 	particles.process_material = proc
 
-	# Soft camera-facing puffs instead of sphere meshes (no visible round silhouettes).
-	particles.draw_pass_1 = OrganicFX.soft_puff_mesh(1.6)
+	# Pixel-art smoke puffs (four 16x16 variants) that erode from the rim as they thin.
+	particles.draw_pass_1 = OrganicFX.soft_puff_mesh(1.8)
 	add_child(particles)
 
 

@@ -4,6 +4,8 @@ class_name CameraRig
 ## Elevated 3/4 cinematic camera (FOV ~38 deg) with smooth damped follow
 ## and optional sweeping upward cinematic pan at the mountain pass.
 
+const OUTLINE_SHADER: Shader = preload("res://assets/shaders/pixel_outline.gdshader")
+
 @export var target_path: NodePath
 @export var follow_offset: Vector3 = Vector3(8.5, 10.5, 11.5)
 @export var look_offset: Vector3 = Vector3(0.0, 1.15, -2.0)
@@ -19,12 +21,31 @@ var _current_look: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	_build_outline_pass()
 	if target_path != NodePath():
 		_target = get_node_or_null(target_path) as Node3D
 	if _target != null:
 		global_position = _target.global_position + follow_offset
 		_current_look = _target.global_position + look_offset
 		camera.look_at(_current_look, Vector3.UP)
+
+
+## Full-screen ink outline (assets/shaders/pixel_outline.gdshader) so the 3D houses
+## and figures share the hand-drawn edge of the pixel UI. The quad sits just in
+## front of the camera; the shader places it over the whole screen itself.
+func _build_outline_pass() -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = OUTLINE_SHADER
+	quad.material = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "PixelOutlinePass"
+	mi.mesh = quad
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 16384.0
+	mi.position = Vector3(0.0, 0.0, -1.0)
+	camera.add_child(mi)
 
 
 func set_target(node: Node3D) -> void:

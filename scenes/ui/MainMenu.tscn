@@ -11,7 +11,7 @@
 shader = ExtResource("5_scrim")
 shader_parameter/tint = Color(0.07, 0.05, 0.09, 1)
 shader_parameter/max_alpha = 0.84
-shader_parameter/reach = 0.55
+shader_parameter/reach = 0.62
 shader_parameter/pixel_size = 3.0
 shader_parameter/steps = 5.0
 
@@ -104,7 +104,7 @@ theme_override_constants/shadow_offset_x = 0
 theme_override_constants/shadow_offset_y = 4
 theme_override_constants/outline_size = 8
 theme_override_constants/line_spacing = -10
-theme_override_font_sizes/font_size = 66
+theme_override_font_sizes/font_size = 72
 text = "No Friends
 but the Mountains"
 
@@ -137,7 +137,7 @@ alignment = 0
 [node name="ContinueInfo" type="Label" parent="LeftMargin/VBox/Buttons"]
 visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.705882, 0.65098, 0.611765, 0.9)
+theme_override_colors/font_color = Color(0.768627, 0.745098, 0.698039, 1)
 theme_override_styles/normal = SubResource("StyleBoxEmpty_indent")
 text = "Act I · The Trail to the Şikeft"
 
@@ -180,6 +180,13 @@ layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"MenuItem"
 text = "Settings"
+alignment = 0
+
+[node name="BtnLanguage" type="Button" parent="LeftMargin/VBox/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"MenuItem"
+text = "Language  ‹ English ›"
 alignment = 0
 
 [node name="BtnQuit" type="Button" parent="LeftMargin/VBox/Buttons"]

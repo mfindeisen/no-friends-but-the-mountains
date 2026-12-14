@@ -41,7 +41,7 @@ layout_mode = 2
 [node name="TitleLabel" type="Label" parent="Center/Panel/VBox/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 33
+theme_override_font_sizes/font_size = 36
 text = "Paused"
 
 [node name="CloseButton" type="Button" parent="Center/Panel/VBox/HeaderRow"]
@@ -198,4 +198,9 @@ alignment = 0
 [node name="BtnTextSpeed" type="Button" parent="Center/Panel/VBox/Columns/SettingsCol"]
 layout_mode = 2
 text = "Dialogue Speed:  Normal"
+alignment = 0
+
+[node name="BtnLanguage" type="Button" parent="Center/Panel/VBox/Columns/SettingsCol"]
+layout_mode = 2
+text = "Language  ‹ English ›"
 alignment = 0
