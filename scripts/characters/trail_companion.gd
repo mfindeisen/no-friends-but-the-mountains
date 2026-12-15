@@ -14,7 +14,7 @@ enum State { IDLE, ESCORT, WALK }
 
 ## Where the companion walks in Avîn's facing frame (-Z ahead, +X to her right): at
 ## her left, a hand's breadth behind, so their arms cross behind their backs.
-const ESCORT_OFFSET := Vector3(-0.46, 0.0, 0.05)
+const ESCORT_OFFSET := Vector3(-0.37, 0.0, 0.04)
 ## How long it takes to fall in at Avîn's side.
 const JOIN_TIME: float = 0.8
 
@@ -64,6 +64,14 @@ func setup(kind: VillagerLook.Kind, colors: Dictionary, body_scale: float, stoop
 
 func get_animator() -> HumanoidAnimator:
 	return _anim
+
+
+func set_crouched(crouched: bool, instant: bool = false) -> void:
+	if _anim != null:
+		if instant:
+			_anim.snap_crouch(crouched)
+		else:
+			_anim.crouched = crouched
 
 
 func get_yaw() -> float:
@@ -188,6 +196,8 @@ func _physics_process(delta: float) -> void:
 			var avin_anim: HumanoidAnimator = avin.get_animator()
 			if avin_anim != null:
 				_anim.set_gait_phase(avin_anim.get_gait_phase())
+				_anim.slope_grade = avin_anim.slope_grade
+			_anim.catching_breath = avin.is_escort_pausing()
 			_anim.update_locomotion(delta, avin_speed, false)
 		State.WALK:
 			var speed: float = 0.0

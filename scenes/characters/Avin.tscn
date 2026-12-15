@@ -10,7 +10,7 @@ radius = 0.34
 height = 1.68
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_interact"]
-radius = 2.35
+radius = 0.28
 
 [node name="Avin" type="CharacterBody3D"]
 collision_layer = 2

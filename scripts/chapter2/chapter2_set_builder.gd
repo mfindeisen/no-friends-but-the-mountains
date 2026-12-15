@@ -5,7 +5,6 @@ class_name Chapter2SetBuilder
 ## cairns, Zagros cliffs, gorge mist, and the şikeft cave sanctuary with cutaway shader.
 
 const CAVE_SCENE: PackedScene = preload("res://assets/models/zagros_sikeft_cave.glb")
-const CAIRN_SCENE: PackedScene = preload("res://assets/models/shepherd_cairn_marker.glb")
 const HEARTH_SCENE: PackedScene = preload("res://assets/models/cave_hearth_blankets.glb")
 const WINDBREAK_SCENE: PackedScene = preload("res://assets/models/sikeft_shepherd_windbreak.glb")
 const CUTAWAY_SHADER: Shader = preload("res://assets/shaders/occlusion_cutaway.gdshader")
@@ -40,8 +39,8 @@ static func _build_trail_terrain(ctrl: Chapter2Controller) -> void:
 	var x_max: float = 28.0
 	var z_min: float = -72.0
 	var z_max: float = 16.0
-	var cols: int = 38
-	var rows: int = 56
+	var cols: int = 72
+	var rows: int = 108
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []
@@ -164,18 +163,81 @@ static func _build_goat_trail_environment(ctrl: Chapter2Controller) -> void:
 		ctrl.env_root.add_child(slab)
 		z -= rng.randf_range(1.45, 2.05)
 
-	# Traditional Kurdish shepherd trail cairns (kevirê rê) marking the switchbacks in the mist!
-	for cz in [2.5, -14.0, -28.0, -41.5, -51.5]:
+	# Traditional Kurdish shepherd trail cairns (kevirê rê): angular, fractured Zagros
+	# limestone slabs stacked in varied formations (matching the surrounding rock strata).
+	var cairn_z_list: Array[float] = [2.5, -14.0, -28.0, -41.5, -51.5]
+	for idx in range(cairn_z_list.size()):
+		var cz: float = cairn_z_list[idx]
 		var side: float = -2.45 if int(absf(cz)) % 2 == 0 else 2.45
 		var cpos := Vector3(Chapter2Controller.trail_center_x(cz) + side, Chapter2Controller.trail_y(cz), cz)
-		ctrl._place_prop(CAIRN_SCENE, cpos, randf_range(-40.0, 40.0), Vector3(1.05, 1.05, 1.05))
+		var with_wool: bool = is_equal_approx(cz, -41.5)
+		_build_limestone_cairn(ctrl, cpos, idx, with_wool)
 
-	# The rock step: a low ledge of flat limestone across the trail, just above where the
-	# pair stops (STEP_Z). Sunk into the slope so Avîn walks over it, not into it.
+	# The rock step: a steep, knee-high two-tier limestone ledge across the trail at
+	# STEP_Z - 1.15. The main upper slabs sit flush with the raised trail_y() shelf (+0.54 m),
+	# with lower foothold stones along the front lip AND a solid GROUND collider flush with
+	# step_top_y so Avîn never sinks into the slabs when standing on them.
+	var step_rng := RandomNumberGenerator.new()
+	step_rng.seed = 19883
+	var step_thickness: float = 0.72
+	var step_z: float = Chapter2Controller.STEP_Z - 1.15
+	var step_cx: float = Chapter2Controller.trail_center_x(step_z)
+	var step_top_y: float = Chapter2Controller.trail_y(step_z)
 	for i in range(3):
-		var lz: float = Chapter2Controller.STEP_Z - 1.1 - float(i % 2) * 0.25
-		var lx: float = Chapter2Controller.trail_center_x(lz) - 1.7 + float(i) * 1.7
-		ctrl._place_prop(ROCK_SCENE, Vector3(lx, Chapter2Controller.trail_y(lz) - 0.22, lz), 15.0 + float(i) * 55.0, Vector3(1.25, 0.32, 0.85))
+		var lz: float = step_z - float(i % 2) * 0.10
+		var lx: float = Chapter2Controller.trail_center_x(lz) - 1.70 + float(i) * 1.70
+		var slab := MeshInstance3D.new()
+		slab.name = "RockStepSlab%d" % i
+		slab.mesh = OrganicFX.flagstone_mesh(step_rng, Vector2(2.35, 1.55), step_thickness)
+		slab.material_override = stone_mat
+		slab.position = Vector3(lx, step_top_y - step_thickness * 0.5, lz)
+		slab.rotation_degrees = Vector3(0.0, step_rng.randf_range(-10.0, 10.0), 0.0)
+		ctrl.env_root.add_child(slab)
+	# Lower front foothold stones tucked against the front vertical face of the hurdle.
+	var lip_thickness: float = 0.34
+	var lip_z: float = Chapter2Controller.STEP_Z - 0.52
+	var lip_y: float = Chapter2Controller.trail_y(lip_z)
+	for i in range(2):
+		var lx: float = Chapter2Controller.trail_center_x(lip_z) - 0.85 + float(i) * 1.70
+		var lip := MeshInstance3D.new()
+		lip.name = "RockStepLip%d" % i
+		lip.mesh = OrganicFX.flagstone_mesh(step_rng, Vector2(1.55, 0.78), lip_thickness)
+		lip.material_override = stone_mat
+		lip.position = Vector3(lx, lip_y - lip_thickness * 0.5, lip_z)
+		lip.rotation_degrees = Vector3(0.0, step_rng.randf_range(-14.0, 14.0), 0.0)
+		ctrl.env_root.add_child(lip)
+	# Dedicated walkable GROUND collider flush with step_top_y (plus gentle back slope)
+	# so Avîn's CharacterBody3D stands solidly on the slabs instead of sinking to the coarse terrain mesh.
+	var step_body := StaticBody3D.new()
+	step_body.name = "RockStepWalkCollider"
+	step_body.collision_layer = CollisionLayers.GROUND
+	step_body.collision_mask = CollisionLayers.NONE
+	var top_cs := CollisionShape3D.new()
+	var top_box := BoxShape3D.new()
+	top_box.size = Vector3(5.8, 0.36, 1.35)
+	top_cs.shape = top_box
+	top_cs.position = Vector3(step_cx, step_top_y - 0.18, step_z)
+	step_body.add_child(top_cs)
+	var back_z0: float = step_z - 0.55
+	var back_z1: float = Chapter2Controller.STEP_Z - 2.35
+	var back_y0: float = step_top_y
+	var back_y1: float = Chapter2Controller.trail_y(back_z1)
+	var back_dz: float = back_z1 - back_z0
+	var back_dy: float = back_y1 - back_y0
+	var back_len: float = sqrt(back_dz * back_dz + back_dy * back_dy)
+	var back_cs := CollisionShape3D.new()
+	var back_box := BoxShape3D.new()
+	back_box.size = Vector3(5.8, 0.30, back_len + 0.15)
+	back_cs.shape = back_box
+	back_cs.position = Vector3(Chapter2Controller.trail_center_x((back_z0 + back_z1) * 0.5), (back_y0 + back_y1) * 0.5 - 0.15, (back_z0 + back_z1) * 0.5)
+	back_cs.rotation.x = atan2(back_dy, -back_dz)
+	step_body.add_child(back_cs)
+	ctrl.env_root.add_child(step_body)
+	# Framing rock outcrops at the outer edges of the step (outside the walkable center).
+	for side in [-1.0, 1.0]:
+		var ez: float = step_z
+		var ex: float = Chapter2Controller.trail_center_x(ez) + side * 3.1
+		ctrl._place_prop(ROCK_SCENE, Vector3(ex, Chapter2Controller.trail_y(ez) - 0.38, ez), side * 35.0, Vector3(0.85, 0.58, 0.85))
 
 	# Weathered limestone rock outcrops, windswept berû oaks, wild pistachio, ledge juniper & deadwood flanking the trail
 	for i in range(13):
@@ -241,6 +303,120 @@ static func _build_goat_trail_environment(ctrl: Chapter2Controller) -> void:
 	var mm := OrganicFX.soft_puff_mesh(1.6)
 	mist.draw_pass_1 = mm
 	ctrl.env_root.add_child(mist)
+
+
+## Builds an angular, fractured Zagros limestone shepherd's cairn (kevirê rê) matching
+## the trail's sedimentary rock slabs, with 3 distinct stacked variations + optional red wool.
+static func _build_limestone_cairn(ctrl: ChapterBase, pos: Vector3, variant_idx: int, with_red_wool: bool) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ShepherdCairn%d" % variant_idx
+	root.position = pos
+	ctrl.env_root.add_child(root)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4100 + variant_idx * 97
+	var variant: int = variant_idx % 3
+
+	var tones: Array[Color] = [Color("#D4CBB9"), Color("#C3B8A5"), Color("#CBB99B"), Color("#B5A894")]
+	var mats: Array[StandardMaterial3D] = []
+	for t in tones:
+		var m := StandardMaterial3D.new()
+		m.resource_name = "Mat_LimestoneCairn"
+		m.albedo_color = t
+		m.roughness = 0.96
+		mats.append(m)
+
+	# Stack profiles: [width, depth, thickness] from base upward — angular flat sedimentary slabs.
+	var layers: Array[Vector3]
+	if variant == 0:
+		# Tall balanced shepherd stack (5 slabs)
+		layers = [
+			Vector3(0.88, 0.72, 0.20),
+			Vector3(0.68, 0.56, 0.16),
+			Vector3(0.52, 0.44, 0.14),
+			Vector3(0.38, 0.32, 0.12),
+			Vector3(0.24, 0.20, 0.10),
+		]
+	elif variant == 1:
+		# Broad, squat weathered cairn with tilted flat capstone (4 slabs)
+		layers = [
+			Vector3(1.02, 0.82, 0.22),
+			Vector3(0.78, 0.66, 0.17),
+			Vector3(0.54, 0.48, 0.15),
+			Vector3(0.36, 0.28, 0.11),
+		]
+	else:
+		# Narrow, slightly off-kilter 6-plate limestone column
+		layers = [
+			Vector3(0.76, 0.64, 0.18),
+			Vector3(0.62, 0.52, 0.14),
+			Vector3(0.50, 0.44, 0.13),
+			Vector3(0.42, 0.34, 0.12),
+			Vector3(0.32, 0.26, 0.10),
+			Vector3(0.20, 0.17, 0.09),
+		]
+
+	var y_cursor: float = -0.02
+	for i in range(layers.size()):
+		var dims: Vector3 = layers[i]
+		var slab := MeshInstance3D.new()
+		slab.mesh = OrganicFX.flagstone_mesh(rng, Vector2(dims.x, dims.y), dims.z)
+		slab.material_override = mats[(variant_idx + i) % mats.size()]
+		var off_x: float = rng.randf_range(-0.045, 0.045) if i > 0 else 0.0
+		var off_z: float = rng.randf_range(-0.045, 0.045) if i > 0 else 0.0
+		slab.position = Vector3(off_x, y_cursor + dims.z * 0.5, off_z)
+		slab.rotation_degrees = Vector3(
+			rng.randf_range(-4.5, 4.5),
+			rng.randf_range(0.0, 360.0),
+			rng.randf_range(-4.5, 4.5)
+		)
+		root.add_child(slab)
+		y_cursor += dims.z * 0.86
+
+	# Loose angular base scree stones around the cairn foot
+	var scree_count: int = 2 + (variant_idx % 2)
+	for s_i in range(scree_count):
+		var ang: float = (TAU / float(scree_count)) * float(s_i) + rng.randf_range(-0.4, 0.4)
+		var rad: float = rng.randf_range(0.42, 0.62)
+		var chip := MeshInstance3D.new()
+		var th: float = rng.randf_range(0.08, 0.13)
+		chip.mesh = OrganicFX.flagstone_mesh(rng, Vector2(rng.randf_range(0.22, 0.36), rng.randf_range(0.18, 0.30)), th)
+		chip.material_override = mats[rng.randi() % mats.size()]
+		chip.position = Vector3(cos(ang) * rad, th * 0.4, sin(ang) * rad)
+		chip.rotation_degrees = Vector3(rng.randf_range(-14.0, 14.0), rng.randf_range(0.0, 360.0), rng.randf_range(-14.0, 14.0))
+		root.add_child(chip)
+
+	# Father's memory cairn: a dry oak stick wedged under the upper stone with a knotted red wool strip.
+	if with_red_wool:
+		var stick := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.012
+		cyl.bottom_radius = 0.016
+		cyl.height = 0.44
+		stick.mesh = cyl
+		var wood_mat := StandardMaterial3D.new()
+		wood_mat.resource_name = "Mat_WoodCairnTwig"
+		wood_mat.albedo_color = Color("#594738")
+		wood_mat.roughness = 0.95
+		stick.material_override = wood_mat
+		stick.position = Vector3(0.10, y_cursor - 0.10, 0.04)
+		stick.rotation_degrees = Vector3(12.0, 0.0, -24.0)
+		root.add_child(stick)
+
+		var wool := MeshInstance3D.new()
+		var wbox := BoxMesh.new()
+		wbox.size = Vector3(0.14, 0.055, 0.025)
+		wool.mesh = wbox
+		var wool_mat := StandardMaterial3D.new()
+		wool_mat.resource_name = "Mat_WoolRedRag"
+		wool_mat.albedo_color = Color("#942828")
+		wool_mat.roughness = 0.94
+		wool.material_override = wool_mat
+		wool.position = Vector3(0.20, y_cursor + 0.04, 0.06)
+		wool.rotation_degrees = Vector3(6.0, 22.0, -18.0)
+		root.add_child(wool)
+
+	return root
 
 
 ## Box blockers following the windbreak's arc (radius 2.6 m, 200°–340° in Blender = valley side in Godot).

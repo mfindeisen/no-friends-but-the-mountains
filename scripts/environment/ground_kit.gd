@@ -155,12 +155,15 @@ static func terrain_material(opts: Dictionary = {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN_SHADER
 	m.set_shader_parameter("detail_tex", GROUND_DETAIL)
+	m.set_shader_parameter("rock_detail_tex", ROCK_TEX)
 	m.set_shader_parameter("macro_noise", tex)
 	m.set_shader_parameter("texel_m", float(opts.get("texel_m", 0.125)))
 	m.set_shader_parameter("macro_size", float(opts.get("macro_size", 16.0)))
 	m.set_shader_parameter("grass_color", opts.get("grass_color", Color(0.36, 0.42, 0.27)))
 	m.set_shader_parameter("grass_amount", float(opts.get("grass_amount", 0.0)))
 	m.set_shader_parameter("patch_amount", float(opts.get("patch_amount", 1.0)))
+	m.set_shader_parameter("rock_slope_color", opts.get("rock_slope_color", Color("#ADA393")))
+	m.set_shader_parameter("rock_slope_amount", float(opts.get("rock_slope_amount", 0.72)))
 	if opts.has("dark_mul"):
 		m.set_shader_parameter("dark_mul", opts["dark_mul"])
 	if opts.has("light_mul"):

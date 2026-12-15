@@ -76,6 +76,7 @@ var _cave_cut_strength: float = 0.0
 
 var _searchlight_warned: bool = false
 var _entered_cave: bool = false
+var _rock_step_sealed: bool = false
 var _default_cam_offset := Vector3(8.2, 9.8, 11.2)
 var _cave_cam_offset := Vector3(3.8, 4.3, 8.6)
 
@@ -98,6 +99,7 @@ func _ready() -> void:
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	GameState.cira_covered_changed.connect(_on_cira_covered_changed)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
+	chapter_transition.continue_requested.connect(_on_continue_to_chapter3)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
 	AudioManager.start_chapter2_ambience()
@@ -131,6 +133,8 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	var z: float = avin.global_position.z
 	if z < STEP_Z - 1.2:
 		GameState.helped_daye_trail = true
+	if GameState.helped_daye_trail:
+		_seal_rock_step_behind()
 	if GameState.cave_fire_lit or GameState.daye_in_cave or z < -53.8:
 		_seat_daye_in_cave()
 	else:
@@ -151,13 +155,21 @@ static func trail_center_x(z: float) -> float:
 	return sin(z * 0.115) * 3.1
 
 
-## Climbing Zagros limestone trail height profile, leveling out cleanly inside the şikeft cave (z <= -54).
+## Climbing Zagros limestone trail height profile, with a raised limestone rock step
+## around STEP_Z - 1.2 and leveling out cleanly inside the şikeft cave (z <= -54).
 static func trail_y(z: float) -> float:
+	var base: float
 	if z >= 6.0:
-		return 0.0
-	if z <= -54.0:
-		return (6.0 - (-54.0)) * 0.16
-	return (6.0 - z) * 0.16
+		base = 0.0
+	elif z <= -54.0:
+		base = (6.0 - (-54.0)) * 0.16
+	else:
+		base = (6.0 - z) * 0.16
+	# Raised knee-high limestone hurdle across the trail just above STEP_Z so Avîn & Dayê
+	# must genuinely climb up onto the stones instead of walking through them.
+	var step_rise: float = smoothstep(STEP_Z - 0.30, STEP_Z - 0.85, z)
+	var step_fall: float = 1.0 - smoothstep(STEP_Z - 1.60, STEP_Z - 2.35, z)
+	return base + 0.54 * step_rise * step_fall
 
 
 func _update_cave_cutaway(delta: float) -> void:
@@ -212,13 +224,16 @@ func _build_npcs_and_interactables() -> void:
 	_rostem.ground_at = _trail_point
 	npcs_root.add_child(_rostem)
 	_rostem.setup(VillagerLook.Kind.OLD_MAN, ROSTEM_COLORS, 1.0, 0.0, false)
+	var rostem_visual: Node3D = _rostem.get_node_or_null("Visual") as Node3D
+	if rostem_visual != null:
+		rostem_visual.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.44, -0.18)))
 	var rostem_post: Vector3 = _rostem_post()
-	_rostem_scout_zone = _add_interact_zone("RostemScoutZone", rostem_post + Vector3(0.9, 0.9, 0.4), 2.5, "Whisper with Mam Rostem", false, _on_rostem_scout)
+	_rostem_scout_zone = _add_interact_zone("RostemScoutZone", rostem_post + Vector3(0.9, 0.9, 0.4), 1.05, "Whisper with Mam Rostem", false, _on_rostem_scout)
 	_rostem_scout_zone.available = false
 
 	# 3. Optional ancient shepherd's cairn (kevirê rê) reflection at z = -41.5
 	var cairn_pos := Vector3(trail_center_x(-41.5) + 2.2, trail_y(-41.5), -41.5)
-	_cairn_zone = _add_interact_zone("CairnZone", cairn_pos + Vector3(-0.7, 0.7, 0.0), 2.5, "Examine the shepherd's cairn (kevirê rê)", true, _on_examine_cairn)
+	_cairn_zone = _add_interact_zone("CairnZone", cairn_pos + Vector3(-0.7, 0.7, 0.0), 0.95, "Examine the shepherd's cairn (kevirê rê)", true, _on_examine_cairn)
 
 	# 4. Inside the Şikeft Cave: Xaltîka Şîrîn, Bapîr Hesen, and (once hearth is lit) Dayê & Mam Rostem!
 	var cave_y: float = trail_y(-58.8)
@@ -257,17 +272,17 @@ func _build_npcs_and_interactables() -> void:
 	_azad_node = family.get_node_or_null("Azad") as Node3D
 
 	# Quiet moments by the fire once it is lit: Xaltîka Şîrîn, and Dapîr Gulê with the children.
-	_sirin_cave_zone = _add_interact_zone("SirinCaveZone", Vector3(2.05, cave_y + 0.9, -58.9), 1.6, "Sit with Xaltîka Şîrîn", false, _on_sit_with_sirin)
+	_sirin_cave_zone = _add_interact_zone("SirinCaveZone", Vector3(2.05, cave_y + 0.9, -58.9), 0.90, "Sit with Xaltîka Şîrîn", false, _on_sit_with_sirin)
 	_sirin_cave_zone.available = false
-	_gule_cave_zone = _add_interact_zone("GuleCaveZone", GULE_CAVE_POS + Vector3(0.75, 0.9, -0.2), 1.5, "Sit with Dapîr Gulê and the children", false, _on_sit_with_gule)
+	_gule_cave_zone = _add_interact_zone("GuleCaveZone", GULE_CAVE_POS + Vector3(0.75, 0.9, -0.2), 0.90, "Sit with Dapîr Gulê and the children", false, _on_sit_with_gule)
 	_gule_cave_zone.available = false
-	_azad_zone = _add_interact_zone("AzadZone", AZAD_CAVE_POS + Vector3(0.35, 0.5, 0.15), 1.2, "Lay Dayê's kelîm over Azad", false, _on_tend_azad)
+	_azad_zone = _add_interact_zone("AzadZone", AZAD_CAVE_POS + Vector3(0.35, 0.5, 0.15), 0.75, "Lay Dayê's kelîm over Azad", false, _on_tend_azad)
 	_azad_zone.available = false
 
 	# Cave hearth interaction to set down the çira & light the hidden fire
-	_cave_hearth_zone = _add_interact_zone("CaveHearthZone", Vector3(0.0, cave_y + 0.7, -58.6), 2.5, "Light the sheltered cave hearth", true, _on_light_cave_hearth)
+	_cave_hearth_zone = _add_interact_zone("CaveHearthZone", Vector3(0.0, cave_y + 0.7, -58.6), 1.0, "Light the sheltered cave hearth", true, _on_light_cave_hearth)
 	# Final Act I council interaction with Mam Rostem (activates once the cave hearth is lit!)
-	_rostem_cave_zone = _add_interact_zone("CaveCouncilZone", Vector3(-1.1, cave_y + 0.9, -59.6), 2.6, "Join the cave council", false, _on_cave_council)
+	_rostem_cave_zone = _add_interact_zone("CaveCouncilZone", Vector3(-1.1, cave_y + 0.9, -59.6), 1.05, "Join the cave council", false, _on_cave_council)
 	_rostem_cave_zone.available = false
 
 
@@ -317,22 +332,22 @@ func _seated_figure(node_name: String, kind: VillagerLook.Kind, colors: Dictiona
 	return f
 
 
-func _add_trail_trigger(tname: String, z_pos: float, callback: Callable) -> void:
+func _add_trail_trigger(tname: String, z_pos: float, callback: Callable, depth: float = 2.2) -> void:
 	_add_player_trigger(
 		tname,
 		Vector3(trail_center_x(z_pos), trail_y(z_pos) + 1.5, z_pos),
-		Vector3(9.0, 4.0, 2.2),
+		Vector3(9.0, 4.0, depth),
 		callback,
 		interactables_root
 	)
 
 
 func _build_trail_triggers() -> void:
-	# The rock step: the pair stops below it; Dayê rests, then Avîn helps her up.
-	_add_trail_trigger("RockStepTrigger", STEP_Z, func() -> void:
+	# The rock step: fires only once Avîn stands directly in front of the stone lip.
+	_add_trail_trigger("RockStepTrigger", STEP_Z - 0.35, func() -> void:
 		if not GameState.helped_daye_trail and _daye != null and _daye.state == TrailCompanion.State.ESCORT:
 			_begin_daye_step()
-	)
+	, 0.45)
 	_add_trail_trigger("HelicopterSwellTrigger", -25.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.75, false)
 		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors over the gorge—cover the flame, Avîn! (F)", 6.0)
@@ -415,27 +430,122 @@ func _help_daye_up_the_step() -> void:
 
 
 func _climb_past_step() -> void:
-	var z: float = avin.global_position.z - 2.2
-	var target := Vector3(trail_center_x(z), trail_y(z), z)
-	avin.start_cinematic_walk(target, 1.1)
+	var base_z: float = avin.global_position.z
+	var slab_z: float = STEP_Z - 1.15 if absf(base_z - STEP_Z) < 2.2 else base_z - 1.05
+	var past_z: float = slab_z - 1.15
+
+	# Phase 1: Avîn steps up onto the limestone slab first while Dayê waits at its foot.
+	var daye_foot_pos: Vector3 = _daye.global_position if _daye != null else avin.global_position
+	if _daye != null:
+		_daye.stop_escort()
+		_daye.face_toward(Vector3(trail_center_x(slab_z), trail_y(slab_z), slab_z))
+
+	var avin_start_pos: Vector3 = avin.global_position
+	var avin_slab_pos := Vector3(trail_center_x(slab_z) + 0.18, trail_y(slab_z), slab_z)
+	avin.play_interaction("step_up", avin_slab_pos, false, true)
+	AudioManager.play_footstep(0.15)
+	var avin_tw := create_tween()
+	avin_tw.tween_method(func(u: float) -> void:
+		if not is_instance_valid(avin):
+			return
+		var p: Vector3 = avin_start_pos.lerp(avin_slab_pos, u)
+		p.y = trail_y(p.z) + sin(u * PI) * 0.12
+		avin.velocity = Vector3.ZERO
+		avin.global_position = p
+	, 0.0, 1.0, 2.25).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await avin_tw.finished
+	if not is_inside_tree():
+		return
+	AudioManager.play_footstep(0.08)
+	if not await _wait_sec(0.75):
+		return
+
+	# Phase 2: Avîn turns back down the step, reaches out slowly, and pulls Dayê up inch by inch.
+	if _daye != null:
+		var daye_slab_pos := Vector3(trail_center_x(slab_z) - 0.19, trail_y(slab_z), slab_z + 0.04)
+		avin.play_interaction("pull_up_step", daye_foot_pos, false, true)
+		if not await _wait_sec(1.15):
+			return
+		_daye.face_toward(avin.global_position)
+		_daye.play_action("climb_step_supported")
+		AudioManager.play_foley("cloth")
+		AudioManager.play_footstep(0.12)
+		var start_p: Vector3 = _daye.global_position
+		var mid_step_played: Array[bool] = [false]
+		var climb_tw := create_tween()
+		climb_tw.tween_method(func(u: float) -> void:
+			if not is_instance_valid(_daye):
+				return
+			var p: Vector3 = start_p.lerp(daye_slab_pos, u)
+			p.y += sin(u * PI) * 0.14
+			_daye.global_position = p
+			if u >= 0.52 and not mid_step_played[0]:
+				mid_step_played[0] = true
+				AudioManager.play_footstep(0.10)
+		, 0.0, 1.0, 4.40).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+		await climb_tw.finished
+		if not is_inside_tree():
+			return
+		AudioManager.play_footstep(0.08)
+		if not await _wait_sec(0.55):
+			return
+		# Smoothly turn both Avîn and Dayê back to face uphill BEFORE re-linking arms,
+		# so start_escort() never swings Dayê 180° around Avîn's body.
+		var uphill_pos := Vector3(trail_center_x(past_z), trail_y(past_z), past_z)
+		var uphill_yaw: float = atan2(-(uphill_pos.x - avin.global_position.x), -(uphill_pos.z - avin.global_position.z))
+		var start_yaw: float = avin.visual_root.rotation.y
+		_daye.face_toward(uphill_pos)
+		var turn_tw := create_tween()
+		turn_tw.tween_method(func(u: float) -> void:
+			if is_instance_valid(avin):
+				avin.visual_root.rotation.y = lerp_angle(start_yaw, uphill_yaw, u)
+		, 0.0, 1.0, 0.70).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		await turn_tw.finished
+		if not is_inside_tree():
+			return
+		_daye.start_escort(true)
+		if not await _wait_sec(0.85):
+			return
+
+	# Phase 3: Arm in arm again, they step slowly off the far side of the slab onto the upper trail.
+	var target := Vector3(trail_center_x(past_z), trail_y(past_z), past_z)
+	avin.start_cinematic_walk(target, 0.55)
 	var waited: float = 0.0
-	while waited < 4.0:
+	while waited < 8.0:
+		if not is_inside_tree():
+			return
 		var flat := Vector2(avin.global_position.x - target.x, avin.global_position.z - target.z)
-		if flat.length() < 0.3:
+		if flat.length() < 0.32:
 			break
 		await get_tree().physics_frame
 		waited += get_physics_process_delta_time()
 	avin.stop_cinematic_walk()
+	_seal_rock_step_behind()
 	GameState.helped_daye_trail = true
 	GameState.is_transitioning = false
 	GameState.set_objective("Continue uphill toward Mam Rostem and the şikeft.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
+## One-way barrier across the rock step once Avîn and Dayê have climbed above it,
+## so they cannot walk back down over the slab.
+func _seal_rock_step_behind() -> void:
+	if _rock_step_sealed:
+		return
+	_rock_step_sealed = true
+	var barrier_z: float = STEP_Z - 1.45
+	_add_boundary_wall(
+		"RockStepBackBarrier",
+		Vector3(trail_center_x(barrier_z), trail_y(barrier_z) + 2.5, barrier_z),
+		Vector3(9.0, 8.0, 0.8)
+	)
+
+
 ## In the şikeft Dayê lets go of Avîn's arm, walks to her bedding and sits down; at the
 ## low point of the crouch the walking rig gives way to her own seated model.
 func _daye_sits_down() -> void:
 	GameState.daye_in_cave = true
+	GameState.update_chapter2_movement_weight()
 	_daye.stop_escort()
 	var cave_y: float = trail_y(-58.0)
 	var spot := Vector3(DAYE_SIT_SPOT.x, cave_y, DAYE_SIT_SPOT.z)
@@ -455,6 +565,7 @@ func _daye_sits_down() -> void:
 
 func _seat_daye_in_cave() -> void:
 	GameState.daye_in_cave = true
+	GameState.update_chapter2_movement_weight()
 	if _daye != null:
 		_daye.stop_escort()
 		_daye.visible = false
@@ -766,6 +877,10 @@ func _on_dialogue_finished(node_id: String) -> void:
 			GameState.set_objective("Speak with Mam Rostem and Dayê around the cave hearth.")
 		"council_border_pass", "council_wait_neighbors":
 			chapter_transition.play_chapter2_ending(GameState.chapter2_choice)
+
+
+func _on_continue_to_chapter3() -> void:
+	SceneFader.change_scene("res://scenes/chapter3/Chapter3.tscn")
 
 
 func _on_resume_explore() -> void:

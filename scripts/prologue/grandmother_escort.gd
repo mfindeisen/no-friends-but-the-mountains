@@ -26,7 +26,7 @@ const GIRL_SEED: int = 5147
 
 ## Where Dapîr walks, in Avîn's facing frame (-Z ahead, +X to her right): at her left,
 ## a hand's breadth behind, so their arms cross behind their backs.
-const GRAN_OFFSET := Vector3(-0.46, 0.0, 0.05)
+const GRAN_OFFSET := Vector3(-0.37, 0.0, 0.04)
 ## Spacing of the breadcrumbs Avîn leaves for the children to follow.
 const TRAIL_STEP: float = 0.12
 const TRAIL_MAX: int = 80
@@ -320,6 +320,8 @@ func _physics_process(delta: float) -> void:
 	var avin_anim: HumanoidAnimator = avin.get_animator()
 	if avin_anim != null:
 		_gran_animator.set_gait_phase(avin_anim.get_gait_phase())
+		_gran_animator.slope_grade = avin_anim.slope_grade
+	_gran_animator.catching_breath = avin.is_escort_pausing()
 	_gran_animator.update_locomotion(delta, avin_speed, false)
 
 	for kid in _kids:

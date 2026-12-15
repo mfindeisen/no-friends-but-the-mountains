@@ -29,6 +29,14 @@ const HEEL_STRIKE_LAG: float = 0.15
 ## Right arm laid across the shoulders of someone walking at this character's right
 ## (Dapîr Gulê leaning on Avîn).
 @export var leaning_on_right: bool = false
+## Ground grade along facing direction: > 0 walking uphill, < 0 walking downhill.
+var slope_grade: float = 0.0
+## Lateral lean during turns (-1..+1).
+var turn_bank: float = 0.0
+## True while an escorted companion pauses briefly to catch her breath.
+var catching_breath: bool = false
+## True on the exposed Derbend pass: hunched crouch-walk while moving, deep hiding crouch while stopped.
+@export var crouched: bool = false
 
 var _pelvis: Node3D = null
 var _torso: Node3D = null
@@ -52,6 +60,12 @@ var _prev_contact: float = 0.0
 var _idle_time: float = 0.0
 var _smooth_move: float = 0.0
 var _smooth_run: float = 0.0
+var _smooth_slope: float = 0.0
+var _smooth_bank: float = 0.0
+var _smooth_breath_pause: float = 0.0
+var _smooth_crouch: float = 0.0
+var _smooth_look_yaw: float = 0.0
+var _smooth_look_pitch: float = 0.0
 var _look_target: Node3D = null
 var _rig_owner: Node3D = null
 
@@ -100,6 +114,12 @@ func bind_to_model(model_root: Node3D) -> void:
 
 func set_look_target(target: Node3D) -> void:
 	_look_target = target
+
+
+func snap_crouch(is_crouched: bool) -> void:
+	crouched = is_crouched
+	_smooth_crouch = 1.0 if is_crouched else 0.0
+	update_locomotion(0.0, 0.0, false)
 
 
 func is_action_playing() -> bool:
@@ -159,6 +179,18 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 			_action_duration = 1.05
 			_action_midpoint_t = 0.5
 			_action_blend = 1.0
+		"step_up":
+			# Very slow, careful high-knee step up onto a rock ledge.
+			_action_duration = 2.40
+			_action_midpoint_t = 0.45
+		"pull_up_step":
+			# Standing on a rock ledge, slowly leaning down to reach out a hand and pull Dayê up.
+			_action_duration = 5.40
+			_action_midpoint_t = 0.48
+		"climb_step_supported":
+			# Slow, arduous climb onto a stone slab while being steadied and pulled from above.
+			_action_duration = 5.10
+			_action_midpoint_t = 0.50
 		_:
 			_action_duration = 1.0
 			_action_midpoint_t = 0.45
@@ -229,14 +261,20 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 
 	var m: float = _smooth_move
 	var r: float = _smooth_run
+	_smooth_slope = lerpf(_smooth_slope, clampf(slope_grade, -0.45, 0.45), clampf(delta * 5.0, 0.0, 1.0))
+	_smooth_bank = lerpf(_smooth_bank, clampf(turn_bank, -1.0, 1.0), clampf(delta * 7.0, 0.0, 1.0))
+	_smooth_breath_pause = lerpf(_smooth_breath_pause, 1.0 if catching_breath else 0.0, clampf(delta * 4.0, 0.0, 1.0))
+	_smooth_crouch = lerpf(_smooth_crouch, 1.0 if crouched else 0.0, clampf(delta * 6.0, 0.0, 1.0))
+	var uphill: float = maxf(_smooth_slope, 0.0)
+	var downhill: float = minf(_smooth_slope, 0.0)
 	var breath: float = sin(_idle_time * 2.1)
 
 	# --- Base locomotion & idle pose values ---
-	var pelvis_y: float = _pelvis_base_y - lerpf(0.015, 0.055, r) * m + absf(sin(_gait_phase)) * lerpf(0.032, 0.072, r) * m
-	var pelvis_rot := Vector3(0.0, sin(_gait_phase) * lerpf(0.08, 0.16, r) * m, cos(_gait_phase) * lerpf(0.032, 0.055, r) * m)
+	var pelvis_y: float = _pelvis_base_y - lerpf(0.015, 0.055, r) * m - uphill * 0.045 * m + absf(sin(_gait_phase)) * lerpf(0.032, 0.072, r) * m
+	var pelvis_rot := Vector3(0.0, sin(_gait_phase) * lerpf(0.08, 0.16, r) * m, cos(_gait_phase) * lerpf(0.032, 0.055, r) * m + _smooth_bank * 0.055 * m)
 
-	var hip_amp: float = lerpf(0.46, 0.92, r) * m
-	var knee_swing_amp: float = lerpf(0.56, 1.32, r) * m
+	var hip_amp: float = (lerpf(0.46, 0.92, r) + uphill * 0.18) * m
+	var knee_swing_amp: float = (lerpf(0.56, 1.32, r) + uphill * 0.42) * m
 	var knee_stance_amp: float = lerpf(0.06, 0.20, r) * m
 	var hip_l_x: float = sin(_gait_phase) * hip_amp
 	var knee_l_x: float = -(clampf(cos(_gait_phase - 0.35), 0.0, 1.0) * knee_swing_amp + clampf(-sin(_gait_phase), 0.0, 1.0) * knee_stance_amp)
@@ -248,15 +286,29 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	var skirt_b_rot := Vector3(-lerpf(0.05, 0.42, r) * stride_abs - 0.14 * r * m, 0.0, -sin(_gait_phase) * 0.06 * m)
 
 	var torso_rot := Vector3(
-		-lerpf(0.06, 0.23, r) * m + breath * 0.014 * (1.0 - m * 0.5),
+		-lerpf(0.06, 0.23, r) * m - uphill * 0.48 * m - downhill * 0.28 * m + breath * 0.014 * (1.0 - m * 0.5),
 		-sin(_gait_phase) * lerpf(0.09, 0.21, r) * m,
-		-cos(_gait_phase) * lerpf(0.02, 0.04, r) * m
+		-cos(_gait_phase) * lerpf(0.02, 0.04, r) * m + _smooth_bank * 0.11 * m
 	)
 	var head_rot := Vector3(
-		lerpf(0.04, 0.16, r) * m + breath * 0.012,
+		lerpf(0.04, 0.16, r) * m + uphill * 0.14 * m + breath * 0.012,
 		sin(_idle_time * 0.65) * 0.06 * (1.0 - m),
 		0.0
 	)
+	# Subtle head look-at toward nearby interactables/people during locomotion.
+	var want_look_y: float = 0.0
+	var want_look_x: float = 0.0
+	if _look_target != null and is_instance_valid(_look_target) and _rig_owner != null and _action_name == "":
+		var to_t: Vector3 = _look_target.global_position - (_rig_owner.global_position + Vector3(0.0, 1.35, 0.0))
+		if to_t.length_squared() > 0.04 and to_t.length_squared() < 25.0:
+			var local_dir: Vector3 = _rig_owner.global_transform.basis.inverse() * to_t.normalized()
+			if local_dir.z < -0.15:
+				want_look_y = clampf(atan2(-local_dir.x, -local_dir.z), -0.44, 0.44)
+				want_look_x = clampf(asin(clampf(local_dir.y, -0.6, 0.6)), -0.22, 0.18)
+	_smooth_look_yaw = lerpf(_smooth_look_yaw, want_look_y, clampf(delta * 5.0, 0.0, 1.0))
+	_smooth_look_pitch = lerpf(_smooth_look_pitch, want_look_x, clampf(delta * 5.0, 0.0, 1.0))
+	head_rot.y += _smooth_look_yaw
+	head_rot.x += _smooth_look_pitch
 
 	var arm_amp: float = lerpf(0.36, 0.84, r) * m
 	var elbow_base: float = lerpf(0.14, 0.96, r) * m + 0.10 * (1.0 - m)
@@ -283,18 +335,64 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		sh_r_rot = Vector3(sin(_gait_phase) * arm_amp, 0.0, -(0.04 + 0.08 * r * m))
 		fa_r_x = elbow_base + maxf(0.0, sin(_gait_phase)) * lerpf(0.18, 0.35, r) * m
 
-	# Walking arm in arm. Shoulder z swings the arm out to the side (-z for the left
-	# arm, +z for the right), y then turns it back behind the other person's body.
-	var step_bob: float = sin(_gait_phase * 2.0) * 0.03 * m
+	# Walking arm in arm: Avîn braces and carries weight with her left arm wrapped firmly
+	# around the companion's back, while the companion leans heavily into Avîn's shoulder
+	# with a shorter, limping stride.
+	var step_bob: float = sin(_gait_phase * 2.0) * 0.04 * m
 	if supporting_left:
-		sh_l_rot = Vector3(0.0, 0.42, -0.98 + step_bob)
-		fa_l_x = 1.05
-		torso_rot.z += 0.05
+		pelvis_y -= 0.032 + maxf(0.0, sin(_gait_phase)) * 0.02 * m
+		sh_l_rot = Vector3(0.16, 0.56, -1.16 + step_bob)
+		fa_l_x = 1.28
+		torso_rot.z += 0.13 + sin(_gait_phase) * 0.035 * m
+		torso_rot.x -= 0.10
+		head_rot.y += 0.14
+		head_rot.z += 0.05
 	if leaning_on_right:
-		sh_r_rot = Vector3(0.0, -0.36, 1.48 + step_bob)
-		fa_r_x = 0.55
-		torso_rot.z -= 0.08
-		head_rot.z -= 0.06
+		pelvis_y -= 0.055 + maxf(0.0, sin(_gait_phase)) * 0.045 * m
+		hip_l_x *= 0.74
+		hip_r_x *= 0.54
+		knee_r_x *= 0.72
+		sh_r_rot = Vector3(0.18, -0.44, 1.56 + step_bob)
+		fa_r_x = 0.82
+		sh_l_rot = Vector3(0.24 + sin(_gait_phase + PI) * 0.14 * m, 0.0, -0.14)
+		fa_l_x = 0.42
+		torso_rot.z -= 0.21 + sin(_gait_phase) * 0.04 * m
+		torso_rot.x -= 0.16
+		head_rot.z -= 0.12
+		head_rot.x -= 0.12
+		# Visible stoop & heavy breath heave when pausing to catch her breath mid-climb.
+		if _smooth_breath_pause > 0.01:
+			var bp: float = _smooth_breath_pause
+			var heave: float = sin(_idle_time * 3.1) * 0.045 * bp
+			pelvis_y -= 0.042 * bp
+			torso_rot.x -= 0.24 * bp - heave
+			head_rot.x -= 0.16 * bp + heave * 0.8
+
+	# Exposed-pass crouch: deep hiding crouch against stones when idle, hunched crouch-scurry when moving.
+	if _smooth_crouch > 0.01:
+		var cr: float = _smooth_crouch
+		var drop: float = lerpf(0.42, 0.28, m) * cr
+		pelvis_y -= drop
+		var hip_bend_l: float = lerpf(1.28, 0.78, m) * cr
+		var hip_bend_r: float = lerpf(1.12, 0.78, m) * cr
+		var knee_bend_l: float = lerpf(1.78, 1.28, m) * cr
+		var knee_bend_r: float = lerpf(1.66, 1.28, m) * cr
+		hip_l_x = hip_l_x * lerpf(1.0, 0.72, cr) + hip_bend_l
+		hip_r_x = hip_r_x * lerpf(1.0, 0.72, cr) + hip_bend_r
+		knee_l_x -= knee_bend_l
+		knee_r_x -= knee_bend_r
+		torso_rot.x -= lerpf(0.66, 0.52, m) * cr
+		head_rot.x += lerpf(0.28, 0.24, m) * cr
+		if not supporting_left and not leaning_on_right:
+			sh_l_rot.x = sh_l_rot.x * lerpf(1.0, 0.45, cr) + lerpf(0.52, 0.28, m) * cr
+			sh_l_rot.z = lerpf(sh_l_rot.z, -0.16, cr * (1.0 - m * 0.5))
+			fa_l_x += lerpf(1.18, 0.72, m) * cr
+			if not carrying_right_shoulder and not holding_cira_lamp:
+				sh_r_rot.x = sh_r_rot.x * lerpf(1.0, 0.45, cr) + lerpf(0.48, 0.28, m) * cr
+				sh_r_rot.z = lerpf(sh_r_rot.z, 0.16, cr * (1.0 - m * 0.5))
+				fa_r_x += lerpf(1.14, 0.72, m) * cr
+		skirt_f_rot.x += lerpf(0.62, 0.36, m) * cr
+		skirt_b_rot.x -= lerpf(0.30, 0.16, m) * cr
 
 	var wind_flutter: float = sin(_idle_time * 3.6) * 0.06 + sin(_idle_time * 6.2) * 0.03
 	var trail_back: float = -lerpf(0.16, 0.68, r) * m
@@ -699,6 +797,84 @@ func _sample_action_pose(action_name: String, t: float, hold_t: float) -> Dictio
 				"fa_r_x": 0.55,
 				"feq_l_x": -0.6,
 				"feq_r_x": -0.6,
+			}
+
+		"step_up":
+			# Stepping up onto a limestone ledge: high right-knee lift, forward lean, then push up.
+			var w: float = _smooth_bell(t, 0.35, 0.72)
+			var shift: float = clampf((t - 0.30) / 0.45, 0.0, 1.0)
+			return {
+				"weight": w,
+				"pelvis_dy": lerpf(-0.06, 0.06, shift),
+				"pelvis_rot": Vector3(0.0, -0.06, 0.04),
+				"hip_l_x": lerpf(-0.18, 0.52, shift),
+				"knee_l_x": lerpf(-0.22, -0.82, shift),
+				"hip_r_x": lerpf(1.08, 0.25, shift),
+				"knee_r_x": lerpf(-1.42, -0.28, shift),
+				"skirt_f": Vector3(0.45, 0.0, 0.0),
+				"skirt_b": Vector3(-0.20, 0.0, 0.0),
+				"torso": Vector3(lerpf(-0.28, -0.10, shift), 0.0, 0.0),
+				"head": Vector3(-0.14, 0.0, 0.0),
+				"sh_l": Vector3(0.32, 0.0, -0.12),
+				"fa_l_x": 0.48,
+				"sh_r": Vector3(0.18, 0.0, 0.10),
+				"fa_r_x": 0.35,
+				"feq_l_x": -0.18,
+				"feq_r_x": -0.14,
+			}
+
+		"pull_up_step":
+			# From atop the rock slab: slowly bend knees, extend arm down and wait for Dayê's grip,
+			# then brace with visible effort and pull her inch by inch onto the ledge.
+			var w: float = _smooth_bell(t, 0.24, 0.86)
+			var pull: float = clampf((t - 0.36) / 0.50, 0.0, 1.0)
+			pull = pull * pull * (3.0 - 2.0 * pull)
+			var strain: float = sin(t * 34.0) * 0.014 * sin(pull * PI)
+			return {
+				"weight": w,
+				"pelvis_dy": lerpf(-0.18, -0.03, pull),
+				"pelvis_rot": Vector3(0.0, lerpf(-0.18, 0.10, pull), 0.0),
+				"hip_l_x": lerpf(0.50, 0.18, pull),
+				"knee_l_x": lerpf(-0.74, -0.24, pull),
+				"hip_r_x": lerpf(0.38, 0.12, pull),
+				"knee_r_x": lerpf(-0.62, -0.18, pull),
+				"skirt_f": Vector3(lerpf(0.36, 0.14, pull), 0.0, 0.0),
+				"skirt_b": Vector3(-0.18, 0.0, 0.0),
+				"torso": Vector3(lerpf(-0.50, 0.08, pull) + strain, lerpf(-0.16, 0.10, pull), 0.0),
+				"head": Vector3(lerpf(-0.26, -0.06, pull), 0.0, 0.0),
+				"sh_l": Vector3(lerpf(1.16, 0.36, pull), 0.0, -0.16),
+				"fa_l_x": lerpf(0.34, 1.15, pull),
+				"sh_r": Vector3(lerpf(0.84, 0.28, pull), 0.0, 0.14),
+				"fa_r_x": lerpf(0.32, 0.88, pull),
+				"feq_l_x": lerpf(-0.48, 0.15, pull),
+				"feq_r_x": lerpf(-0.34, 0.10, pull),
+			}
+
+		"climb_step_supported":
+			# Dayê climbing arduously onto the rock slab with Avîn's hand: reaches up slowly,
+			# lifts her heavy leg onto the stone, hesitates under the weight, then pulls up.
+			var w: float = _smooth_bell(t, 0.20, 0.88)
+			var climb: float = clampf((t - 0.32) / 0.56, 0.0, 1.0)
+			climb = climb * climb * (3.0 - 2.0 * climb)
+			var effort: float = sin(t * 30.0) * 0.018 * sin(climb * PI)
+			return {
+				"weight": w,
+				"pelvis_dy": lerpf(-0.22, 0.03, climb),
+				"pelvis_rot": Vector3(0.0, 0.06, lerpf(-0.06, 0.03, climb)),
+				"hip_l_x": lerpf(0.08, 0.72, climb),
+				"knee_l_x": lerpf(-0.18, -1.10, climb),
+				"hip_r_x": lerpf(1.22, 0.22, climb),
+				"knee_r_x": lerpf(-1.58, -0.26, climb),
+				"skirt_f": Vector3(lerpf(0.58, 0.22, climb), 0.0, 0.0),
+				"skirt_b": Vector3(-0.26, 0.0, 0.0),
+				"torso": Vector3(lerpf(-0.58, -0.18, climb) + effort, 0.0, -0.08),
+				"head": Vector3(lerpf(0.14, -0.08, climb), 0.0, 0.0),
+				"sh_l": Vector3(0.40, 0.0, -0.20),
+				"fa_l_x": 0.68,
+				"sh_r": Vector3(lerpf(1.22, 0.52, climb), -0.18, 0.24),
+				"fa_r_x": lerpf(0.38, 0.92, climb),
+				"feq_l_x": -0.38,
+				"feq_r_x": -0.38,
 			}
 
 		_:

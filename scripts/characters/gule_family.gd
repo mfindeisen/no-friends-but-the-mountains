@@ -16,6 +16,7 @@ const K := VillagerLook.Kind
 ## or "stand", "at": ground position (Vector3), "face": degrees about Y (0 faces -Z),
 ## "lean": optional head roll}. Set before the node enters the tree.
 var members: Array[Dictionary] = []
+var cold_breath: bool = false
 
 
 func _ready() -> void:
@@ -36,6 +37,10 @@ func _ready() -> void:
 			sv.look_seed = look_seed
 			sv.position = spec["at"]
 			add_child(sv)
+			if cold_breath:
+				var by: float = 0.86 if who == "gule" else 0.58
+				var bdir := Vector3(-sin(deg_to_rad(sv.facing_deg)), 0.0, -cos(deg_to_rad(sv.facing_deg)))
+				sv.add_child(OrganicFX.make_cold_breath(Vector3(0.0, by, 0.0) + bdir * 0.18, bdir))
 
 
 func _add_standing(who: String, kind: VillagerLook.Kind, look_seed: int, at: Vector3, face_deg: float) -> void:
@@ -50,6 +55,8 @@ func _add_standing(who: String, kind: VillagerLook.Kind, look_seed: int, at: Vec
 	rng.seed = look_seed
 	var model: Node3D = VillagerLook.build(kind, rng)
 	visual.add_child(model)
+	if cold_breath:
+		visual.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.98, -0.16)))
 	var anim := HumanoidAnimator.new()
 	var legs: float = VillagerLook.leg_ratio(model)
 	anim.walk_ref_speed = 2.6 * legs

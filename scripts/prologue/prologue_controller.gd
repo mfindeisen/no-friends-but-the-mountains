@@ -12,7 +12,7 @@ const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVill
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
 
 ## Avîn's pace while she supports Dapîr Gulê (a share of her walking speed).
-const ESCORT_SPEED: float = 0.55
+const ESCORT_SPEED: float = 0.46
 ## Where Mam Rostem's burning roof comes down across the lane once Avîn has passed
 ## (AlleyFireTrigger): from then on the doorstep is out of reach.
 const COLLAPSE_Z: float = -7.4

@@ -176,7 +176,7 @@ func _build_npcs_and_interactables() -> void:
 	npcs_root.add_child(daye)
 	daye.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.92, -0.22)))
 	_daye_animator = _attach_npc_animator(daye, "daye")
-	_daye_zone = _add_interact_zone("DayeZone", _daye_pos + Vector3(0.9, 0.9, -0.5), 2.3, "Speak with Dayê", false, _on_interact_daye)
+	_daye_zone = _add_interact_zone("DayeZone", _daye_pos + Vector3(0.9, 0.9, -0.5), 1.0, "Speak with Dayê", false, _on_interact_daye)
 
 	# 2. Xaltika Sirin by the campfire ring & caydan
 	_sirin_pos = Vector3(3.0, ridge_y(3.0, 1.4), 1.4)
@@ -187,7 +187,7 @@ func _build_npcs_and_interactables() -> void:
 	npcs_root.add_child(sirin)
 	sirin.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.38, -0.20)))
 	_sirin_animator = _attach_npc_animator(sirin, "sirin")
-	_sirin_zone = _add_interact_zone("SirinZone", _sirin_pos + Vector3(-0.6, 0.9, 0.5), 2.5, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
+	_sirin_zone = _add_interact_zone("SirinZone", _sirin_pos + Vector3(-0.6, 0.9, 0.5), 1.05, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
 	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the canyon
 	_rostem_pos = Vector3(11.6, ridge_y(11.6, -1.6), -1.6)
@@ -198,7 +198,7 @@ func _build_npcs_and_interactables() -> void:
 	npcs_root.add_child(rostem)
 	rostem.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.48, -0.20)))
 	_rostem_animator = _attach_npc_animator(rostem, "rostem")
-	_rostem_zone = _add_interact_zone("RostemZone", _rostem_pos + Vector3(-0.8, 0.9, 0.0), 2.4, "Speak with Mam Rostem", false, _on_interact_rostem)
+	_rostem_zone = _add_interact_zone("RostemZone", _rostem_pos + Vector3(-0.8, 0.9, 0.0), 1.0, "Speak with Mam Rostem", false, _on_interact_rostem)
 
 	# 4. Bapîr Hesen seated beneath the neighboring refugee tarp shelter (dengbêj storyteller)
 	_hesen_pos = Vector3(6.95, ridge_y(6.95, -7.25), -7.25)
@@ -216,7 +216,7 @@ func _build_npcs_and_interactables() -> void:
 	var south_mist: GPUParticles3D = OrganicFX.make_cliff_mist(9.0, 2.2)
 	south_mist.position = Vector3(1.5, ridge_y(1.5, 11.5) - 0.5, 12.6)
 	env_root.add_child(south_mist)
-	_hesen_zone = _add_interact_zone("HesenZone", _hesen_pos + Vector3(-0.6, 0.9, 0.9), 2.5, "Speak with Bapîr Hesen", false, _on_interact_hesen)
+	_hesen_zone = _add_interact_zone("HesenZone", _hesen_pos + Vector3(-0.6, 0.9, 0.9), 1.05, "Speak with Bapîr Hesen", false, _on_interact_hesen)
 
 	# 4b. Dapîr Gulê and her grandchildren, whom Avîn walked out of the burning alley. Their
 	# mother was not at the shepherds' huts; they sit against the old stone ruin near where
@@ -224,29 +224,30 @@ func _build_npcs_and_interactables() -> void:
 	_gule_pos = Vector3(5.95, ridge_y(5.95, 7.45), 7.45)
 	var family := GuleFamily.new()
 	family.name = "GuleFamily"
+	family.cold_breath = true
 	family.members = [
 		{"who": "gule", "pose": StrandedVillager.Pose.SIT_WALL, "at": _gule_pos, "face": 40.0},
 		{"who": "azad", "pose": StrandedVillager.Pose.SIT_WALL, "at": Vector3(5.35, ridge_y(5.35, 7.95), 7.95), "face": 48.0},
 		{"who": "hevi", "pose": "stand", "at": Vector3(6.3, ridge_y(6.3, 6.3), 6.3), "face": -45.0},
 	]
 	npcs_root.add_child(family)
-	_gule_zone = _add_interact_zone("GuleZone", _gule_pos + Vector3(-0.7, 0.9, -0.6), 2.4, "Speak with Dapîr Gulê", false, _on_interact_gule)
+	_gule_zone = _add_interact_zone("GuleZone", _gule_pos + Vector3(-0.7, 0.9, -0.6), 1.0, "Speak with Dapîr Gulê", false, _on_interact_gule)
 
 	# 5. Dry beru oak firewood bundle
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
-	_firewood_zone = _add_interact_zone("FirewoodZone", wood_pos + Vector3(0.0, 0.6, 0.0), 2.2, "Gather dry berû firewood", true, _on_gather_firewood)
+	_firewood_zone = _add_interact_zone("FirewoodZone", wood_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Gather dry berû firewood", true, _on_gather_firewood)
 
 	# 6. Optional wide rushing mountain river bank interaction
 	var stream_pos := Vector3(-8.2, ridge_y(-8.2, -6.5), -6.5)
-	_stream_zone = _add_interact_zone("StreamZone", stream_pos + Vector3(0.0, 0.7, 0.0), 2.5, "Kneel by the mountain river", true, _on_interact_stream)
+	_stream_zone = _add_interact_zone("StreamZone", stream_pos + Vector3(0.0, 0.7, 0.0), 1.05, "Kneel by the mountain river", true, _on_interact_stream)
 
 	# 7. West Bank Terrace: Wild Zagros mountain thyme (cehter) for mountain tea
 	var cehter_pos := Vector3(-20.2, ridge_y(-20.2, 4.4), 4.4)
-	_cehter_zone = _add_interact_zone("CehterZone", cehter_pos + Vector3(0.0, 0.6, 0.0), 2.3, "Gather wild mountain thyme (cehter)", true, _on_gather_cehter)
+	_cehter_zone = _add_interact_zone("CehterZone", cehter_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Gather wild mountain thyme (cehter)", true, _on_gather_cehter)
 
 	# 8. West Bank Terrace: Shepherd's olive-wood prayer beads (tizbî) in the mossy stone ruin
 	var tizbi_pos := Vector3(-20.15, ridge_y(-20.15, -4.85), -4.85)
-	_tizbi_zone = _add_interact_zone("TizbiZone", tizbi_pos + Vector3(0.0, 0.6, 0.0), 2.3, "Examine the weathered prayer beads (tizbî)", true, _on_find_tizbi)
+	_tizbi_zone = _add_interact_zone("TizbiZone", tizbi_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Examine the weathered prayer beads (tizbî)", true, _on_find_tizbi)
 
 
 func _process(delta: float) -> void:

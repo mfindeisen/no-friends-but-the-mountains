@@ -12,6 +12,11 @@ uniform float color_steps = 42.0;
 uniform float tilt_shift_strength = 0.45;
 uniform float warm_tint = 0.06;
 uniform float vignette_strength = 0.22;
+uniform float saturation = 1.04;
+uniform float contrast = 1.0;
+uniform float shadow_cool = 1.0;
+uniform float edge_strength = 0.0;
+uniform float grain_strength = 0.0;
 
 float bayer4(vec2 pos) {
 	int x = int(mod(pos.x, 4.0));
@@ -26,6 +31,12 @@ float bayer4(vec2 pos) {
 	return m[idx] - 0.5;
 }
 
+float hash12(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z) - 0.5;
+}
+
 vec3 sample_scene(vec2 uv) {
 	if (pixel_enabled > 0.5) {
 		vec2 puv = (floor(uv * target_resolution) + 0.5) / target_resolution;
@@ -36,6 +47,7 @@ vec3 sample_scene(vec2 uv) {
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
+	vec2 px_step = pixel_enabled > 0.5 ? (1.0 / target_resolution) : SCREEN_PIXEL_SIZE;
 
 	// Subtle miniature tilt-shift softness at top & bottom bands (keeps Avin's center sharp!)
 	float band = smoothstep(0.24, 0.50, abs(uv.y - 0.52));
@@ -43,7 +55,7 @@ void fragment() {
 	vec3 col = sample_scene(uv);
 
 	if (blur_px > 0.02) {
-		vec2 step_uv = (pixel_enabled > 0.5 ? (1.0 / target_resolution) : SCREEN_PIXEL_SIZE) * (1.2 + blur_px * 2.0);
+		vec2 step_uv = px_step * (1.2 + blur_px * 2.0);
 		vec3 acc = col * 0.40;
 		acc += sample_scene(uv + vec2( step_uv.x,  0.0)) * 0.15;
 		acc += sample_scene(uv + vec2(-step_uv.x,  0.0)) * 0.15;
@@ -52,26 +64,46 @@ void fragment() {
 		col = mix(col, acc, clamp(blur_px, 0.0, 0.85));
 	}
 
-	// "Zerbrechliche Wärme" (Bittersweet Hearth) split-toning:
-	// Cool misty slate-blue shadows for Zagros cold & tragedy, warm amber-gold highlights for fire, cira & textiles.
+	// Optional fine luminance ink outlines (graphic-novel / woodcut look)
+	if (edge_strength > 0.01) {
+		vec3 c_l = sample_scene(uv - vec2(px_step.x, 0.0));
+		vec3 c_r = sample_scene(uv + vec2(px_step.x, 0.0));
+		vec3 c_u = sample_scene(uv - vec2(0.0, px_step.y));
+		vec3 c_d = sample_scene(uv + vec2(0.0, px_step.y));
+		float gx = dot(c_r - c_l, vec3(0.299, 0.587, 0.114));
+		float gy = dot(c_d - c_u, vec3(0.299, 0.587, 0.114));
+		float edge = smoothstep(0.075, 0.22, sqrt(gx * gx + gy * gy));
+		col = mix(col, col * 0.22, edge * edge_strength);
+	}
+
+	// Split-toning & contrast: cool slate-blue shadows, warm amber-gold highlights for fire & textiles.
+	col = (col - 0.5) * contrast + 0.5;
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
-	col = mix(vec3(luma), col, 1.04);
+	col = mix(vec3(luma), col, saturation);
 	float shadow_w = clamp(1.0 - luma * 1.45, 0.0, 1.0);
 	float high_w = smoothstep(0.32, 0.92, luma);
-	col += vec3(-0.014, -0.002, 0.026) * shadow_w;
+	col += vec3(-0.014, -0.002, 0.026) * shadow_w * shadow_cool;
 	col += vec3(warm_tint * 0.65, warm_tint * 0.30, -warm_tint * 0.22) * high_w;
 
-	// Subtle ordered Bayer dithering & cozy color quantization when pixel mode is active
+	// Subtle ordered Bayer dithering & color quantization when pixel mode is active
 	if (pixel_enabled > 0.5) {
 		vec2 pcoord = floor(uv * target_resolution);
 		float d = bayer4(pcoord) * dither_strength;
 		col = floor((col + d) * color_steps + 0.5) / color_steps;
 	}
 
-	// Soft cozy miniature vignette
+	// Optional subtle analog film grain
+	if (grain_strength > 0.001) {
+		vec2 gcoord = pixel_enabled > 0.5 ? floor(uv * target_resolution) : floor(FRAGCOORD.xy);
+		float t_bucket = floor(TIME * 12.0);
+		float g = hash12(gcoord + vec2(t_bucket * 17.3, t_bucket * 31.7));
+		col += vec3(g * grain_strength);
+	}
+
+	// Soft vignette
 	vec2 centered = (uv - 0.5) * vec2(1.15, 1.0);
 	float vig = 1.0 - dot(centered, centered) * vignette_strength * 1.4;
-	col *= clamp(vig, 0.68, 1.0);
+	col *= clamp(vig, 0.58, 1.0);
 
 	COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 }

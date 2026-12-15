@@ -149,6 +149,30 @@ func play_chapter2_ending(choice: String) -> void:
 	_end_mode = "chapter2_end"
 
 
+func play_chapter3_ending(scarf_answer: String) -> void:
+	GameState.is_transitioning = true
+	GameState.chapter3_completed = true
+	_kicker.text = "End of Act II  ·  Chapter I"
+	_title.text = "The Derbend Pass"
+	if scarf_answer == "hope":
+		_subtitle.text = "Hêvî kept the red wool knotted around her collar as the saddle dipped toward the border valley. Behind them, only thin grey threads rose from the oaks."
+	else:
+		_subtitle.text = "Hêvî tied the red wool around Azad's wrist so the wind could not take it again. Together they crossed the line of stones and started down the other side."
+	_footer.text = FOOTER_CONTINUE
+	_footer.visible = true
+
+	_veil.visible = true
+	_center.visible = true
+	_veil.color = Color(VEIL_COLOR, 0.0)
+	_center.modulate.a = 0.0
+
+	var tw := create_tween()
+	tw.tween_property(_veil, "color:a", 1.0, 1.7)
+	tw.tween_property(_center, "modulate:a", 1.0, 1.1)
+	await tw.finished
+	_end_mode = "chapter3_end"
+
+
 ## Cross-fades the "End of Act I" card into the historical afterword (same veil, no title).
 func _show_act1_afterword() -> void:
 	var tw := create_tween()
@@ -203,6 +227,8 @@ func _input(event: InputEvent) -> void:
 		elif mode == "chapter1_end":
 			continue_requested.emit()
 		elif mode == "chapter2_end":
+			continue_requested.emit()
+		elif mode == "chapter3_end":
 			_show_act1_afterword()
 		elif mode == "act1_afterword":
 			await fade_out_overlay()

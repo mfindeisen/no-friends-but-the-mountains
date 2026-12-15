@@ -204,35 +204,35 @@ static func make_cold_breath(pos: Vector3, forward_dir: Vector3 = Vector3(0.0, 0
 	var p := GPUParticles3D.new()
 	p.name = "ColdBreath"
 	p.position = pos
-	p.amount = 2
-	p.lifetime = 3.6
-	p.explosiveness = 0.88
+	p.amount = 3
+	p.lifetime = 3.2
+	p.explosiveness = 0.82
 	p.randomness = 0.25
 	p.local_coords = false
-	p.preprocess = randf_range(0.0, 3.2)
+	p.preprocess = randf_range(0.0, 2.8)
 
 	var proc := ParticleProcessMaterial.new()
 	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
-	var dir: Vector3 = (forward_dir.normalized() * 0.85 + Vector3(0.0, 0.25, 0.0)).normalized()
+	var dir: Vector3 = (forward_dir.normalized() * 0.85 + Vector3(0.0, 0.28, 0.0)).normalized()
 	proc.direction = dir
-	proc.spread = 16.0
-	proc.initial_velocity_min = 0.14
-	proc.initial_velocity_max = 0.24
-	proc.gravity = Vector3(0.0, 0.07, 0.0)
+	proc.spread = 18.0
+	proc.initial_velocity_min = 0.16
+	proc.initial_velocity_max = 0.26
+	proc.gravity = Vector3(0.0, 0.08, 0.0)
 	proc.damping_min = 0.12
 	proc.damping_max = 0.20
-	proc.scale_min = 0.55
-	proc.scale_max = 0.95
+	proc.scale_min = 0.72
+	proc.scale_max = 1.12
 	proc.scale_curve = billow_curve()
 
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.12, 0.36, 0.55, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, 0.10, 0.40, 0.62, 1.0])
 	grad.colors = PackedColorArray([
-		Color(0.86, 0.90, 0.94, 0.0),
-		Color(0.86, 0.90, 0.94, 0.24),
-		Color(0.82, 0.87, 0.92, 0.10),
-		Color(0.80, 0.85, 0.90, 0.0),
-		Color(0.80, 0.85, 0.90, 0.0),
+		Color(0.88, 0.92, 0.96, 0.0),
+		Color(0.88, 0.92, 0.96, 0.34),
+		Color(0.84, 0.89, 0.94, 0.14),
+		Color(0.82, 0.87, 0.92, 0.0),
+		Color(0.82, 0.87, 0.92, 0.0),
 	])
 	var gtex := GradientTexture1D.new()
 	gtex.gradient = grad
@@ -240,7 +240,7 @@ static func make_cold_breath(pos: Vector3, forward_dir: Vector3 = Vector3(0.0, 0
 	randomize_puff_rotation(proc)
 
 	p.process_material = proc
-	p.draw_pass_1 = soft_puff_mesh(0.24)
+	p.draw_pass_1 = soft_puff_mesh(0.28)
 	return p
 
 

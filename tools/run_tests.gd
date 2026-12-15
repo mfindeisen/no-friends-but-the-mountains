@@ -31,6 +31,7 @@ func _run_all() -> void:
 	await _test_prologue_flow()
 	await _test_chapter1_flow()
 	await _test_chapter2_flow()
+	await _test_chapter3_flow()
 	await _test_save_load_roundtrip()
 
 	Engine.time_scale = 1.0
@@ -98,6 +99,7 @@ func _test_dialogue_integrity() -> void:
 		{"json": "res://dialogue/prologue.json", "script": "res://scripts/prologue/prologue_controller.gd"},
 		{"json": "res://dialogue/chapter1.json", "script": "res://scripts/chapter1/chapter1_controller.gd"},
 		{"json": "res://dialogue/chapter2.json", "script": "res://scripts/chapter2/chapter2_controller.gd"},
+		{"json": "res://dialogue/chapter3.json", "script": "res://scripts/chapter3/chapter3_controller.gd"},
 	]
 	var re := RegEx.new()
 	re.compile("start_dialogue\\(\"([a-zA-Z0-9_]+)\"\\)")
@@ -373,10 +375,67 @@ func _test_chapter2_flow() -> void:
 
 
 # ------------------------------------------------------------------
-# 4. Save / Load round-trip (in-memory JSON, never touches user://savegame.json)
+# 4. Chapter III end-to-end
+# ------------------------------------------------------------------
+func _test_chapter3_flow() -> void:
+	print("[4] Running Chapter III end-to-end...")
+	# Carries over chapter2_choice="wait_neighbors", gave_tizbi, gave_kelim, father_answer="silence"
+	var c3 := await _load_chapter("res://scenes/chapter3/Chapter3.tscn") as Chapter3Controller
+	if c3 == null:
+		return
+
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	await _finish_dialogue(c3.dialogue_box)
+	_assert(not GameState.is_dialogue_active, "Chapter III: opening dialogue closed")
+
+	# Shelter 1 regroup
+	c3._shelter1_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.pass_stage == 1, 3.0)
+	await _finish_dialogue(c3.dialogue_box)
+	_assert(GameState.pass_stage == 1, "Chapter III: shelter 1 reached")
+
+	# Rotor flyover (open sky because wait_neighbors)
+	c3._on_pass_rotor_trigger()
+	await _wait_until(func() -> bool: return c3._flyover_done and not GameState.is_transitioning, 3.0)
+	_assert(c3._flyover_done and not GameState.is_transitioning, "Chapter III: rotor flyover completed")
+
+	# Shelter 2 regroup
+	c3._shelter2_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.pass_stage == 2, 3.0)
+	await _finish_dialogue(c3.dialogue_box)
+	_assert(GameState.pass_stage == 2, "Chapter III: shelter 2 reached")
+
+	# Find Nesrîn's red scarf on the thorn bush
+	_assert(c3._scarf_zone.available, "Chapter III: red scarf zone available after shelter 2")
+	c3._scarf_zone.trigger_interact()
+	await _wait_until(func() -> bool: return GameState.found_red_scarf, 2.0)
+	await _finish_dialogue(c3.dialogue_box)
+	_assert(GameState.found_red_scarf and GameState.has_item("red_scarf"), "Chapter III: red scarf collected")
+
+	# Hêvî's promise -> pick honest truth (index 1)
+	_assert(c3._hevi_zone.available, "Chapter III: Hêvî scarf zone available")
+	c3._hevi_zone.trigger_interact()
+	await _finish_dialogue(c3.dialogue_box, [1])
+	_assert(GameState.hevi_scarf_answer == "truth", "Chapter III: Hêvî answer recorded as truth")
+	_assert(not GameState.has_item("red_scarf"), "Chapter III: red scarf handed to Hêvî")
+
+	# Crest farewell -> Chapter III end card
+	_assert(c3._crest_zone.available, "Chapter III: crest zone unlocked after Hêvî moment")
+	c3._crest_zone.trigger_interact()
+	await _wait_until(func() -> bool: return c3.dialogue_box.is_open(), 3.0)
+	await _finish_dialogue(c3.dialogue_box)
+	await _wait_until(func() -> bool: return c3.chapter_transition.get_end_mode() == "chapter3_end", 3.0)
+	_assert(GameState.chapter3_completed, "Chapter III: chapter3_completed set")
+	_assert(c3.chapter_transition.get_end_mode() == "chapter3_end", "Chapter III: end card reached")
+
+	await _unload_chapter(c3)
+
+
+# ------------------------------------------------------------------
+# 5. Save / Load round-trip (in-memory JSON, never touches user://savegame.json)
 # ------------------------------------------------------------------
 func _test_save_load_roundtrip() -> void:
-	print("[4] Running Save/Load round-trip (v2 & v1 compatibility)...")
+	print("[5] Running Save/Load round-trip (v2 & v1 compatibility)...")
 
 	# Set up mid-Chapter I state and serialize through JSON
 	GameState.reset_prologue()

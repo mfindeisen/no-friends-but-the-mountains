@@ -205,7 +205,8 @@ func _show_current_line() -> void:
 	_body_label.text = text
 	_reveal_speed = GameState.get_text_speed_cps()
 	_reveal_progress = 0.0
-	_continue_hint.visible = false
+	_continue_hint.visible = true
+	_continue_hint.modulate.a = 0.0
 	_choices_box.visible = false
 
 	if _reveal_speed <= 0.0:
@@ -234,11 +235,13 @@ func _on_line_fully_revealed() -> void:
 		_present_choices()
 	else:
 		_continue_hint.visible = true
+		_continue_hint.modulate.a = 1.0
 
 
 func _present_choices() -> void:
 	_showing_choices = true
 	_continue_hint.visible = false
+	_continue_hint.modulate.a = 0.0
 	for child in _choices_box.get_children():
 		child.queue_free()
 

@@ -58,6 +58,10 @@ const STORY_FLAGS: Dictionary = {
 	"daye_in_cave": [false, "chapter2"],
 	"gave_kelim": [false, "chapter2"],
 	"carried_azad": [false, "chapter2"],
+	"pass_stage": [0, "chapter3"],
+	"found_red_scarf": [false, "chapter3"],
+	"hevi_scarf_answer": ["", "chapter3"],
+	"chapter3_completed": [false, "chapter3"],
 }
 
 ## 1: flags at the top level of the save file. 2: flags under "flags".
@@ -147,6 +151,15 @@ const ITEM_CATALOG: Dictionary = {
 		"description": "A dented brass lamp with a glass chimney. When the rotors come, it goes under her shawl.",
 		"story_note": "For the trail up to the cave."
 	},
+	"red_scarf": {
+		"kind": "keepsake",
+		"name": "Nesrîn's red scarf",
+		"kurdish": "şalê sor — wool headscarf",
+		"model": "res://assets/models/kelim_rolled.glb",
+		"cam_dist": 1.25,
+		"description": "Dark red wool, torn along the hem and damp with mountain frost.",
+		"story_note": "Found on the thorns below the Derbend saddle."
+	},
 }
 
 # Narrative flags defined in GEMINI.md. Each one is a plain property, so the chapters read and
@@ -184,6 +197,10 @@ var gave_tizbi: bool = false # the prayer beads went to Xaltîka Şîrîn in the
 var daye_in_cave: bool = false # Dayê has let go of Avîn's arm and sits on her bedding in the şikeft
 var gave_kelim: bool = false # Dayê's kelîm went over the sleeping Azad
 var carried_azad: bool = false # empty-handed, Avîn carried Azad to the warm stones
+var pass_stage: int = 0 # 0 = start, 1 = shelter 1, 2 = shelter 2, 3 = crest
+var found_red_scarf: bool = false
+var hevi_scarf_answer: String = "" # "hope" or "truth"
+var chapter3_completed: bool = false
 var is_holding_cira: bool = false
 var is_cira_covered: bool = false
 
@@ -202,7 +219,8 @@ var player_speed_multiplier: float = 1.0
 var master_volume: float = 0.85
 var music_volume: float = 0.80
 var ambience_volume: float = 0.85
-var pixel_style_mode: int = 0 # 0 = Cozy Pixel 360p, 1 = Retro 270p, 2 = Soft Miniature HD
+const PIXEL_STYLE_COUNT: int = 7
+var pixel_style_mode: int = 0 # 0..6 (see get_pixel_style_name)
 var fullscreen_enabled: bool = false
 var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
 ## Furthest chapter reached (0 Prologue, 1 Chapter I, 2 Chapter II): the main menu only
@@ -213,8 +231,13 @@ var unlocked_chapter: int = 0
 var _pending_load_data: Dictionary = {}
 
 
+const CURSOR_DEFAULT_PATH: String = "res://assets/ui/cursor_default.png"
+const CURSOR_INTERACT_PATH: String = "res://assets/ui/cursor_interact.png"
+
+
 func _ready() -> void:
 	_ensure_input_actions()
+	_apply_custom_cursors()
 	load_settings()
 	# Saves from before chapters were unlocked still count as having got that far.
 	match String(get_save_summary().get("chapter", "")):
@@ -222,6 +245,19 @@ func _ready() -> void:
 			unlocked_chapter = maxi(unlocked_chapter, 1)
 		"chapter2":
 			unlocked_chapter = maxi(unlocked_chapter, 2)
+		"chapter3":
+			unlocked_chapter = maxi(unlocked_chapter, 3)
+
+
+func _apply_custom_cursors() -> void:
+	if is_mobile() or DisplayServer.get_name() == "headless":
+		return
+	var default_tex: Texture2D = load(CURSOR_DEFAULT_PATH) as Texture2D
+	if default_tex != null:
+		Input.set_custom_mouse_cursor(default_tex, Input.CURSOR_ARROW, Vector2(1.0, 1.0))
+	var interact_tex: Texture2D = load(CURSOR_INTERACT_PATH) as Texture2D
+	if interact_tex != null:
+		Input.set_custom_mouse_cursor(interact_tex, Input.CURSOR_POINTING_HAND, Vector2(5.0, 1.0))
 
 
 func _ensure_input_actions() -> void:
@@ -267,10 +303,12 @@ func load_settings() -> void:
 	master_volume = clampf(float(cfg.get_value("audio", "master", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music", 0.80)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience", 0.85)), 0.0, 1.0)
-	pixel_style_mode = clampi(int(cfg.get_value("video", "pixel_style_mode", 0)), 0, 2)
+	# Always start in the default visual look (0 = PS1 / 1988 Dusk); players can still
+	# switch styles live during a session with [P] or in Settings.
+	pixel_style_mode = 0
 	fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", false))
 	text_speed_mode = clampi(int(cfg.get_value("gameplay", "text_speed_mode", 1)), 0, 2)
-	unlocked_chapter = clampi(int(cfg.get_value("progress", "unlocked_chapter", 0)), 0, 2)
+	unlocked_chapter = clampi(int(cfg.get_value("progress", "unlocked_chapter", 0)), 0, 3)
 	_apply_window_mode()
 	audio_settings_changed.emit()
 
@@ -342,7 +380,7 @@ func get_text_speed_name() -> String:
 
 
 func cycle_pixel_style() -> void:
-	pixel_style_mode = (pixel_style_mode + 1) % 3
+	pixel_style_mode = (pixel_style_mode + 1) % PIXEL_STYLE_COUNT
 	pixel_style_changed.emit(pixel_style_mode)
 	save_settings()
 
@@ -350,11 +388,19 @@ func cycle_pixel_style() -> void:
 func get_pixel_style_name() -> String:
 	match pixel_style_mode:
 		0:
-			return "Cozy Pixel"
+			return "PS1 / 1988 Dusk"
 		1:
-			return "Retro Pixel"
+			return "Cozy Pixel (360p)"
+		2:
+			return "Crisp Pixel (480p)"
+		3:
+			return "Retro Pixel (270p)"
+		4:
+			return "Ink & Woodcut"
+		5:
+			return "1988 Archival Film"
 		_:
-			return "Soft Miniature"
+			return "Soft Miniature (HD)"
 
 
 # ------------------------------------------------------------------
@@ -380,6 +426,8 @@ func get_save_summary() -> Dictionary:
 		label = "Act I · The Ridge"
 	elif chap == "chapter2":
 		label = "Act I · The Trail to the Şikeft"
+	elif chap == "chapter3":
+		label = "Act II · The Derbend Pass"
 	return {
 		"chapter": chap,
 		"label": label,
@@ -451,6 +499,8 @@ func apply_save_payload(d: Dictionary) -> String:
 	is_transitioning = false
 	if current_chapter == "prologue" and prologue_choice == "kelim":
 		player_speed_multiplier = 0.76
+	elif current_chapter == "chapter2":
+		update_chapter2_movement_weight()
 	else:
 		player_speed_multiplier = 1.0
 
@@ -462,6 +512,8 @@ func apply_save_payload(d: Dictionary) -> String:
 		target_scene = "res://scenes/chapter1/Chapter1.tscn"
 	elif current_chapter == "chapter2":
 		target_scene = "res://scenes/chapter2/Chapter2.tscn"
+	elif current_chapter == "chapter3":
+		target_scene = "res://scenes/chapter3/Chapter3.tscn"
 	return target_scene
 
 
@@ -562,7 +614,7 @@ func start_chapter2_state() -> void:
 	is_inventory_open = false
 	is_pause_open = false
 	is_transitioning = false
-	set_movement_weight(0.95)
+	update_chapter2_movement_weight()
 	if prologue_choice == "kelim" and not has_item("kelim"):
 		add_item("kelim")
 	elif prologue_choice == "photograph" and not has_item("photograph"):
@@ -572,6 +624,27 @@ func start_chapter2_state() -> void:
 	inventory_changed.emit(inventory)
 	# Replace Chapter I's objective immediately so it never lingers on the new HUD.
 	set_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
+
+
+func start_chapter3_state() -> void:
+	current_chapter = "chapter3"
+	unlock_chapter(3)
+	_reset_flags(["chapter3"])
+	is_holding_cira = false
+	is_cira_covered = false
+	is_dialogue_active = false
+	is_inventory_open = false
+	is_pause_open = false
+	is_transitioning = false
+	set_movement_weight(0.92)
+	if chapter2_choice == "":
+		chapter2_choice = "border_pass"
+	if prologue_choice == "kelim" and not has_item("kelim") and not gave_kelim:
+		add_item("kelim")
+	elif prologue_choice == "photograph" and not has_item("photograph"):
+		add_item("photograph")
+	inventory_changed.emit(inventory)
+	set_objective("Scout ahead to the first shelter rock on the Derbend pass.")
 
 
 func set_holding_cira(holding: bool) -> void:
@@ -585,8 +658,19 @@ func set_cira_covered(covered: bool) -> void:
 	if is_cira_covered == covered:
 		return
 	is_cira_covered = covered
-	set_movement_weight(0.68 if covered else 0.95)
+	update_chapter2_movement_weight()
 	cira_covered_changed.emit(covered)
+
+
+## Chapter II pace: slow and steady while supporting Dayê uphill (even slower when covering
+## the çira), returning to normal walking speed once Dayê sits down in the şikeft.
+func update_chapter2_movement_weight() -> void:
+	if current_chapter != "chapter2":
+		return
+	if daye_in_cave:
+		set_movement_weight(0.68 if is_cira_covered else 0.95)
+	else:
+		set_movement_weight(0.42 if is_cira_covered else 0.52)
 
 
 func set_prologue_choice(choice: String) -> void:
@@ -631,7 +715,7 @@ func is_keepsake(item_id: String) -> bool:
 
 
 func set_movement_weight(multiplier: float) -> void:
-	player_speed_multiplier = clampf(multiplier, 0.5, 1.2)
+	player_speed_multiplier = clampf(multiplier, 0.35, 1.2)
 	movement_weight_changed.emit(player_speed_multiplier)
 
 

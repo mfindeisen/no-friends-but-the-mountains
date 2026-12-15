@@ -311,6 +311,21 @@ func set_chapter2_mix(fire_level: float, helicopter_level: float, in_cave: bool)
 		_play_music("menu", -13.0, -30.0)
 
 
+func start_chapter3_ambience() -> void:
+	_mode = "chapter3"
+	_in_cave = false
+	_step_surface = "gravel"
+	_target_ambient_gain = 0.94
+	_fire_intensity = 0.0
+	_helicopter_intensity = 0.0
+	_stream_intensity = 0.0
+	_play_music("ridge", -12.0, -32.0)
+
+
+func set_chapter3_mix(helicopter_level: float) -> void:
+	_helicopter_intensity = clampf(helicopter_level, 0.0, 1.0)
+
+
 ## One footstep at heel strike. `run_amount` 0 = walking, 1 = running.
 func play_footstep(run_amount: float = 0.0) -> void:
 	var variants: Array = _step_variants(_step_surface)
@@ -392,6 +407,8 @@ func _bed_gains() -> Dictionary:
 		"chapter2":
 			var wind: String = "wind_soft" if _in_cave else "wind"
 			return {wind: 1.0, "fire": _fire_intensity * 0.35, "rotor": _helicopter_intensity * 0.6, "river": _stream_intensity}
+		"chapter3":
+			return {"wind": 1.0, "river": 0.24, "rotor": _helicopter_intensity * 0.7}
 		_:
 			return {"wind_soft": 1.0, "river": _stream_intensity * 0.45, "fire": _fire_intensity * 0.3}
 

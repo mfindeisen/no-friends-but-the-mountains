@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_menu"]
 [ext_resource type="Texture2D" path="res://assets/textures/main_menu_bg.jpg" id="2_bg"]
@@ -6,6 +6,22 @@
 [ext_resource type="Theme" path="res://assets/ui/pixel_theme.tres" id="4_theme"]
 [ext_resource type="Shader" path="res://assets/shaders/dither_scrim.gdshader" id="5_scrim"]
 [ext_resource type="Texture2D" path="res://assets/ui/pixel/divider.png" id="6_div"]
+[ext_resource type="Shader" path="res://assets/shaders/cozy_pixel_diorama.gdshader" id="7_style"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_menu_style"]
+shader = ExtResource("7_style")
+shader_parameter/target_resolution = Vector2(480, 270)
+shader_parameter/pixel_enabled = 1.0
+shader_parameter/dither_strength = 0.036
+shader_parameter/color_steps = 20.0
+shader_parameter/tilt_shift_strength = 0.0
+shader_parameter/warm_tint = 0.06
+shader_parameter/vignette_strength = 0.34
+shader_parameter/saturation = 0.86
+shader_parameter/contrast = 1.08
+shader_parameter/shadow_cool = 1.55
+shader_parameter/edge_strength = 0.0
+shader_parameter/grain_strength = 0.035
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_scrim"]
 shader = ExtResource("5_scrim")
@@ -71,6 +87,19 @@ initial_velocity_max = 15.0
 scale_amount_min = 2.0
 scale_amount_max = 2.0
 color_ramp = SubResource("Gradient_ember")
+
+[node name="BgStyleCopy" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
+[node name="BgStyleFilter" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_menu_style")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="LeftMargin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -170,6 +199,13 @@ layout_mode = 2
 size_flags_horizontal = 0
 theme_type_variation = &"MenuItemSmall"
 text = "II   The Trail to the Şikeft"
+alignment = 0
+
+[node name="BtnChapter3" type="Button" parent="LeftMargin/VBox/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = &"MenuItemSmall"
+text = "III  The Derbend Pass"
 alignment = 0
 
 [node name="SettingsGap" type="Control" parent="LeftMargin/VBox/Buttons"]

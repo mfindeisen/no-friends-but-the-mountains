@@ -51,6 +51,11 @@ var _holding_cira: bool = false
 var _cira_flicker_t: float = 0.0
 ## Walking someone arm in arm: no running, left arm around them.
 var _supporting: bool = false
+var _crouched: bool = false
+var _escort_walk_t: float = 0.0
+var _escort_next_pause: float = 5.5
+var _escort_pause_left: float = 0.0
+var _escort_pace: float = 1.0
 
 
 func _ready() -> void:
@@ -102,12 +107,47 @@ func set_carrying_kelim(carrying: bool) -> void:
 ## Avîn's arm around someone walking at her left; she cannot run while supporting them.
 func set_supporting_left(supporting: bool) -> void:
 	_supporting = supporting
+	if supporting:
+		_escort_walk_t = 0.0
+		_escort_pause_left = 0.0
+		_escort_next_pause = randf_range(4.5, 7.5)
+		_escort_pace = 1.0
+	else:
+		_escort_pause_left = 0.0
+		_escort_pace = 1.0
 	if _animator != null:
 		_animator.supporting_left = supporting
 
 
 func is_supporting() -> bool:
 	return _supporting
+
+
+func set_crouched(crouched: bool, instant: bool = false) -> void:
+	_crouched = crouched
+	if _animator != null:
+		if instant:
+			_animator.snap_crouch(crouched)
+		else:
+			_animator.crouched = crouched
+	if _cold_breath != null:
+		_cold_breath.position.y = 0.92 if crouched else 1.42
+
+
+func face_point(world_pos: Vector3) -> void:
+	var to_t: Vector3 = world_pos - global_position
+	to_t.y = 0.0
+	if to_t.length_squared() > 0.002:
+		_face_target_yaw = atan2(-to_t.x, -to_t.z)
+		_face_target_active = true
+
+
+func is_crouched() -> bool:
+	return _crouched
+
+
+func is_escort_pausing() -> bool:
+	return _supporting and _escort_pause_left > 0.0
 
 
 func get_animator() -> HumanoidAnimator:
@@ -386,6 +426,11 @@ func _resolve_pending_click_interaction() -> void:
 		return
 	if not GameState.can_player_move() or _action_lock_movement:
 		return
+	var target_node := _pending_click_interactable as Node3D
+	var horiz_dist: float = Vector2(target_node.global_position.x - global_position.x, target_node.global_position.z - global_position.z).length()
+	var stuck_close: bool = _has_click_target and Vector2(velocity.x, velocity.z).length() < 0.08
+	if horiz_dist > 0.90 and _has_click_target and not stuck_close:
+		return
 	var target: Node = _pending_click_interactable
 	_clear_click_target()
 	velocity.x = 0.0
@@ -459,7 +504,9 @@ func _physics_process(delta: float) -> void:
 				wants_run = _click_wants_run and dist_left > 1.4 and not _supporting
 
 	var target_base: float = _cinematic_speed if _cinematic_walk_active else (run_speed if wants_run else walk_speed)
-	var speed: float = target_base * (1.0 if _cinematic_walk_active else GameState.player_speed_multiplier)
+	var crouch_mul: float = (0.72 if wants_run else 0.78) if (_crouched and not _cinematic_walk_active) else 1.0
+	var escort_cadence: float = 1.0 if _cinematic_walk_active else _update_escort_cadence(delta, move_dir.length() > 0.05)
+	var speed: float = target_base * crouch_mul * (1.0 if _cinematic_walk_active else GameState.player_speed_multiplier * escort_cadence)
 	var accel: float = 10.5 if move_dir.length() > 0.05 else 12.0
 	velocity.x = lerpf(velocity.x, move_dir.x * speed, clampf(delta * accel, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, move_dir.z * speed, clampf(delta * accel, 0.0, 1.0))
@@ -467,6 +514,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
+	var prev_yaw: float = visual_root.rotation.y
 	if horiz_speed > 0.12:
 		_face_target_active = false
 		var target_yaw: float = atan2(-velocity.x, -velocity.z)
@@ -480,10 +528,51 @@ func _physics_process(delta: float) -> void:
 		cira_light.light_energy = base_e + sin(_cira_flicker_t * 7.8) * (0.04 if GameState.is_cira_covered else 0.26) + sin(_cira_flicker_t * 14.3) * (0.02 if GameState.is_cira_covered else 0.12)
 
 	if _animator != null:
+		var grade: float = 0.0
+		if is_on_floor():
+			var fwd: Vector3 = -visual_root.global_transform.basis.z
+			fwd.y = 0.0
+			if fwd.length_squared() > 0.001:
+				grade = -get_floor_normal().dot(fwd.normalized())
+		_animator.slope_grade = grade
+		var yaw_rate: float = angle_difference(prev_yaw, visual_root.rotation.y) / maxf(delta, 0.001)
+		_animator.turn_bank = clampf(yaw_rate * 0.22, -1.0, 1.0) if horiz_speed > 0.35 else 0.0
 		_animator.update_locomotion(delta, horiz_speed, wants_run)
 
 	_refresh_nearest_interactable()
 	_resolve_pending_click_interaction()
+
+
+func _update_escort_cadence(delta: float, is_moving: bool) -> float:
+	if not _supporting:
+		_escort_pause_left = 0.0
+		_escort_pace = 1.0
+		return 1.0
+
+	if not is_moving:
+		if _escort_pause_left > 0.0:
+			_escort_pause_left = maxf(_escort_pause_left - delta, 0.0)
+		_escort_pace = move_toward(_escort_pace, 1.0, delta * 2.5)
+		return _escort_pace
+
+	if _escort_pause_left > 0.0:
+		_escort_pause_left = maxf(_escort_pause_left - delta, 0.0)
+		_escort_pace = lerpf(_escort_pace, 0.0, clampf(delta * 4.0, 0.0, 1.0))
+		if _escort_pause_left <= 0.0:
+			_escort_next_pause = _escort_walk_t + randf_range(5.0, 8.8)
+		return _escort_pace
+
+	_escort_walk_t += delta
+	if _escort_walk_t >= _escort_next_pause:
+		_escort_pause_left = randf_range(0.95, 1.55)
+		AudioManager.play_foley("cloth")
+		return _escort_pace
+
+	# Irregular, limping uphill cadence: alternating slow hesitation and steadier steps.
+	var uneven: float = 0.90 + sin(_escort_walk_t * 2.35) * 0.22 + sin(_escort_walk_t * 1.17 + 1.4) * 0.14 + sin(_escort_walk_t * 4.1) * 0.06
+	var target_pace: float = clampf(uneven, 0.56, 1.18)
+	_escort_pace = lerpf(_escort_pace, target_pace, clampf(delta * 4.5, 0.0, 1.0))
+	return _escort_pace
 
 
 func _camera_relative_dir(input_vec: Vector2) -> Vector3:
@@ -527,4 +616,6 @@ func _refresh_nearest_interactable() -> void:
 
 	if best != _current_interactable:
 		_current_interactable = best
+		if _animator != null:
+			_animator.set_look_target(_current_interactable as Node3D)
 		nearest_interactable_changed.emit(_current_interactable)

@@ -21,6 +21,10 @@ const OUTLINE_SHADER_MOBILE: Shader = preload("res://assets/shaders/pixel_outlin
 
 var _target: Node3D = null
 var _cinematic_pan: bool = false
+var _custom_pan: bool = false
+var _custom_pan_pos: Vector3 = Vector3.ZERO
+var _custom_pan_look: Vector3 = Vector3.ZERO
+var _custom_pan_damp: float = 1.2
 var _pan_offset_target: Vector3 = Vector3(6.5, 13.8, 15.5)
 var _pan_look_target: Vector3 = Vector3(0.0, 6.2, -16.0)
 var _current_look: Vector3 = Vector3.ZERO
@@ -62,6 +66,7 @@ func _build_outline_pass() -> void:
 func set_target(node: Node3D) -> void:
 	_target = node
 	_cinematic_pan = false
+	_custom_pan = false
 	if _target != null:
 		global_position = _target.global_position + follow_offset
 		_current_look = _target.global_position + look_offset
@@ -77,9 +82,28 @@ func shake(strength: float, duration: float) -> void:
 
 func begin_pass_cinematic_pan() -> void:
 	_cinematic_pan = true
+	_custom_pan = false
+
+
+func begin_custom_cinematic_pan(world_pos: Vector3, world_look: Vector3, damping: float = 1.15) -> void:
+	_custom_pan = true
+	_cinematic_pan = false
+	_custom_pan_pos = world_pos
+	_custom_pan_look = world_look
+	_custom_pan_damp = damping
+
+
+func end_cinematic_pan() -> void:
+	_cinematic_pan = false
+	_custom_pan = false
 
 
 func _process(delta: float) -> void:
+	if _custom_pan:
+		global_position = global_position.lerp(_custom_pan_pos, 1.0 - exp(-_custom_pan_damp * delta))
+		_current_look = _current_look.lerp(_custom_pan_look, 1.0 - exp(-_custom_pan_damp * 1.35 * delta))
+		camera.look_at(_current_look, Vector3.UP)
+		return
 	if _target == null:
 		return
 	var offset: Vector3 = _pan_offset_target if _cinematic_pan else follow_offset

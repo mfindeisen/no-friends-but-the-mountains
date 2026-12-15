@@ -61,8 +61,8 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 	var x_max: float = 34.0
 	var z_min: float = -78.0
 	var z_max: float = 20.0
-	var cols: int = 32
-	var rows: int = 48
+	var cols: int = 64
+	var rows: int = 92
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []
@@ -155,7 +155,7 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 	ctrl._doorstep_zone = ctrl._add_interact_zone(
 		"DoorstepChoiceZone",
 		Vector3(-2.6, PrologueController.slope_y(4.3) + 0.9, 4.3),
-		2.65,
+		1.0,
 		"Pause at the family doorstep",
 		false,
 		ctrl._on_doorstep_interacted,

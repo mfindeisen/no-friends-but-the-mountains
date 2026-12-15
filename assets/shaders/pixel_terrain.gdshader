@@ -11,6 +11,7 @@ render_mode diffuse_lambert, specular_disabled;
 // - The near-white clay/ash/pebble detail texture sits on top (as before).
 
 uniform sampler2D detail_tex : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D rock_detail_tex : source_color, filter_nearest_mipmap, repeat_enable;
 uniform float texel_m = 0.125;
 uniform sampler2D macro_noise : filter_linear, repeat_enable;
 uniform float macro_size = 16.0;        // metres per noise tile
@@ -19,6 +20,8 @@ uniform vec3 light_mul = vec3(1.12, 1.08, 0.98);
 uniform vec4 grass_color : source_color = vec4(0.36, 0.42, 0.27, 1.0);
 uniform float grass_amount : hint_range(0.0, 1.0) = 0.0;
 uniform float patch_amount : hint_range(0.0, 1.0) = 1.0;
+uniform vec4 rock_slope_color : source_color = vec4(0.68, 0.64, 0.57, 1.0);
+uniform float rock_slope_amount : hint_range(0.0, 1.0) = 0.72;
 
 varying vec3 v_wp;
 varying vec3 v_wn;
@@ -62,13 +65,31 @@ void fragment() {
 	vec3 grass = grass_color.rgb * (n2 > 0.7 ? 1.12 : 1.0);
 	col = mix(col, grass, grass_m * 0.85);
 
+	// Steep slopes expose stratified Zagros limestone rock with horizontal bedding bands.
+	float steep = 1.0 - smoothstep(0.60, 0.82, v_wn.y);
+	float rock_mask = step(0.35, steep + dither * 0.16) * rock_slope_amount;
+	float strata_band = sin(v_wp.y * 4.8 + n1 * 2.6) * 0.5 + 0.5;
+	float strata_step = step(0.52, strata_band + dither * 0.12);
+	vec3 rock_col = mix(rock_slope_color.rgb * 0.86, rock_slope_color.rgb * 1.08, strata_step);
+	col = mix(col, rock_col, rock_mask * 0.78);
+
 	// Detail texture: top projection on flat ground, side projections on slopes.
 	vec3 aw = abs(v_wn);
 	vec2 duv = v_wp.xz;
 	if (aw.x > aw.y && aw.x > aw.z) duv = v_wp.zy;
 	else if (aw.z > aw.y) duv = v_wp.xy;
-	vec3 detail = texture(detail_tex, duv / (64.0 * texel_m)).rgb;
+	vec3 earth_det = texture(detail_tex, duv / (64.0 * texel_m)).rgb;
+	vec3 rock_det = texture(rock_detail_tex, duv / (64.0 * 0.09)).rgb;
+	vec3 detail = mix(earth_det, rock_det, rock_mask);
 
 	ALBEDO = col * detail;
-	ROUGHNESS = 0.95;
+	ROUGHNESS = 0.96;
+}
+
+void light() {
+	float ndl = dot(NORMAL, LIGHT);
+	// Softly stepped pixel-art lighting matching stylized_surface.gdshader without harsh banding on gentle hills.
+	float stepped = ndl > 0.52 ? 1.0 : (ndl > 0.22 ? 0.74 : (ndl > 0.02 ? 0.42 : 0.0));
+	float lit = mix(max(ndl, 0.0), stepped, 0.65);
+	DIFFUSE_LIGHT += lit * ATTENUATION * LIGHT_COLOR / PI;
 }

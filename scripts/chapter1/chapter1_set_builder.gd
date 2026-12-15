@@ -66,8 +66,8 @@ static func _build_ridge_terrain(ctrl: Chapter1Controller) -> void:
 	var x_max: float = 26.0
 	var z_min: float = -28.0
 	var z_max: float = 20.0
-	var cols: int = 52
-	var rows: int = 38
+	var cols: int = 84
+	var rows: int = 64
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []

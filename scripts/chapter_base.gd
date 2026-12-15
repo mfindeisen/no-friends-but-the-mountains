@@ -84,7 +84,7 @@ func _add_interact_zone(
 	zone.position = pos
 	var cs := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
-	sph.radius = radius
+	sph.radius = clampf(radius * 0.85, 0.68, 0.95)
 	cs.shape = sph
 	zone.add_child(cs)
 	zone.interacted.connect(callback)
