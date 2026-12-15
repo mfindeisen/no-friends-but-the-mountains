@@ -7,6 +7,7 @@ class_name MainMenuController
 
 const ARROW: Texture2D = preload("res://assets/ui/pixel/arrow.png")
 const ARROW_BLANK: Texture2D = preload("res://assets/ui/pixel/arrow_blank.png")
+const GITHUB_URL: String = "https://github.com/mfindeisen/no-friends-but-the-mountains"
 
 @onready var _bg_art: TextureRect = $BgArt
 @onready var _bg_style_filter: ColorRect = $BgStyleFilter
@@ -19,9 +20,15 @@ const ARROW_BLANK: Texture2D = preload("res://assets/ui/pixel/arrow_blank.png")
 @onready var _btn_chapter3: Button = $LeftMargin/VBox/Buttons/BtnChapter3
 @onready var _btn_settings: Button = $LeftMargin/VBox/Buttons/BtnSettings
 @onready var _btn_language: Button = $LeftMargin/VBox/Buttons/BtnLanguage
+@onready var _btn_credits: Button = $LeftMargin/VBox/Buttons/BtnCredits
 @onready var _btn_quit: Button = $LeftMargin/VBox/Buttons/BtnQuit
 @onready var _content_box: MarginContainer = $LeftMargin
 @onready var _title: Label = $LeftMargin/VBox/Title
+@onready var _version_label: Label = $VersionLabel
+@onready var _credits_overlay: ColorRect = $CreditsOverlay
+@onready var _credits_version: Label = $CreditsOverlay/Center/Panel/VBox/Version
+@onready var _btn_github: Button = $CreditsOverlay/Center/Panel/VBox/BtnGitHub
+@onready var _btn_close_credits: Button = $CreditsOverlay/Center/Panel/VBox/BtnCloseCredits
 @onready var _settings_menu: SettingsPauseMenu = $SettingsMenu
 
 var _t: float = 0.0
@@ -41,7 +48,12 @@ func _ready() -> void:
 	_btn_chapter3.pressed.connect(_on_begin_chapter3)
 	_btn_settings.pressed.connect(_on_open_settings)
 	_btn_language.pressed.connect(_on_cycle_language)
+	_btn_credits.pressed.connect(_on_open_credits)
 	_btn_quit.pressed.connect(_on_quit)
+	_btn_github.pressed.connect(_on_open_github)
+	_btn_close_credits.pressed.connect(_on_close_credits)
+	_refresh_version_labels()
+	_credits_overlay.visible = false
 	Localization.language_changed.connect(_on_language_changed)
 	GameState.pixel_style_changed.connect(_on_pixel_style_changed)
 	_on_pixel_style_changed(GameState.pixel_style_mode)
@@ -72,6 +84,17 @@ func _ready() -> void:
 
 func _on_language_changed(_code: String) -> void:
 	_refresh_language_button()
+	_refresh_version_labels()
+
+
+func _game_version() -> String:
+	return "v" + String(ProjectSettings.get_setting("application/config/version", "0.4.0"))
+
+
+func _refresh_version_labels() -> void:
+	var ver: String = _game_version()
+	_version_label.text = ver
+	_credits_version.text = tr("Version %s") % ver
 
 
 func _on_pixel_style_changed(mode: int) -> void:
@@ -80,7 +103,7 @@ func _on_pixel_style_changed(mode: int) -> void:
 
 
 func _menu_items() -> Array[Button]:
-	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_chapter3, _btn_settings, _btn_language, _btn_quit]
+	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_chapter3, _btn_settings, _btn_language, _btn_credits, _btn_quit]
 
 
 func _setup_menu_items() -> void:
@@ -107,7 +130,7 @@ func _focus_first_item() -> void:
 
 
 func _settings_menu_open() -> bool:
-	return _settings_menu.is_open()
+	return _settings_menu.is_open() or _credits_overlay.visible
 
 
 func _refresh_continue_button() -> void:
@@ -130,7 +153,7 @@ func _apply_script_sizes() -> void:
 	var arabic: bool = Localization.current_language == "ckb"
 	_title.add_theme_font_size_override("font_size", 50 if arabic else 72)
 	_title.add_theme_constant_override("line_spacing", -22 if arabic else -10)
-	for btn in [_btn_continue, _btn_prologue, _btn_settings, _btn_language, _btn_quit]:
+	for btn in [_btn_continue, _btn_prologue, _btn_settings, _btn_language, _btn_credits, _btn_quit]:
 		if arabic:
 			btn.add_theme_font_size_override("font_size", 28)
 		else:
@@ -157,6 +180,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _launching:
 		return
+	if _credits_overlay.visible and event.is_action_pressed("ui_cancel"):
+		_on_close_credits()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("toggle_pixel_style"):
 		AudioManager.play_choice_chime()
 		GameState.cycle_pixel_style()
@@ -166,6 +193,23 @@ func _input(event: InputEvent) -> void:
 func _on_open_settings() -> void:
 	AudioManager.play_choice_chime()
 	_settings_menu.open_menu()
+
+
+func _on_open_credits() -> void:
+	AudioManager.play_choice_chime()
+	_credits_overlay.visible = true
+	_btn_close_credits.grab_focus()
+
+
+func _on_close_credits() -> void:
+	AudioManager.play_choice_chime()
+	_credits_overlay.visible = false
+	_btn_credits.grab_focus()
+
+
+func _on_open_github() -> void:
+	AudioManager.play_choice_chime()
+	OS.shell_open(GITHUB_URL)
 
 
 func _on_continue_game() -> void:

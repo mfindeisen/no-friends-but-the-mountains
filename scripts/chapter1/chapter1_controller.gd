@@ -187,7 +187,7 @@ func _build_npcs_and_interactables() -> void:
 	npcs_root.add_child(sirin)
 	sirin.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.38, -0.20)))
 	_sirin_animator = _attach_npc_animator(sirin, "sirin")
-	_sirin_zone = _add_interact_zone("SirinZone", _sirin_pos + Vector3(-0.6, 0.9, 0.5), 1.05, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
+	_sirin_zone = _add_interact_zone("SirinZone", Vector3(2.25, ridge_y(2.25, 1.9) + 0.9, 1.9), 1.45, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
 	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the canyon
 	_rostem_pos = Vector3(11.6, ridge_y(11.6, -1.6), -1.6)

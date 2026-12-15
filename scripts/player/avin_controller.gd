@@ -501,6 +501,16 @@ func _physics_process(delta: float) -> void:
 				_clear_click_target()
 			else:
 				move_dir = to_target / dist_left
+				# Gently steer around blocking props (e.g. campfire ring, boulders) during click-to-move.
+				if is_on_wall():
+					var wn: Vector3 = get_wall_normal()
+					wn.y = 0.0
+					if wn.length_squared() > 0.01:
+						wn = wn.normalized()
+						var tangent := Vector3(-wn.z, 0.0, wn.x)
+						if tangent.dot(move_dir) < 0.0:
+							tangent = -tangent
+						move_dir = (move_dir * 0.35 + tangent * 0.85).normalized()
 				wants_run = _click_wants_run and dist_left > 1.4 and not _supporting
 
 	var target_base: float = _cinematic_speed if _cinematic_walk_active else (run_speed if wants_run else walk_speed)

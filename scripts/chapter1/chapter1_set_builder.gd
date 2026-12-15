@@ -234,7 +234,7 @@ static func _build_camp_and_environment(ctrl: Chapter1Controller) -> void:
 
 	# --- Central Stone Campfire Ring & Stacked Metal Caydan ---
 	var fire_pos := Vector3(1.8, Chapter1Controller.ridge_y(1.8, 2.2), 2.2)
-	ctrl._place_prop(CAMPFIRE_SCENE, fire_pos, -25.0, Vector3.ONE, Vector3(1.5, 0.7, 1.5))
+	ctrl._place_prop(CAMPFIRE_SCENE, fire_pos, -25.0, Vector3.ONE, Vector3(1.15, 0.65, 1.15))
 
 	ctrl._dying_ember_light = OmniLight3D.new()
 	ctrl._dying_ember_light.name = "DyingEmbers"
