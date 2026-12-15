@@ -20,8 +20,8 @@ const COLLAPSE_Z: float = -7.4
 ## where her grandchildren stand by her (Hêvî at her shoulder, Azad at her feet).
 const GULE_SIT := Vector2(-4.25, -15.6)
 const GULE_KIDS: Array[Vector2] = [Vector2(-3.95, -14.75), Vector2(-2.55, -16.35)]
-## Below the crest the three go on alone along these points (x, z) and fade out.
-const GULE_CREST: Array[Vector2] = [Vector2(0.1, -48.0), Vector2(0.0, -53.0), Vector2(0.0, -58.0)]
+## Deep inside the rocky mountain passage, the three go on alone into the mist ahead.
+const GULE_CREST: Array[Vector2] = [Vector2(0.1, -65.0), Vector2(0.0, -73.0), Vector2(0.0, -82.0), Vector2(0.0, -90.0)]
 
 @onready var moon_light: DirectionalLight3D = $MoonLight
 @onready var fires_root: Node3D = $FiresRoot
@@ -138,9 +138,12 @@ func _restore_escort_state() -> void:
 static func slope_y(z: float) -> float:
 	if z >= 2.0:
 		return 0.0
-	if z <= -54.0:
-		return (2.0 - (-54.0)) * 0.175
-	return (2.0 - z) * 0.175
+	if z >= -54.0:
+		return (2.0 - z) * 0.175
+	var pass_base: float = 56.0 * 0.175
+	if z >= -88.0:
+		return pass_base + (-54.0 - z) * 0.115
+	return pass_base + 34.0 * 0.115 + (-88.0 - z) * 0.04
 
 
 func _build_fires() -> void:
@@ -472,8 +475,8 @@ func _build_searchlight() -> void:
 # last few metres, as if dropping out of sight beyond the crest, and free themselves.
 const FLEE_SKELETON: Array[Vector2] = [
 	Vector2(0.6, -8.0), Vector2(0.9, -16.0), Vector2(1.2, -23.0), Vector2(1.1, -27.5),
-	Vector2(0.9, -32.0), Vector2(0.4, -40.0), Vector2(0.1, -48.0), Vector2(0.0, -55.0),
-	Vector2(0.0, -60.5),
+	Vector2(0.9, -32.0), Vector2(0.4, -40.0), Vector2(0.1, -48.0), Vector2(0.0, -56.0),
+	Vector2(0.0, -65.0), Vector2(0.0, -75.0), Vector2(0.0, -86.0),
 ]
 const K := VillagerLook.Kind
 
@@ -621,9 +624,12 @@ func _build_grandmother_escort() -> void:
 	villagers_root.add_child(_escort)
 
 
-## Ground height at (x, z), matching the terrain's raised flanks beyond the alley.
+## Ground height at (x, z), matching the terrain's raised flanks beyond the alley & upper pass.
 func _flee_point(x: float, z: float) -> Vector3:
-	return Vector3(x, slope_y(z) + maxf(0.0, absf(x) - 4.8) * 0.34, z)
+	var gorge_t: float = clampf((-z - 42.0) / 36.0, 0.0, 1.0)
+	var corridor_half: float = lerpf(4.8, 3.8, gorge_t)
+	var flank_slope: float = lerpf(0.34, 0.62, gorge_t)
+	return Vector3(x, slope_y(z) + maxf(0.0, absf(x) - corridor_half) * flank_slope, z)
 
 
 func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, callback: Callable) -> void:
@@ -651,8 +657,9 @@ func _build_story_triggers() -> void:
 		_trigger_whisper("alley_fire")
 	)
 	_add_corridor_trigger("GrandmotherPleaTrigger", -13.8, 11.0, _on_grandmother_plea)
-	_add_corridor_trigger("GrandmotherFarewellTrigger", -49.5, 12.0, func() -> void:
+	_add_corridor_trigger("GrandmotherFarewellTrigger", -62.5, 12.0, func() -> void:
 		if GameState.prologue_escort == "escorting" and _escort != null:
+			_escort.relax_for_farewell()
 			dialogue_box.start_dialogue("grandmother_farewell")
 	)
 	_add_corridor_trigger("CartBottleneckTrigger", -25.0, 11.0, func() -> void:
@@ -668,7 +675,7 @@ func _build_story_triggers() -> void:
 		else:
 			GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	)
-	_add_corridor_trigger("MountainPassExitTrigger", -56.0, 12.0, func() -> void:
+	_add_corridor_trigger("MountainPassExitTrigger", -74.5, 12.0, func() -> void:
 		if _pass_reached:
 			return
 		_pass_reached = true
@@ -689,9 +696,9 @@ func _process(delta: float) -> void:
 		_drifting_ash.position = Vector3(avin.global_position.x, avin.global_position.y + 3.6, avin.global_position.z - 2.0)
 		_drifting_ash.emitting = avin.global_position.z > -44.0
 
-	# Smoothly shift night fog & moonlight toward cool pre-dawn alpine mist near the pass
+	# Smoothly shift night fog & moonlight toward cool pre-dawn alpine mist across the long pass
 	if avin != null and world_env != null and world_env.environment != null:
-		var pass_t: float = clampf((-avin.global_position.z - 34.0) / 24.0, 0.0, 1.0)
+		var pass_t: float = clampf((-avin.global_position.z - 36.0) / 40.0, 0.0, 1.0)
 		var env: Environment = world_env.environment
 		env.fog_light_color = Color(0.18, 0.17, 0.21).lerp(Color(0.34, 0.42, 0.52), pass_t)
 		env.volumetric_fog_albedo = Color(0.26, 0.25, 0.29).lerp(Color(0.46, 0.54, 0.62), pass_t)
@@ -1177,8 +1184,8 @@ func _on_searchlight_spotted() -> void:
 func _begin_cinematic_pass_exit() -> void:
 	GameState.is_transitioning = true
 	hud.hide_interact_prompt()
-	# Avin walks calmly forward into the alpine mist while camera rises toward the Zagros peaks
-	avin.start_cinematic_walk(Vector3(0.0, slope_y(-63.0), -63.0), 2.15)
+	# Avin walks calmly forward through the rocky passage into the alpine mist while camera rises toward the peaks
+	avin.start_cinematic_walk(Vector3(0.0, slope_y(-84.5), -84.5), 2.15)
 	camera_rig.begin_pass_cinematic_pan()
 	if not await _wait_sec(2.0):
 		return

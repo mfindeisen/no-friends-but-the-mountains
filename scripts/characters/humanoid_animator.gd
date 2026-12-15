@@ -37,6 +37,8 @@ var turn_bank: float = 0.0
 var catching_breath: bool = false
 ## True on the exposed Derbend pass: hunched crouch-walk while moving, deep hiding crouch while stopped.
 @export var crouched: bool = false
+## Child clutching the dress/hem ahead while walking (-1 = left hand, +1 = right hand, 0 = none).
+@export var holding_hem_side: int = 0
 
 var _pelvis: Node3D = null
 var _torso: Node3D = null
@@ -64,6 +66,10 @@ var _smooth_slope: float = 0.0
 var _smooth_bank: float = 0.0
 var _smooth_breath_pause: float = 0.0
 var _smooth_crouch: float = 0.0
+var _smooth_support: float = 0.0
+var _smooth_lean: float = 0.0
+var _smooth_hem_l: float = 0.0
+var _smooth_hem_r: float = 0.0
 var _smooth_look_yaw: float = 0.0
 var _smooth_look_pitch: float = 0.0
 var _look_target: Node3D = null
@@ -265,6 +271,11 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	_smooth_bank = lerpf(_smooth_bank, clampf(turn_bank, -1.0, 1.0), clampf(delta * 7.0, 0.0, 1.0))
 	_smooth_breath_pause = lerpf(_smooth_breath_pause, 1.0 if catching_breath else 0.0, clampf(delta * 4.0, 0.0, 1.0))
 	_smooth_crouch = lerpf(_smooth_crouch, 1.0 if crouched else 0.0, clampf(delta * 6.0, 0.0, 1.0))
+	var pose_rate: float = clampf(delta * 5.5, 0.0, 1.0)
+	_smooth_support = lerpf(_smooth_support, 1.0 if supporting_left else 0.0, pose_rate)
+	_smooth_lean = lerpf(_smooth_lean, 1.0 if leaning_on_right else 0.0, pose_rate)
+	_smooth_hem_r = lerpf(_smooth_hem_r, 1.0 if holding_hem_side > 0 else 0.0, pose_rate)
+	_smooth_hem_l = lerpf(_smooth_hem_l, 1.0 if holding_hem_side < 0 else 0.0, pose_rate)
 	var uphill: float = maxf(_smooth_slope, 0.0)
 	var downhill: float = minf(_smooth_slope, 0.0)
 	var breath: float = sin(_idle_time * 2.1)
@@ -337,36 +348,54 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 
 	# Walking arm in arm: Avîn braces and carries weight with her left arm wrapped firmly
 	# around the companion's back, while the companion leans heavily into Avîn's shoulder
-	# with a shorter, limping stride.
+	# with a shorter, limping stride. Smoothly blends in/out when taking or releasing hold.
 	var step_bob: float = sin(_gait_phase * 2.0) * 0.04 * m
-	if supporting_left:
-		pelvis_y -= 0.032 + maxf(0.0, sin(_gait_phase)) * 0.02 * m
-		sh_l_rot = Vector3(0.16, 0.56, -1.16 + step_bob)
-		fa_l_x = 1.28
-		torso_rot.z += 0.13 + sin(_gait_phase) * 0.035 * m
-		torso_rot.x -= 0.10
-		head_rot.y += 0.14
-		head_rot.z += 0.05
-	if leaning_on_right:
-		pelvis_y -= 0.055 + maxf(0.0, sin(_gait_phase)) * 0.045 * m
-		hip_l_x *= 0.74
-		hip_r_x *= 0.54
-		knee_r_x *= 0.72
-		sh_r_rot = Vector3(0.18, -0.44, 1.56 + step_bob)
-		fa_r_x = 0.82
-		sh_l_rot = Vector3(0.24 + sin(_gait_phase + PI) * 0.14 * m, 0.0, -0.14)
-		fa_l_x = 0.42
-		torso_rot.z -= 0.21 + sin(_gait_phase) * 0.04 * m
-		torso_rot.x -= 0.16
-		head_rot.z -= 0.12
-		head_rot.x -= 0.12
+	if _smooth_support > 0.005:
+		var sp: float = _smooth_support
+		pelvis_y -= (0.032 + maxf(0.0, sin(_gait_phase)) * 0.02 * m) * sp
+		sh_l_rot = sh_l_rot.lerp(Vector3(0.16, 0.56, -1.16 + step_bob), sp)
+		fa_l_x = lerpf(fa_l_x, 1.28, sp)
+		torso_rot.z += (0.13 + sin(_gait_phase) * 0.035 * m) * sp
+		torso_rot.x -= 0.10 * sp
+		head_rot.y += 0.14 * sp
+		head_rot.z += 0.05 * sp
+	if _smooth_lean > 0.005:
+		var ln: float = _smooth_lean
+		pelvis_y -= (0.055 + maxf(0.0, sin(_gait_phase)) * 0.045 * m) * ln
+		hip_l_x *= lerpf(1.0, 0.74, ln)
+		hip_r_x *= lerpf(1.0, 0.54, ln)
+		knee_r_x *= lerpf(1.0, 0.72, ln)
+		sh_r_rot = sh_r_rot.lerp(Vector3(0.18, -0.44, 1.56 + step_bob), ln)
+		fa_r_x = lerpf(fa_r_x, 0.82, ln)
+		sh_l_rot = sh_l_rot.lerp(Vector3(0.24 + sin(_gait_phase + PI) * 0.14 * m, 0.0, -0.14), ln)
+		fa_l_x = lerpf(fa_l_x, 0.42, ln)
+		torso_rot.z -= (0.21 + sin(_gait_phase) * 0.04 * m) * ln
+		torso_rot.x -= 0.16 * ln
+		head_rot.z -= 0.12 * ln
+		head_rot.x -= 0.12 * ln
 		# Visible stoop & heavy breath heave when pausing to catch her breath mid-climb.
 		if _smooth_breath_pause > 0.01:
-			var bp: float = _smooth_breath_pause
+			var bp: float = _smooth_breath_pause * ln
 			var heave: float = sin(_idle_time * 3.1) * 0.045 * bp
 			pelvis_y -= 0.042 * bp
 			torso_rot.x -= 0.24 * bp - heave
 			head_rot.x -= 0.16 * bp + heave * 0.8
+
+	# Child holding tightly onto the dress/hem of the woman walking right ahead;
+	# smoothly lowers their arm back to their side when holding_hem_side returns to 0.
+	var hem_w: float = maxf(_smooth_hem_l, _smooth_hem_r)
+	if hem_w > 0.005:
+		var reach_bob: float = sin(_gait_phase) * 0.05 * m
+		torso_rot.x -= 0.10 * hem_w
+		head_rot.x += 0.08 * hem_w
+		if _smooth_hem_r > 0.005:
+			sh_r_rot = sh_r_rot.lerp(Vector3(0.88 + reach_bob, -0.20, -0.08), _smooth_hem_r)
+			fa_r_x = lerpf(fa_r_x, 0.34, _smooth_hem_r)
+			head_rot.y -= 0.12 * _smooth_hem_r
+		if _smooth_hem_l > 0.005:
+			sh_l_rot = sh_l_rot.lerp(Vector3(0.88 + reach_bob, 0.20, 0.08), _smooth_hem_l)
+			fa_l_x = lerpf(fa_l_x, 0.34, _smooth_hem_l)
+			head_rot.y += 0.12 * _smooth_hem_l
 
 	# Exposed-pass crouch: deep hiding crouch against stones when idle, hunched crouch-scurry when moving.
 	if _smooth_crouch > 0.01:

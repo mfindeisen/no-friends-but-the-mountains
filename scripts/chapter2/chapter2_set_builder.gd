@@ -31,6 +31,7 @@ static func build(ctrl: Chapter2Controller) -> void:
 	_build_trail_terrain(ctrl)
 	_build_trail_boundaries(ctrl)
 	_build_goat_trail_environment(ctrl)
+	_build_grazing_goats(ctrl)
 	_build_sikeft_cave_sanctuary(ctrl)
 
 
@@ -510,3 +511,54 @@ static func _build_sikeft_cave_sanctuary(ctrl: Chapter2Controller) -> void:
 	ctrl._cave_fire.visible = false
 	ctrl._cave_fire.set_process(false)
 	ctrl.env_root.add_child(ctrl._cave_fire)
+
+
+## Places a small stray herd of Kurdish mountain goats (bizin) grazing quietly along the
+## rocky grassy verges of the goat trail, just outside the walkable corridor bounds so
+## they stay clearly lit in twilight and çira lamplight without ever blocking Avîn & Dayê.
+static func _build_grazing_goats(ctrl: Chapter2Controller) -> void:
+	var goats_root := Node3D.new()
+	goats_root.name = "GrazingGoats"
+	ctrl.env_root.add_child(goats_root)
+
+	var ground_fn := func(wx: float, wz: float) -> float:
+		if ctrl._ground != null:
+			return ctrl._ground.height(wx, wz)
+		return Chapter2Controller.trail_y(wz)
+
+	var specs: Array[Dictionary] = [
+		# Lower trail east verge: pale dun adult + smaller grey-buff young goat grazing near thyme
+		{"z": -2.2,  "dx":  3.35, "yaw":  52.0,  "variant": 2, "scale": 1.02, "tether": 0.42, "seed": 8821, "tuft": true},
+		{"z": -3.5,  "dx":  3.42, "yaw": 128.0,  "variant": 3, "scale": 0.80, "tether": 0.36, "seed": 8822, "tuft": false},
+		# Mid-trail past the rock step: classic black bizina reş on west bank & umber goat across
+		{"z": -20.2, "dx": -3.45, "yaw": -72.0,  "variant": 0, "scale": 1.04, "tether": 0.42, "seed": 8823, "tuft": true},
+		{"z": -19.0, "dx":  3.35, "yaw":  64.0,  "variant": 1, "scale": 0.96, "tether": 0.40, "seed": 8824, "tuft": true},
+		# Upper cliffside bench past the searchlight bend: lone sentinel goat near the şikeft approach
+		{"z": -46.4, "dx": -3.85, "yaw": -105.0, "variant": 2, "scale": 1.00, "tether": 0.36, "seed": 8825, "tuft": false},
+	]
+
+	for i in range(specs.size()):
+		var sp: Dictionary = specs[i]
+		var gz: float = float(sp["z"])
+		var gx: float = Chapter2Controller.trail_center_x(gz) + float(sp["dx"])
+		var gy: float = float(ground_fn.call(gx, gz))
+
+		var goat := MountainGoat.new()
+		goat.name = "MountainGoat%d" % i
+		goat.variant_index = int(sp["variant"])
+		goat.body_scale = float(sp["scale"])
+		goat.coat_seed = int(sp["seed"])
+		goat.tether_radius = float(sp["tether"])
+		goat.watch_target = ctrl.avin
+		goat.ground_at = ground_fn
+		goat.position = Vector3(gx, gy, gz)
+		goat.rotation_degrees.y = float(sp["yaw"])
+		goats_root.add_child(goat)
+
+		if bool(sp["tuft"]):
+			var fwd := Vector3(-sin(deg_to_rad(float(sp["yaw"]))), 0.0, -cos(deg_to_rad(float(sp["yaw"]))))
+			var tx: float = gx + fwd.x * 0.72
+			var tz: float = gz + fwd.z * 0.72
+			var ty: float = float(ground_fn.call(tx, tz))
+			var shrub: Node3D = ctrl._place_prop(SHRUB_THYME_SCENE, Vector3(tx, ty - 0.04, tz), float(i * 67), Vector3(0.72, 0.72, 0.72))
+			ctrl._sway_nodes.append(shrub)

@@ -30,10 +30,11 @@ const GRAN_OFFSET := Vector3(-0.37, 0.0, 0.04)
 ## Spacing of the breadcrumbs Avîn leaves for the children to follow.
 const TRAIL_STEP: float = 0.12
 const TRAIL_MAX: int = 80
-## How far each child walks behind Avîn along her path, and how far to the side.
+## Tight offsets in Avîn's facing frame (-Z ahead, +X right) so both children walk close
+## enough to literally hold onto Dapîr Gulê's and Avîn's dresses.
 const KID_FOLLOW: Array[Dictionary] = [
-	{"kind": K.GIRL, "seed": GIRL_SEED, "dist": 1.05, "side": -0.42}, # Hêvî, behind her grandmother
-	{"kind": K.BOY, "seed": BOY_SEED, "dist": 1.35, "side": 0.22},   # Azad, behind Avîn
+	{"kind": K.GIRL, "seed": GIRL_SEED, "offset": Vector3(-0.52, 0.0, 0.42), "hem_side": 1},  # Hêvî, right hand on Dapîr's dress
+	{"kind": K.BOY, "seed": BOY_SEED, "offset": Vector3(0.16, 0.0, 0.44), "hem_side": -1},    # Azad, left hand on Avîn's dress
 ]
 
 ## Ground position where Dapîr sits, back to the wall, facing the alley (+X).
@@ -56,6 +57,8 @@ var _trail_pos: PackedVector3Array = PackedVector3Array() # newest first
 var _trail_yaw: PackedFloat32Array = PackedFloat32Array()
 var _side_shape: CollisionShape3D = null
 var _watching_avin: bool = false
+var _farewell_relaxed: bool = false
+var _farewell_sep_t: float = 0.0
 ## 0 -> 1 while Dapîr rises and shifts from where she sat to Avîn's side.
 var _rise_t: float = 1.0
 const RISE_TIME: float = 1.05
@@ -96,8 +99,8 @@ func _ready() -> void:
 			root.global_position = kid_spots[i]
 		# Turned toward their grandmother until Avîn comes close.
 		_face_node(visual, sit_spot - root.global_position, 1.0)
-		_kids.append({"root": root, "visual": visual, "anim": anim, "dist": spec["dist"],
-			"side": spec["side"], "kind": spec["kind"], "seed": spec["seed"], "legs": legs})
+		_kids.append({"root": root, "visual": visual, "anim": anim, "offset": spec["offset"],
+			"hem_side": spec["hem_side"], "kind": spec["kind"], "seed": spec["seed"], "legs": legs})
 
 
 ## Where Avîn stands to help Dapîr up: beside her knees, facing uphill.
@@ -123,6 +126,8 @@ func stand_up_beside_avin(animate_rise: bool = true) -> void:
 	state = State.ESCORTING
 	_rise_t = 0.0 if animate_rise else 1.0
 	_place_gran()
+	for kid in _kids:
+		(kid["anim"] as HumanoidAnimator).holding_hem_side = int(kid["hem_side"])
 	if animate_rise:
 		_gran_animator.play_action("rise_supported")
 
@@ -134,10 +139,25 @@ func resume_escort() -> void:
 		(kid["root"] as Node3D).global_position = _trail_target(kid)
 
 
+## Called as Avîn and Dapîr Gulê stop to part ways: children let go of the dresses and
+## lower their arms, and Dapîr Gulê steps off Avîn's shoulder onto her own stick.
+func relax_for_farewell() -> void:
+	if state != State.ESCORTING:
+		return
+	_farewell_relaxed = true
+	if _gran_animator != null:
+		_gran_animator.leaning_on_right = false
+	if avin != null:
+		avin.set_supporting_left(false)
+	for kid in _kids:
+		(kid["anim"] as HumanoidAnimator).holding_hem_side = 0
+
+
 ## Below the crest: the three go on without Avîn, slowly, and fade out past the ridge.
 func release(crest_points: Array[Vector2]) -> void:
 	if state != State.ESCORTING:
 		return
+	relax_for_farewell()
 	state = State.RELEASED
 	_detach_side_collider()
 	var walkers: Array[Dictionary] = [{"node": _gran, "kind": K.OLD_WOMAN, "seed": GRAN_SEED}]
@@ -198,10 +218,13 @@ func _avin_yaw() -> float:
 
 func _place_gran() -> void:
 	var yaw: float = _avin_yaw()
-	var at_side: Vector3 = avin.global_position + Basis(Vector3.UP, yaw) * GRAN_OFFSET
+	var sep: float = _farewell_sep_t * _farewell_sep_t * (3.0 - 2.0 * _farewell_sep_t)
+	var gran_off: Vector3 = GRAN_OFFSET + Vector3(-0.24 * sep, 0.0, -0.06 * sep)
+	var at_side: Vector3 = avin.global_position + Basis(Vector3.UP, yaw) * gran_off
 	if _rise_t >= 1.0:
+		at_side.y = _ground(at_side.x, at_side.z).y
 		_gran.global_position = at_side
-		_gran_visual.rotation.y = yaw
+		_gran_visual.rotation.y = yaw - deg_to_rad(28.0) * sep
 		return
 	var k: float = _rise_t * _rise_t * (3.0 - 2.0 * _rise_t)
 	at_side.y = avin.global_position.y
@@ -258,26 +281,11 @@ func _record_trail() -> void:
 		_trail_yaw.resize(TRAIL_MAX)
 
 
-## The point `kid.dist` metres back along Avîn's path, moved `kid.side` to the right of
-## the way she was facing there.
+## Target ground position right at Dapîr Gulê's / Avîn's hem in Avîn's current facing frame.
 func _trail_target(kid: Dictionary) -> Vector3:
-	var want: float = kid["dist"]
-	var prev: Vector3 = avin.global_position
-	var point: Vector3 = prev
 	var yaw: float = _avin_yaw()
-	var walked: float = 0.0
-	for i in range(_trail_pos.size()):
-		var seg: float = _flat_dist(prev, _trail_pos[i])
-		if walked + seg >= want:
-			point = prev.lerp(_trail_pos[i], (want - walked) / maxf(seg, 0.001))
-			yaw = _trail_yaw[i]
-			break
-		walked += seg
-		prev = _trail_pos[i]
-		point = prev
-		yaw = _trail_yaw[i]
-	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-	var out: Vector3 = point + right * float(kid["side"])
+	var off: Vector3 = kid["offset"] as Vector3
+	var out: Vector3 = avin.global_position + Basis(Vector3.UP, yaw) * off
 	out.y = _ground(out.x, out.z).y
 	return out
 
@@ -315,28 +323,42 @@ func _physics_process(delta: float) -> void:
 	_update_side_collider()
 	_record_trail()
 	_rise_t = minf(_rise_t + delta / RISE_TIME, 1.0)
+	if _farewell_relaxed:
+		_farewell_sep_t = minf(_farewell_sep_t + delta / 0.65, 1.0)
 	_place_gran()
 	var avin_speed: float = Vector2(avin.velocity.x, avin.velocity.z).length()
 	var avin_anim: HumanoidAnimator = avin.get_animator()
 	if avin_anim != null:
 		_gran_animator.set_gait_phase(avin_anim.get_gait_phase())
 		_gran_animator.slope_grade = avin_anim.slope_grade
-	_gran_animator.catching_breath = avin.is_escort_pausing()
+	_gran_animator.catching_breath = avin.is_escort_pausing() and not _farewell_relaxed
 	_gran_animator.update_locomotion(delta, avin_speed, false)
 
 	for kid in _kids:
 		var root: Node3D = kid["root"]
+		var anim: HumanoidAnimator = kid["anim"] as HumanoidAnimator
+		if _farewell_relaxed:
+			# Standing calmly with arms lowered during the farewell talk.
+			_face_node(kid["visual"], avin.global_position - root.global_position, clampf(delta * 4.0, 0.0, 1.0))
+			root.global_position.y = _ground(root.global_position.x, root.global_position.z).y
+			anim.update_locomotion(delta, 0.0, false)
+			continue
 		var target: Vector3 = _trail_target(kid)
 		var to_t: Vector3 = target - root.global_position
 		var flat := Vector2(to_t.x, to_t.z)
 		var dist: float = flat.length()
 		var speed: float = 0.0
-		if dist > 0.06:
-			speed = minf(dist * 2.6, 3.4 * float(kid["legs"]))
+		var anchor_pos: Vector3 = _gran.global_position if int(kid["hem_side"]) > 0 else avin.global_position
+		if dist > 0.03:
+			# Move briskly to stay glued to the dress hem as Avîn and Dapîr walk.
+			speed = minf(maxf(dist * 6.5, avin_speed), 3.6 * float(kid["legs"]))
 			var step: float = minf(speed * delta, dist)
 			root.global_position += Vector3(to_t.x, 0.0, to_t.z) / dist * step
-			_face_node(kid["visual"], to_t, clampf(delta * 7.0, 0.0, 1.0))
-		else:
-			_face_node(kid["visual"], _gran.global_position - root.global_position, clampf(delta * 2.0, 0.0, 1.0))
+		# Face forward with the group while walking, angled slightly toward the hem they hold.
+		var desired_dir: Vector3 = (anchor_pos - root.global_position) if dist <= 0.16 else to_t
+		_face_node(kid["visual"], desired_dir, clampf(delta * 8.5, 0.0, 1.0))
 		root.global_position.y = _ground(root.global_position.x, root.global_position.z).y
-		(kid["anim"] as HumanoidAnimator).update_locomotion(delta, speed, false)
+		var anim_speed: float = avin_speed if (dist <= 0.18 and avin_speed > 0.05) else speed
+		if avin_anim != null:
+			anim.slope_grade = avin_anim.slope_grade
+		anim.update_locomotion(delta, anim_speed, false)

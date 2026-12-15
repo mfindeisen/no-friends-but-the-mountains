@@ -59,10 +59,10 @@ static func build(ctrl: PrologueController) -> void:
 static func _build_terrain(ctrl: PrologueController) -> void:
 	var x_min: float = -34.0
 	var x_max: float = 34.0
-	var z_min: float = -78.0
+	var z_min: float = -108.0
 	var z_max: float = 20.0
 	var cols: int = 64
-	var rows: int = 92
+	var rows: int = 120
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []
@@ -73,13 +73,16 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 		for c in range(cols + 1):
 			var vx: float = lerpf(x_min, x_max, float(c) / float(cols))
 			var dist_from_road: float = absf(vx)
-			# Steeper amphitheater Zagros hillside rising on both flanks
-			var edge_rise: float = maxf(0.0, dist_from_road - 4.8) * 0.34
+			# Steeper amphitheater Zagros hillside rising on both flanks; deepens through the upper stone pass
+			var gorge_t: float = clampf((-vz - 42.0) / 36.0, 0.0, 1.0)
+			var corridor_half: float = lerpf(4.8, 3.8, gorge_t)
+			var flank_slope: float = lerpf(0.34, 0.62, gorge_t)
+			var edge_rise: float = maxf(0.0, dist_from_road - corridor_half) * flank_slope
 			var rocky_noise: float = sin(vx * 0.55 + vz * 0.4) * 0.14 * clampf((dist_from_road - 3.5) / 6.0, 0.0, 1.0)
 			var vy: float = base_y + edge_rise + rocky_noise
 			verts.append(Vector3(vx, vy, vz))
 
-			var pass_t: float = clampf((-vz - 36.0) / 22.0, 0.0, 1.0)
+			var pass_t: float = clampf((-vz - 36.0) / 28.0, 0.0, 1.0)
 			# Sun-baked dry limestone & dusty earth: retains chalky-warm undertone even at night.
 			var road_col: Color = Color("#5A4F44").lerp(Color("#8E8375"), pass_t)
 			var verge_col: Color = Color("#4B443C").lerp(Color("#7A7063"), pass_t)
@@ -118,14 +121,19 @@ static func _scatter_ground_life(ctrl: PrologueController) -> void:
 
 
 static func _build_corridor_boundaries(ctrl: PrologueController) -> void:
+	# Lower village alley (x = ±5.2) tapering smoothly into the upper limestone passage (x = ±4.1)
 	var walls: Array[Dictionary] = [
-		{"pos": Vector3(-5.2, 5.5, -24.0), "size": Vector3(1.0, 14.0, 86.0)},
-		{"pos": Vector3(5.2, 5.5, -24.0),  "size": Vector3(1.0, 14.0, 86.0)},
-		{"pos": Vector3(0.0, 2.0, 11.2),   "size": Vector3(14.0, 6.0, 1.0)},
-		{"pos": Vector3(0.0, 12.0, -64.5), "size": Vector3(14.0, 8.0, 1.0)},
+		{"pos": Vector3(-5.2, 6.5, -17.0),  "size": Vector3(1.0, 18.0, 58.0), "rot": 0.0},
+		{"pos": Vector3(5.2, 6.5, -17.0),   "size": Vector3(1.0, 18.0, 58.0), "rot": 0.0},
+		{"pos": Vector3(-4.65, 11.0, -46.0),"size": Vector3(1.0, 18.0, 3.6),  "rot": -20.0},
+		{"pos": Vector3(4.65, 11.0, -46.0), "size": Vector3(1.0, 18.0, 3.6),  "rot": 20.0},
+		{"pos": Vector3(-4.1, 14.0, -68.5), "size": Vector3(1.0, 22.0, 45.0), "rot": 0.0},
+		{"pos": Vector3(4.1, 14.0, -68.5),  "size": Vector3(1.0, 22.0, 45.0), "rot": 0.0},
+		{"pos": Vector3(0.0, 2.0, 11.2),    "size": Vector3(14.0, 6.0, 1.0),  "rot": 0.0},
+		{"pos": Vector3(0.0, 18.0, -90.5),  "size": Vector3(14.0, 14.0, 1.0), "rot": 0.0},
 	]
 	for w in walls:
-		ctrl._add_boundary_wall("CorridorBoundary", w["pos"], w["size"])
+		ctrl._add_boundary_wall("CorridorBoundary", w["pos"], w["size"], float(w["rot"]))
 
 
 static func _build_village_props(ctrl: PrologueController) -> void:
@@ -196,37 +204,98 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 	ctrl._place_prop(CART_SCENE, Vector3(-1.35, PrologueController.slope_y(-27.0), -27.0), 28.0, Vector3.ONE, Vector3(2.2, 1.6, 2.8))
 	ctrl._place_prop(TANUR_SCENE, Vector3(3.4, PrologueController.slope_y(-29.5), -29.5), 40.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
 
-	# --- Beat 4 & 5: Searchlight Ridge & Rocky Limestone Pass ---
+	# --- Beat 4 & 5: Searchlight Ridge & Long Rocky Limestone Mountain Passage (z = -37 to -92) ---
+	# Tier 1: continuous flanking angular limestone walls forming a genuine mountain defile
+	# flush along the walkable corridor edge (|x| >= 3.55 + sc.x * 1.65 -> zero rock clipping),
+	# rising taller as the trail climbs and widening past z = -84 toward the high Zagros ridges.
 	var rock_placements: Array[Dictionary] = [
-		{"pos": Vector3(-5.8, PrologueController.slope_y(-37.0), -37.0), "rot": 15.0,  "sc": Vector3(1.3, 1.2, 1.3)},
-		{"pos": Vector3(5.6, PrologueController.slope_y(-39.5), -39.5),  "rot": -35.0, "sc": Vector3(1.4, 1.3, 1.2)},
-		{"pos": Vector3(-6.2, PrologueController.slope_y(-47.0), -47.0), "rot": 60.0,  "sc": Vector3(1.7, 1.6, 1.5)},
-		{"pos": Vector3(6.0, PrologueController.slope_y(-49.0), -49.0),  "rot": -20.0, "sc": Vector3(1.6, 1.8, 1.5)},
-		{"pos": Vector3(-5.2, PrologueController.slope_y(-56.5), -56.5), "rot": 40.0,  "sc": Vector3(2.0, 2.2, 1.8)},
-		{"pos": Vector3(5.4, PrologueController.slope_y(-57.5), -57.5),  "rot": -55.0, "sc": Vector3(2.1, 2.3, 1.9)},
-		{"pos": Vector3(-1.8, PrologueController.slope_y(-63.0), -63.0), "rot": 10.0,  "sc": Vector3(2.4, 1.6, 2.0)},
-		{"pos": Vector3(2.6, PrologueController.slope_y(-63.5), -63.5),  "rot": -30.0, "sc": Vector3(2.2, 1.8, 2.0)},
+		{"pos": Vector3(-6.8, PrologueController.slope_y(-37.0), -37.0), "rot": 15.0,  "sc": Vector3(1.4, 1.3, 1.3)},
+		{"pos": Vector3(6.8,  PrologueController.slope_y(-39.5), -39.5), "rot": -35.0, "sc": Vector3(1.4, 1.4, 1.3)},
+		{"pos": Vector3(-6.9, PrologueController.slope_y(-46.5), -46.5), "rot": 60.0,  "sc": Vector3(1.7, 1.7, 1.6)},
+		{"pos": Vector3(7.0,  PrologueController.slope_y(-48.0), -48.0), "rot": -20.0, "sc": Vector3(1.7, 1.8, 1.6)},
+		{"pos": Vector3(-6.8, PrologueController.slope_y(-52.5), -52.5), "rot": 32.0,  "sc": Vector3(1.9, 2.1, 1.8)},
+		{"pos": Vector3(6.9,  PrologueController.slope_y(-54.0), -54.0), "rot": -52.0, "sc": Vector3(1.9, 2.2, 1.8)},
+		{"pos": Vector3(-7.0, PrologueController.slope_y(-58.5), -58.5), "rot": 12.0,  "sc": Vector3(2.0, 2.4, 2.0)},
+		{"pos": Vector3(7.1,  PrologueController.slope_y(-60.0), -60.0), "rot": -38.0, "sc": Vector3(2.1, 2.5, 2.0)},
+		{"pos": Vector3(-7.2, PrologueController.slope_y(-64.5), -64.5), "rot": 48.0,  "sc": Vector3(2.2, 2.7, 2.1)},
+		{"pos": Vector3(7.3,  PrologueController.slope_y(-66.0), -66.0), "rot": -24.0, "sc": Vector3(2.2, 2.8, 2.1)},
+		{"pos": Vector3(-7.5, PrologueController.slope_y(-71.0), -71.0), "rot": 22.0,  "sc": Vector3(2.3, 3.0, 2.2)},
+		{"pos": Vector3(7.6,  PrologueController.slope_y(-72.5), -72.5), "rot": -44.0, "sc": Vector3(2.4, 3.1, 2.2)},
+		{"pos": Vector3(-7.9, PrologueController.slope_y(-78.0), -78.0), "rot": 58.0,  "sc": Vector3(2.5, 3.3, 2.4)},
+		{"pos": Vector3(8.0,  PrologueController.slope_y(-79.5), -79.5), "rot": -30.0, "sc": Vector3(2.6, 3.4, 2.4)},
+		{"pos": Vector3(-9.2, PrologueController.slope_y(-85.5), -85.5), "rot": 18.0,  "sc": Vector3(2.7, 3.5, 2.5)},
+		{"pos": Vector3(9.4,  PrologueController.slope_y(-87.0), -87.0), "rot": -36.0, "sc": Vector3(2.8, 3.6, 2.5)},
+		{"pos": Vector3(-11.2, PrologueController.slope_y(-92.5), -92.5),"rot": 42.0,  "sc": Vector3(3.0, 3.7, 2.6)},
+		{"pos": Vector3(11.4,  PrologueController.slope_y(-93.5), -93.5),"rot": -48.0, "sc": Vector3(3.0, 3.8, 2.6)},
+		# Tier 2: upper stepped limestone benches rising along both gorge flanks into the cliff walls
+		{"pos": Vector3(-12.2, PrologueController.slope_y(-54.0) + 3.4, -54.0), "rot": 70.0,  "sc": Vector3(2.6, 2.9, 2.3)},
+		{"pos": Vector3(12.5,  PrologueController.slope_y(-56.0) + 3.6, -56.0), "rot": -65.0, "sc": Vector3(2.6, 3.0, 2.3)},
+		{"pos": Vector3(-12.8, PrologueController.slope_y(-64.0) + 4.3, -64.0), "rot": 35.0,  "sc": Vector3(2.9, 3.4, 2.6)},
+		{"pos": Vector3(13.2,  PrologueController.slope_y(-66.0) + 4.5, -66.0), "rot": -42.0, "sc": Vector3(3.0, 3.5, 2.6)},
+		{"pos": Vector3(-13.6, PrologueController.slope_y(-74.0) + 5.0, -74.0), "rot": 52.0,  "sc": Vector3(3.2, 3.8, 2.8)},
+		{"pos": Vector3(14.0,  PrologueController.slope_y(-76.0) + 5.2, -76.0), "rot": -55.0, "sc": Vector3(3.2, 3.9, 2.8)},
+		{"pos": Vector3(-15.0, PrologueController.slope_y(-84.5) + 5.6, -84.5), "rot": 24.0,  "sc": Vector3(3.4, 4.1, 3.0)},
+		{"pos": Vector3(15.4,  PrologueController.slope_y(-86.5) + 5.8, -86.5), "rot": -28.0, "sc": Vector3(3.4, 4.2, 3.0)},
 	]
 	for rp in rock_placements:
 		ctrl._place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"])
 
+	# Shepherd's angular limestone cairns marking the farewell spot and the mouth of the high pass
+	Chapter2SetBuilder._build_limestone_cairn(ctrl, Vector3(2.95, PrologueController.slope_y(-63.5), -63.5), 0, false)
+	Chapter2SetBuilder._build_limestone_cairn(ctrl, Vector3(-2.90, PrologueController.slope_y(-75.0), -75.0), 1, false)
+
 	var oak_placements: Array[Dictionary] = [
 		{"pos": Vector3(-5.6, PrologueController.slope_y(-42.5), -42.5), "rot": 20.0,  "sc": Vector3(1.05, 1.05, 1.05)},
-		{"pos": Vector3(5.8, PrologueController.slope_y(-45.5), -45.5),  "rot": -45.0, "sc": Vector3(1.15, 1.1, 1.15)},
-		{"pos": Vector3(-4.4, PrologueController.slope_y(-53.5), -53.5), "rot": 85.0,  "sc": Vector3(1.2, 1.2, 1.2)},
-		{"pos": Vector3(4.8, PrologueController.slope_y(-55.0), -55.0),  "rot": -15.0, "sc": Vector3(1.0, 1.0, 1.0)},
+		{"pos": Vector3(5.8,  PrologueController.slope_y(-45.5), -45.5), "rot": -45.0, "sc": Vector3(1.15, 1.1, 1.15)},
+		{"pos": Vector3(-4.8, PrologueController.slope_y(-52.5), -52.5), "rot": 85.0,  "sc": Vector3(1.05, 1.05, 1.05)},
+		{"pos": Vector3(5.0,  PrologueController.slope_y(-58.5), -58.5), "rot": -15.0, "sc": Vector3(0.92, 0.92, 0.92)},
+		{"pos": Vector3(-4.9, PrologueController.slope_y(-68.0), -68.0), "rot": 35.0,  "sc": Vector3(0.84, 0.84, 0.84)},
 	]
 	for op in oak_placements:
 		var oak_inst: Node3D = ctrl._place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"])
 		ctrl._sway_nodes.append(oak_inst)
 
+	# Ledge juniper scrub clinging to the high limestone pass walls
+	for jz in [-56.0, -62.0, -69.5, -76.5, -83.5]:
+		var side: float = -3.75 if int(absf(jz)) % 2 == 0 else 3.75
+		var jun: Node3D = ctrl._place_prop(JUNIPER_SCENE, Vector3(side, PrologueController.slope_y(jz) + 0.12, jz), jz * 11.0, Vector3(0.92, 0.92, 0.92))
+		ctrl._sway_nodes.append(jun)
+
+	# Cool alpine moonlight & drifting pass mist guiding the eye out into the high mountains
 	var pass_light := OmniLight3D.new()
 	pass_light.name = "MountainPassGlow"
 	pass_light.light_color = Color("#9EAAB5")
-	pass_light.light_energy = 3.2
-	pass_light.omni_range = 14.0
-	pass_light.position = Vector3(0.0, PrologueController.slope_y(-58.0) + 3.2, -58.0)
+	pass_light.light_energy = 3.5
+	pass_light.omni_range = 24.0
+	pass_light.position = Vector3(0.0, PrologueController.slope_y(-78.0) + 4.2, -78.0)
 	ctrl.env_root.add_child(pass_light)
+
+	var pass_mist := GPUParticles3D.new()
+	pass_mist.name = "UpperPassMist"
+	pass_mist.position = Vector3(0.0, PrologueController.slope_y(-74.0) + 2.4, -74.0)
+	pass_mist.amount = 28
+	pass_mist.lifetime = 9.5
+	pass_mist.preprocess = 5.0
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(8.5, 2.4, 22.0)
+	pm.direction = Vector3(0.65, 0.08, 0.25)
+	pm.spread = 18.0
+	pm.initial_velocity_min = 0.8
+	pm.initial_velocity_max = 1.6
+	pm.gravity = Vector3(0.0, 0.02, 0.0)
+	pm.scale_min = 3.2
+	pm.scale_max = 6.5
+	var pmg := Gradient.new()
+	pmg.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
+	pmg.colors = PackedColorArray([Color("#8998AA", 0.0), Color("#A4B4C6", 0.22), Color("#94A5B8", 0.16), Color("#8998AA", 0.0)])
+	var pmgt := GradientTexture1D.new()
+	pmgt.gradient = pmg
+	pm.color_ramp = pmgt
+	OrganicFX.randomize_puff_rotation(pm)
+	pass_mist.process_material = pm
+	pass_mist.draw_pass_1 = OrganicFX.soft_puff_mesh(1.8)
+	ctrl.env_root.add_child(pass_mist)
 
 
 static func _build_village_details(ctrl: PrologueController) -> void:
@@ -353,19 +422,38 @@ static func _build_cobblestone_path(ctrl: PrologueController) -> void:
 	var shape_rng := RandomNumberGenerator.new()
 	shape_rng.seed = 19880
 	var z: float = 9.2
-	while z > -57.0:
+	while z > -87.0:
 		var count: int = 2 if z > -32.0 else 1
+		var spread_x: float = 2.2 if z > -50.0 else 1.85
 		for _k in range(count):
-			var sx: float = rng.randf_range(-2.2, 2.2)
+			var sx: float = rng.randf_range(-spread_x, spread_x)
 			var sz: float = z + rng.randf_range(-0.55, 0.55)
 			var slab := MeshInstance3D.new()
 			var footprint := Vector2(rng.randf_range(0.65, 1.25), rng.randf_range(0.55, 1.05)) * shape_rng.randf_range(0.85, 1.15)
 			slab.mesh = OrganicFX.flagstone_mesh(shape_rng, footprint, 0.08)
 			slab.material_override = stone_mat
 			slab.position = Vector3(sx, PrologueController.slope_y(sz) + 0.015, sz)
-			slab.rotation_degrees = Vector3(rng.randf_range(-2.0, 2.0) - (9.8 if sz < 2.0 and sz > -54.0 else 0.0), rng.randf_range(-22.0, 22.0), rng.randf_range(-2.0, 2.0))
+			var pitch: float = 0.0
+			if sz < 2.0 and sz >= -54.0:
+				pitch = -9.8
+			elif sz < -54.0 and sz >= -88.0:
+				pitch = -6.6
+			slab.rotation_degrees = Vector3(rng.randf_range(-2.0, 2.0) + pitch, rng.randf_range(-22.0, 22.0), rng.randf_range(-2.0, 2.0))
 			ctrl.env_root.add_child(slab)
-		z -= rng.randf_range(1.65, 2.35)
+		# Scattered limestone talus slabs hugging the rocky passage flanks so ground merges into rock walls
+		if z < -48.0:
+			for side in [-1.0, 1.0]:
+				if rng.randf() < 0.72:
+					var ex: float = side * rng.randf_range(2.85, 3.65)
+					var ez: float = z + rng.randf_range(-0.8, 0.8)
+					var scree := MeshInstance3D.new()
+					var s_size := Vector2(rng.randf_range(0.45, 0.95), rng.randf_range(0.40, 0.80))
+					scree.mesh = OrganicFX.flagstone_mesh(shape_rng, s_size, rng.randf_range(0.14, 0.28))
+					scree.material_override = stone_mat
+					scree.position = Vector3(ex, PrologueController.slope_y(ez) + 0.04, ez)
+					scree.rotation_degrees = Vector3(rng.randf_range(-10.0, 10.0) - 6.6, rng.randf_range(0.0, 360.0), rng.randf_range(-12.0, 12.0))
+					ctrl.env_root.add_child(scree)
+		z -= rng.randf_range(1.65, 2.35) if z > -54.0 else rng.randf_range(2.0, 2.8)
 
 
 static func _build_wall_rubble(ctrl: PrologueController) -> void:
@@ -445,14 +533,25 @@ static func _build_global_embers(ctrl: PrologueController) -> void:
 
 
 static func _build_zagros_backdrop_mountains(ctrl: PrologueController) -> void:
+	# Multi-tiered limestone cliff walls bridging the rocky upper pass seamlessly into the high Zagros ridges
+	var pass_mid_y: float = PrologueController.slope_y(-78.0)
+	var pass_top_y: float = PrologueController.slope_y(-90.0)
 	var peaks: Array[Dictionary] = [
-		{"scene": CLIFF_WALL, "pos": Vector3(-42.0, 3.0, -34.0),  "rot": 78.0,  "sc": Vector3(1.9, 1.5, 1.5)},
-		{"scene": CLIFF_WALL, "pos": Vector3(44.0, 2.0, -40.0),   "rot": -82.0, "sc": Vector3(2.0, 1.6, 1.5)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-56.0, 2.0, -104.0), "rot": 18.0,  "sc": Vector3(2.2, 1.9, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(8.0, 3.0, -132.0),   "rot": -8.0,  "sc": Vector3(2.6, 2.2, 2.0)},
-		{"scene": MTN_PEAK,   "pos": Vector3(72.0, 0.0, -108.0),  "rot": -22.0, "sc": Vector3(2.3, 1.9, 1.9)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-76.0, 4.0, -68.0),  "rot": 52.0,  "sc": Vector3(1.9, 1.7, 1.7)},
-		{"scene": MTN_PEAK,   "pos": Vector3(78.0, 3.0, -64.0),   "rot": -48.0, "sc": Vector3(2.0, 1.7, 1.7)},
+		# Lower village hillside cliffs
+		{"scene": CLIFF_WALL, "pos": Vector3(-42.0, 3.0, -34.0),               "rot": 78.0,  "sc": Vector3(1.9, 1.5, 1.5)},
+		{"scene": CLIFF_WALL, "pos": Vector3(44.0, 2.0, -40.0),                "rot": -82.0, "sc": Vector3(2.0, 1.6, 1.5)},
+		# Inner gorge-framing cliffs rising right behind Tier 2 of the rocky passage
+		{"scene": CLIFF_WALL, "pos": Vector3(-28.0, pass_mid_y - 2.5, -78.0),  "rot": 78.0,  "sc": Vector3(1.85, 1.75, 1.45)},
+		{"scene": CLIFF_WALL, "pos": Vector3(29.0, pass_mid_y - 2.5, -80.0),   "rot": -78.0, "sc": Vector3(1.90, 1.75, 1.45)},
+		# Outer pass-mouth escarpments opening wide toward the distant mountain wall
+		{"scene": CLIFF_WALL, "pos": Vector3(-38.0, pass_top_y - 2.0, -104.0), "rot": 60.0,  "sc": Vector3(2.1, 2.0, 1.6)},
+		{"scene": CLIFF_WALL, "pos": Vector3(40.0, pass_top_y - 2.0, -106.0),  "rot": -62.0, "sc": Vector3(2.1, 2.0, 1.6)},
+		# Towering folded Zagros anticlinal ridges across the alpine horizon
+		{"scene": MTN_PEAK,   "pos": Vector3(-66.0, pass_top_y - 3.5, -126.0), "rot": 22.0,  "sc": Vector3(2.5, 2.3, 2.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(6.0, pass_top_y - 2.0, -162.0),   "rot": -8.0,  "sc": Vector3(3.0, 2.7, 2.2)},
+		{"scene": MTN_PEAK,   "pos": Vector3(78.0, pass_top_y - 4.0, -130.0),  "rot": -24.0, "sc": Vector3(2.6, 2.3, 2.0)},
+		{"scene": MTN_PEAK,   "pos": Vector3(-84.0, pass_mid_y - 2.0, -76.0),  "rot": 52.0,  "sc": Vector3(2.1, 2.0, 1.8)},
+		{"scene": MTN_PEAK,   "pos": Vector3(86.0, pass_mid_y - 2.5, -74.0),   "rot": -48.0, "sc": Vector3(2.2, 2.0, 1.8)},
 	]
 	for p in peaks:
 		ctrl._place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
