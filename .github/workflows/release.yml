@@ -156,7 +156,7 @@ jobs:
   build-macos:
     name: Build macOS (Universal)
     needs: prepare-and-test
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 35
     steps:
       - name: Checkout repository
@@ -221,7 +221,7 @@ jobs:
   build-ios:
     name: Build iOS (.ipa)
     needs: prepare-and-test
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - name: Checkout repository
