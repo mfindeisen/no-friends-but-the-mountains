@@ -32,10 +32,13 @@ var _dialogue_t: float = 0.0
 var _shake: float = 0.0
 var _shake_decay: float = 0.0
 var _shake_t: float = 0.0
+var _outline_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
 	_build_outline_pass()
+	GameState.pixel_style_changed.connect(_on_pixel_style_changed)
+	_on_pixel_style_changed(GameState.pixel_style_mode)
 	if target_path != NodePath():
 		_target = get_node_or_null(target_path) as Node3D
 	if _target != null:
@@ -53,6 +56,7 @@ func _build_outline_pass() -> void:
 	var mat := ShaderMaterial.new()
 	var render_method: String = str(RenderingServer.get_current_rendering_method())
 	mat.shader = OUTLINE_SHADER if render_method == "forward_plus" else OUTLINE_SHADER_MOBILE
+	_outline_mat = mat
 	quad.material = mat
 	var mi := MeshInstance3D.new()
 	mi.name = "PixelOutlinePass"
@@ -61,6 +65,16 @@ func _build_outline_pass() -> void:
 	mi.extra_cull_margin = 16384.0
 	mi.position = Vector3(0.0, 0.0, -1.0)
 	camera.add_child(mi)
+
+
+func _on_pixel_style_changed(mode: int) -> void:
+	if _outline_mat != null:
+		_outline_mat.set_shader_parameter("art_rows", CozyStyleOverlay.get_art_rows(mode))
+
+
+func _exit_tree() -> void:
+	if GameState.pixel_style_changed.is_connected(_on_pixel_style_changed):
+		GameState.pixel_style_changed.disconnect(_on_pixel_style_changed)
 
 
 func set_target(node: Node3D) -> void:

@@ -608,7 +608,7 @@ func _on_searchlight_spotted() -> void:
 	AudioManager.set_chapter2_mix(0.05, 0.55, false)
 	if not await _wait_sec(2.4):
 		return
-	hud.show_whisper("Mam Rostem", "#8E9683", "It has passed. Keep the flame covered—slowly now.", 4.5)
+	hud.show_whisper("Mam Rostem", "#8E9683", "It's passed. Keep the flame covered—slowly now.", 4.5)
 	avin.release_interaction_hold()
 	if _daye != null:
 		_daye.release_action()

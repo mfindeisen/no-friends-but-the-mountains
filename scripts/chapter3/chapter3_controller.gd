@@ -259,7 +259,7 @@ func _build_group_and_interactables() -> void:
 	_shelter1_zone = _add_interact_zone("Shelter1Zone", s1_pos, 1.05, "Wave the group across to the first shelter", true, _on_reach_shelter1, interactables_root)
 
 	var s2_pos := Vector3(pass_center_x(SHELTER2_Z) - 1.45, pass_y(SHELTER2_Z) + 0.8, SHELTER2_Z - 1.15)
-	_shelter2_zone = _add_interact_zone("Shelter2Zone", s2_pos, 1.05, "Wave the group across to the upper overhang", true, _on_reach_shelter2, interactables_root)
+	_shelter2_zone = _add_interact_zone("Shelter2Zone", s2_pos, 1.05, "Wave the group across to the upper cover rocks", true, _on_reach_shelter2, interactables_root)
 
 	var sc_pos: Vector3 = scarf_world_pos()
 	_scarf_zone = _add_interact_zone("RedScarfZone", sc_pos + Vector3(0.35, 0.7, 0.15), 0.95, "Examine the red cloth on the thorns", true, _on_find_red_scarf, interactables_root)
@@ -355,11 +355,11 @@ func _on_pass_rotor_trigger() -> void:
 		AudioManager.set_chapter3_mix(0.0)
 		avin.release_interaction_hold()
 		GameState.is_transitioning = false
-		hud.show_whisper("Mam Rostem", "#8E9683", "Passed to the east. Move to the overhang!", 4.0)
+		hud.show_whisper("Mam Rostem", "#8E9683", "Passed to the east. Move to the upper rocks!", 4.0)
 	else:
 		# Protected by first-light cloud: muffled distant rotor passes above the fog.
 		AudioManager.set_chapter3_mix(0.45)
-		hud.show_whisper("Avîn", "#2E7485", "Rotors above the cloud... they cannot see us in this grey.", 4.5)
+		hud.show_whisper("Avîn", "#2E7485", "Rotors above the cloud... they can't see us in this grey.", 4.5)
 		if not await _wait_sec(3.5):
 			return
 		AudioManager.set_chapter3_mix(0.0)
@@ -390,7 +390,7 @@ func _on_find_red_scarf() -> void:
 		if _scarf_node != null:
 			_scarf_node.visible = false
 		_refresh_zone_availability()
-		GameState.set_objective("Bring Nesrîn's red scarf back to Hêvî under the overhang.")
+		GameState.set_objective("Bring Nesrîn's red scarf back to Hêvî behind the rocks.")
 		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		dialogue_box.start_dialogue("find_red_scarf")
 	)
@@ -458,7 +458,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 		"pass_opening_cloud", "pass_opening_clear":
 			GameState.set_objective("Scout ahead to the first shelter rock on the Derbend pass.")
 		"shelter1_regroup":
-			GameState.set_objective("Cross the open saddle to the upper limestone overhang.")
+			GameState.set_objective("Cross the open saddle to the upper cover rocks.")
 		"shelter2_regroup":
 			GameState.set_objective("Check the red cloth caught on the thorns ahead.")
 		"hevi_scarf_hope", "hevi_scarf_truth":

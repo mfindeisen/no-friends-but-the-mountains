@@ -4,7 +4,7 @@ shader_type canvas_item;
 // Renders the 3D world through crisp toggleable pixel resolution, subtle 4x4 Bayer
 // color dithering, gentle miniature tilt-shift edge softness, and warm cozy color grading.
 
-uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
+uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
 uniform vec2 target_resolution = vec2(640.0, 360.0);
 uniform float pixel_enabled = 1.0;
 uniform float dither_strength = 0.018;
@@ -39,8 +39,16 @@ float hash12(vec2 p) {
 
 vec3 sample_scene(vec2 uv) {
 	if (pixel_enabled > 0.5) {
-		vec2 puv = (floor(uv * target_resolution) + 0.5) / target_resolution;
-		return texture(screen_texture, puv).rgb;
+		// Box-average the 4 sub-quadrants inside each art pixel so silhouettes and
+		// textures downscale cleanly onto the pixel grid without sub-pixel shimmering.
+		vec2 cell = floor(uv * target_resolution);
+		vec2 puv = (cell + 0.5) / target_resolution;
+		vec2 q = 0.25 / target_resolution;
+		vec3 c = texture(screen_texture, puv + vec2(-q.x, -q.y)).rgb;
+		c += texture(screen_texture, puv + vec2( q.x, -q.y)).rgb;
+		c += texture(screen_texture, puv + vec2(-q.x,  q.y)).rgb;
+		c += texture(screen_texture, puv + vec2( q.x,  q.y)).rgb;
+		return c * 0.25;
 	}
 	return texture(screen_texture, uv).rgb;
 }
@@ -92,11 +100,10 @@ void fragment() {
 		col = floor((col + d) * color_steps + 0.5) / color_steps;
 	}
 
-	// Optional subtle analog film grain
+	// Optional static subtle film texture (anchored to pixel grid so static surfaces never flicker)
 	if (grain_strength > 0.001) {
 		vec2 gcoord = pixel_enabled > 0.5 ? floor(uv * target_resolution) : floor(FRAGCOORD.xy);
-		float t_bucket = floor(TIME * 12.0);
-		float g = hash12(gcoord + vec2(t_bucket * 17.3, t_bucket * 31.7));
+		float g = hash12(gcoord + vec2(17.3, 31.7));
 		col += vec3(g * grain_strength);
 	}
 

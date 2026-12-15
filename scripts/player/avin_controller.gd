@@ -56,6 +56,8 @@ var _escort_walk_t: float = 0.0
 var _escort_next_pause: float = 5.5
 var _escort_pause_left: float = 0.0
 var _escort_pace: float = 1.0
+var _wall_steer_sign: float = 0.0
+var _click_blocked_time: float = 0.0
 
 
 func _ready() -> void:
@@ -324,6 +326,8 @@ func _clear_click_target() -> void:
 	_has_click_target = false
 	_pending_click_interactable = null
 	_click_wants_run = false
+	_wall_steer_sign = 0.0
+	_click_blocked_time = 0.0
 	if _click_marker != null:
 		_click_marker.visible = false
 
@@ -501,16 +505,19 @@ func _physics_process(delta: float) -> void:
 				_clear_click_target()
 			else:
 				move_dir = to_target / dist_left
-				# Gently steer around blocking props (e.g. campfire ring, boulders) during click-to-move.
-				if is_on_wall():
+				# Only steer around blocking props when walking to a clicked interactable,
+				# locking the chosen tangent side so Avîn never wobbles left/right.
+				if is_on_wall() and _pending_click_interactable != null:
 					var wn: Vector3 = get_wall_normal()
 					wn.y = 0.0
 					if wn.length_squared() > 0.01:
 						wn = wn.normalized()
 						var tangent := Vector3(-wn.z, 0.0, wn.x)
-						if tangent.dot(move_dir) < 0.0:
-							tangent = -tangent
-						move_dir = (move_dir * 0.35 + tangent * 0.85).normalized()
+						if _wall_steer_sign == 0.0:
+							_wall_steer_sign = -1.0 if tangent.dot(move_dir) < 0.0 else 1.0
+						move_dir = (move_dir * 0.30 + tangent * _wall_steer_sign * 0.90).normalized()
+				elif not is_on_wall():
+					_wall_steer_sign = 0.0
 				wants_run = _click_wants_run and dist_left > 1.4 and not _supporting
 
 	var target_base: float = _cinematic_speed if _cinematic_walk_active else (run_speed if wants_run else walk_speed)
@@ -521,14 +528,34 @@ func _physics_process(delta: float) -> void:
 	velocity.x = lerpf(velocity.x, move_dir.x * speed, clampf(delta * accel, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, move_dir.z * speed, clampf(delta * accel, 0.0, 1.0))
 
+	var prev_pos: Vector3 = global_position
 	move_and_slide()
 
-	var horiz_speed: float = Vector2(velocity.x, velocity.z).length()
+	var disp := Vector2(global_position.x - prev_pos.x, global_position.z - prev_pos.z)
+	var actual_speed: float = disp.length() / maxf(delta, 0.001)
+	if _has_click_target and _pending_click_interactable == null and is_on_wall():
+		if actual_speed < 0.25:
+			_click_blocked_time += delta
+			if _click_blocked_time > 0.14:
+				_clear_click_target()
+				velocity.x = 0.0
+				velocity.z = 0.0
+		else:
+			_click_blocked_time = 0.0
+	else:
+		_click_blocked_time = 0.0
+
+	var horiz_speed: float = minf(Vector2(velocity.x, velocity.z).length(), actual_speed)
 	var prev_yaw: float = visual_root.rotation.y
-	if horiz_speed > 0.12:
+	if actual_speed > 0.22:
 		_face_target_active = false
-		var target_yaw: float = atan2(-velocity.x, -velocity.z)
+		var target_yaw: float = atan2(-disp.x, -disp.y)
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, target_yaw, clampf(delta * rotation_speed, 0.0, 1.0))
+	elif move_dir.length() > 0.15 and not _has_click_target:
+		# Pressing gently against a barrier: hold steady facing direction without wobbling.
+		_face_target_active = false
+		var want_yaw: float = atan2(-move_dir.x, -move_dir.z)
+		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, want_yaw, clampf(delta * 5.0, 0.0, 1.0))
 	elif _face_target_active:
 		visual_root.rotation.y = lerp_angle(visual_root.rotation.y, _face_target_yaw, clampf(delta * 11.0, 0.0, 1.0))
 

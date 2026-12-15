@@ -20,7 +20,7 @@ theme_override_constants/margin_right = 105
 theme_override_constants/margin_bottom = 28
 
 [node name="Panel" type="PanelContainer" parent="Margin"]
-custom_minimum_size = Vector2(0, 172)
+custom_minimum_size = Vector2(0, 182)
 layout_mode = 2
 theme_type_variation = &"PanelKelim"
 size_flags_vertical = 8
@@ -76,9 +76,23 @@ visible = false
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ContinueHint" type="Label" parent="Margin/Panel/MainRow/Content"]
+[node name="BottomRow" type="HBoxContainer" parent="Margin/Panel/MainRow/Content"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="GlossaryLabel" type="Label" parent="Margin/Panel/MainRow/Content/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 8
+theme_override_colors/font_color = Color(0.84, 0.72, 0.48, 0.92)
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = ""
+
+[node name="ContinueHint" type="Label" parent="Margin/Panel/MainRow/Content/BottomRow"]
 theme_type_variation = &"HintLabel"
 layout_mode = 2
+size_flags_vertical = 8
 theme_override_font_sizes/font_size = 24
 text = "E  ›"
 horizontal_alignment = 2

@@ -11,12 +11,12 @@ import zlib
 
 PALETTE = {
     ".": (0, 0, 0, 0),
-    "K": (15, 14, 18, 255),      # deep ink outline
-    "W": (150, 142, 126, 255),   # muted warm ash highlight
-    "B": (110, 103, 92, 255),    # weathered dark stone fill
-    "S": (70, 66, 61, 255),      # deep slate shadow
-    "G": (156, 113, 56, 255),    # aged bronze accent
-    "R": (88, 35, 39, 255),      # deep oxblood cuff
+    "K": (20, 18, 24, 255),      # crisp dark ink outline
+    "W": (254, 253, 250, 255),   # pure warm white highlight
+    "B": (244, 241, 234, 255),   # bright white fill
+    "S": (198, 192, 180, 255),   # soft stone shadow
+    "G": (224, 163, 72, 255),    # warm ochre/saffron gold accent
+    "R": (125, 51, 56, 255),     # muted Kurdish wine/burgundy cuff
 }
 
 # 16x16 pixel-art default arrow cursor (hotspot at logical pixel 1,1 -> 2,2 at 2x)
@@ -93,9 +93,9 @@ def write_png(path: str, grid: list[str], scale: int = 2) -> None:
 
 def main() -> None:
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    write_png(os.path.join(root, "assets", "ui", "cursor_default.png"), DEFAULT_GRID, scale=1)
-    write_png(os.path.join(root, "assets", "ui", "cursor_interact.png"), INTERACT_GRID, scale=1)
-    print("Generated 16x16 dark assets/ui/cursor_default.png and assets/ui/cursor_interact.png")
+    write_png(os.path.join(root, "assets", "ui", "cursor_default.png"), DEFAULT_GRID, scale=2)
+    write_png(os.path.join(root, "assets", "ui", "cursor_interact.png"), INTERACT_GRID, scale=2)
+    print("Generated 32x32 white assets/ui/cursor_default.png and assets/ui/cursor_interact.png")
 
 
 if __name__ == "__main__":

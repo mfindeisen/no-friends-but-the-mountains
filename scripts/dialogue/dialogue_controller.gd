@@ -24,6 +24,37 @@ const PORTRAIT_MAP: Dictionary = {
 	"Fleeing Villager": "res://assets/textures/portraits/portrait_villager.png",
 }
 
+## Kurdish cultural terms explained quietly in the dialogue footer the first time they
+## appear in a playthrough (longest phrases first so compound terms match before roots).
+const KURDISH_GLOSSARY: Array[Dictionary] = [
+	{"key": "xwede", "gloss": "Xwedê te biparêze — God protect you"},
+	{"key": "caye_ciyaye", "gloss": "çayê çiyayê — mountain tea"},
+	{"key": "nane_tiri", "gloss": "nanê tîrî — thin flatbread"},
+	{"key": "kevire_re", "gloss": "kevirê rê — way-marking cairn"},
+	{"key": "keca_min", "gloss": "keça min — my daughter"},
+	{"key": "xaltik", "extra": "xaltîka", "gloss": "Xaltîk — Auntie (respectful address)"},
+	{"key": "caydan", "gloss": "çaydan — stacked teapot"},
+	{"key": "dengbej", "gloss": "dengbêj — oral storyteller & singer"},
+	{"key": "cehter", "gloss": "cehter — wild mountain thyme"},
+	{"key": "tembur", "gloss": "tembûr — long-necked lute"},
+	{"key": "sikeft", "gloss": "şikeft — mountain cave"},
+	{"key": "kelim", "gloss": "kelîm — hand-woven wool rug"},
+	{"key": "tanur", "gloss": "tanûr — clay bread oven"},
+	{"key": "tizbi", "gloss": "tizbî — prayer beads"},
+	{"key": "lawik", "gloss": "lawik — traditional sung ballad"},
+	{"key": "bapir", "gloss": "Bapîr — Grandfather / Elder"},
+	{"key": "dapir", "gloss": "Dapîr — Grandmother"},
+	{"key": "daye", "gloss": "Dayê — Mother"},
+	{"key": "elek", "gloss": "êlek — embroidered vest"},
+	{"key": "beru", "gloss": "berû — mountain dwarf oak"},
+	{"key": "cira", "gloss": "çira — brass oil lamp"},
+	{"key": "mam", "gloss": "Mam — Uncle (respectful address)"},
+	{"key": "dar", "gloss": "dar — timber roof beams"},
+	{"key": "cay", "gloss": "çay — tea"},
+]
+
+const WORD_CHARS: String = "abcdefghijklmnopqrstuvwxyz0123456789îêûşçäöüß"
+
 @onready var _panel: PanelContainer = $Margin/Panel
 @onready var _portrait_frame: PanelContainer = $Margin/Panel/MainRow/PortraitFrame
 @onready var _portrait_texture: TextureRect = $Margin/Panel/MainRow/PortraitFrame/PortraitTexture
@@ -31,7 +62,8 @@ const PORTRAIT_MAP: Dictionary = {
 @onready var _speaker_label: Label = $Margin/Panel/MainRow/Content/HeaderRow/SpeakerLabel
 @onready var _body_label: RichTextLabel = $Margin/Panel/MainRow/Content/BodyLabel
 @onready var _choices_box: VBoxContainer = $Margin/Panel/MainRow/Content/ChoicesBox
-@onready var _continue_hint: Label = $Margin/Panel/MainRow/Content/ContinueHint
+@onready var _glossary_label: Label = $Margin/Panel/MainRow/Content/BottomRow/GlossaryLabel
+@onready var _continue_hint: Label = $Margin/Panel/MainRow/Content/BottomRow/ContinueHint
 
 var _data: Dictionary = {}
 var _current_node_id: String = ""
@@ -203,6 +235,7 @@ func _show_current_line() -> void:
 	_accent_bar.color = Color(accent_hex)
 	_update_portrait(speaker)
 	_body_label.text = text
+	_update_glossary_footer(speaker + " " + text)
 	_reveal_speed = GameState.get_text_speed_cps()
 	_reveal_progress = 0.0
 	_continue_hint.visible = true
@@ -245,8 +278,10 @@ func _present_choices() -> void:
 	for child in _choices_box.get_children():
 		child.queue_free()
 
+	var choice_texts: PackedStringArray = PackedStringArray()
 	for i in range(_choices.size()):
 		var choice: Dictionary = _choices[i]
+		choice_texts.append(String(choice.get("label", "")))
 		var btn := Button.new()
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.text = "%d   %s" % [i + 1, tr(String(choice.get("label", "")))]
@@ -255,6 +290,63 @@ func _present_choices() -> void:
 		_choices_box.add_child(btn)
 
 	_choices_box.visible = true
+	_update_glossary_footer(" ".join(choice_texts), true)
+
+
+func _update_glossary_footer(source_text: String, keep_existing: bool = false) -> void:
+	if _glossary_label == null:
+		return
+	# Kurdish locales already understand Kurdish terms natively.
+	if Localization.current_language == "ku" or Localization.current_language == "ckb":
+		_glossary_label.text = ""
+		_glossary_label.modulate.a = 0.0
+		return
+
+	var work: String = source_text.to_lower()
+	var fresh: PackedStringArray = PackedStringArray()
+	if keep_existing and _glossary_label.text != "":
+		fresh.append(_glossary_label.text)
+
+	for entry in KURDISH_GLOSSARY:
+		var key: String = String(entry["key"])
+		var gloss: String = String(entry["gloss"])
+		var pats: Array[String] = []
+		var extra: String = String(entry.get("extra", ""))
+		if extra != "":
+			pats.append(extra)
+		pats.append(gloss.split(" — ")[0].to_lower())
+		var matched: bool = false
+		for pat in pats:
+			var res: Array = _mask_whole_word(work, pat)
+			if bool(res[0]):
+				work = String(res[1])
+				matched = true
+		if matched and GameState.mark_glossary_seen(key):
+			fresh.append(tr(gloss))
+
+	if fresh.is_empty():
+		_glossary_label.text = ""
+		_glossary_label.modulate.a = 0.0
+	else:
+		_glossary_label.text = "  ·  ".join(fresh)
+		_glossary_label.modulate.a = 1.0
+
+
+func _mask_whole_word(haystack: String, needle: String) -> Array:
+	var found_any: bool = false
+	var nlen: int = needle.length()
+	var hlen: int = haystack.length()
+	var pos: int = haystack.find(needle, 0)
+	var out: String = haystack
+	while pos != -1:
+		var before_ok: bool = (pos == 0) or (WORD_CHARS.find(out.substr(pos - 1, 1)) == -1)
+		var after_pos: int = pos + nlen
+		var after_ok: bool = (after_pos >= hlen) or (WORD_CHARS.find(out.substr(after_pos, 1)) == -1)
+		if before_ok and after_ok:
+			found_any = true
+			out = out.substr(0, pos) + " ".repeat(nlen) + out.substr(after_pos)
+		pos = out.find(needle, after_pos)
+	return [found_any, out]
 
 
 func _pick_choice(index: int) -> void:

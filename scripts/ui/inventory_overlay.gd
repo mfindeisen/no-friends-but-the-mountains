@@ -189,12 +189,22 @@ func _show_item(item_id: String) -> void:
 	_clear_preview()
 	_auto_rotate = true
 	_sway_time = 0.0
+	var preview_mat: ShaderMaterial = _preview_container.material as ShaderMaterial
 	if item_id == "photograph":
 		_pitch_angle = 0.04
 		_model_pivot.rotation = Vector3(_pitch_angle, 0.0, 0.0)
+		# Render Father's photograph at full resolution with gentle tonal steps so his face stays clear.
+		_preview_container.stretch_shrink = 1
+		if preview_mat != null:
+			preview_mat.set_shader_parameter("color_steps", 36.0)
+			preview_mat.set_shader_parameter("dither_strength", 0.16)
 	else:
 		_pitch_angle = 0.22
 		_model_pivot.rotation = Vector3(_pitch_angle, 0.55, 0.0)
+		_preview_container.stretch_shrink = 4
+		if preview_mat != null:
+			preview_mat.set_shader_parameter("color_steps", 14.0)
+			preview_mat.set_shader_parameter("dither_strength", 0.55)
 
 	var model_path: String = String(info.get("model", ""))
 	if model_path != "" and ResourceLoader.exists(model_path):

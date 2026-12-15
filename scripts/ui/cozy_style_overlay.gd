@@ -50,7 +50,7 @@ static func apply_mode_to_material(mat: ShaderMaterial, mode: int) -> void:
 			mat.set_shader_parameter("contrast", 1.08)
 			mat.set_shader_parameter("shadow_cool", 1.55)
 			mat.set_shader_parameter("vignette_strength", 0.34)
-			mat.set_shader_parameter("grain_strength", 0.035)
+			mat.set_shader_parameter("grain_strength", 0.016)
 		1: # Cozy Pixel (640x360 + subtle dithering + tilt-shift)
 			mat.set_shader_parameter("pixel_enabled", 1.0)
 			mat.set_shader_parameter("target_resolution", Vector2(640.0, 360.0))
@@ -94,3 +94,15 @@ static func apply_mode_to_material(mat: ShaderMaterial, mode: int) -> void:
 		_: # Soft Miniature (Native HD + warm tilt-shift)
 			mat.set_shader_parameter("pixel_enabled", 0.0)
 			mat.set_shader_parameter("tilt_shift_strength", 0.55)
+
+
+static func get_art_rows(mode: int) -> float:
+	match mode:
+		0, 3:
+			return 270.0
+		1, 4:
+			return 360.0
+		2:
+			return 480.0
+		_:
+			return 720.0

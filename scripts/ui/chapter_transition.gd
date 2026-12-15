@@ -24,7 +24,7 @@ const FOOTER_CONTINUE: String = "Click or press any key to continue"
 ## Historical afterword shown after the "End of Act I" card (moved out of the intro so the
 ## intro runs straight toward August 1988, and this lands after the player has lost people).
 const AFTERWORD_KICKER: String = "Afterwards"
-const AFTERWORD_BODY: String = "In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. Many countries, among them Germany in 2023, recognise Anfal as genocide.\n\nMost of the missing have never been found."
+const AFTERWORD_BODY: String = "In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. Many parliaments, among them Germany's in 2023, have formally recognised Anfal as such.\n\nMost of the disappeared have never been found."
 
 var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "act1_afterword"
 
@@ -155,9 +155,9 @@ func play_chapter3_ending(scarf_answer: String) -> void:
 	_kicker.text = "End of Act II  ·  Chapter I"
 	_title.text = "The Derbend Pass"
 	if scarf_answer == "hope":
-		_subtitle.text = "Hêvî kept the red wool knotted around her collar as the saddle dipped toward the border valley. Behind them, only thin grey threads rose from the oaks."
+		_subtitle.text = "Hêvî kept the red wool knotted around her collar as the saddle dipped toward the border valley. Behind them, only firelight and dark smoke rose from the valley below."
 	else:
-		_subtitle.text = "Hêvî tied the red wool around Azad's wrist so the wind could not take it again. Together they crossed the line of stones and started down the other side."
+		_subtitle.text = "Hêvî tied the red wool around Azad's wrist so the wind couldn't take it again. Together they crossed the line of stones and started down the other side."
 	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 

@@ -157,7 +157,7 @@ const ITEM_CATALOG: Dictionary = {
 		"kurdish": "şalê sor — wool headscarf",
 		"model": "res://assets/models/kelim_rolled.glb",
 		"cam_dist": 1.25,
-		"description": "Dark red wool, torn along the hem and damp with mountain frost.",
+		"description": "Dark red wool, torn along the hem and soaked with cold mountain rain.",
 		"story_note": "Found on the thorns below the Derbend saddle."
 	},
 }
@@ -206,6 +206,8 @@ var is_cira_covered: bool = false
 
 # Keepsakes & Supplies inventory
 var inventory: Array[String] = []
+# Kurdish glossary keys already explained to the player on first mention
+var seen_glossary_terms: Array[String] = []
 
 # Runtime UI / control state
 var is_dialogue_active: bool = false
@@ -254,10 +256,10 @@ func _apply_custom_cursors() -> void:
 		return
 	var default_tex: Texture2D = load(CURSOR_DEFAULT_PATH) as Texture2D
 	if default_tex != null:
-		Input.set_custom_mouse_cursor(default_tex, Input.CURSOR_ARROW, Vector2(1.0, 1.0))
+		Input.set_custom_mouse_cursor(default_tex, Input.CURSOR_ARROW, Vector2(2.0, 2.0))
 	var interact_tex: Texture2D = load(CURSOR_INTERACT_PATH) as Texture2D
 	if interact_tex != null:
-		Input.set_custom_mouse_cursor(interact_tex, Input.CURSOR_POINTING_HAND, Vector2(5.0, 1.0))
+		Input.set_custom_mouse_cursor(interact_tex, Input.CURSOR_POINTING_HAND, Vector2(10.0, 2.0))
 
 
 func _ensure_input_actions() -> void:
@@ -452,6 +454,7 @@ func build_save_payload(player_pos: Vector3, player_yaw: float = 0.0) -> Diction
 		"player_yaw": player_yaw,
 		"flags": flags,
 		"inventory": inventory.duplicate(),
+		"seen_glossary_terms": seen_glossary_terms.duplicate(),
 		"current_objective": current_objective,
 	}
 
@@ -492,6 +495,14 @@ func apply_save_payload(d: Dictionary) -> String:
 			var s_id: String = String(item)
 			if ITEM_CATALOG.has(s_id) and not inventory.has(s_id):
 				inventory.append(s_id)
+
+	seen_glossary_terms.clear()
+	var saved_gloss: Variant = d.get("seen_glossary_terms", [])
+	if saved_gloss is Array:
+		for term in saved_gloss:
+			var tk: String = String(term)
+			if tk != "" and not seen_glossary_terms.has(tk):
+				seen_glossary_terms.append(tk)
 
 	is_dialogue_active = false
 	is_inventory_open = false
@@ -566,6 +577,7 @@ func reset_prologue() -> void:
 	_reset_flags([])
 	is_cira_covered = false
 	inventory.clear()
+	seen_glossary_terms.clear()
 	is_dialogue_active = false
 	is_inventory_open = false
 	is_pause_open = false
@@ -704,6 +716,13 @@ func remove_item(item_id: String) -> void:
 
 func has_item(item_id: String) -> bool:
 	return inventory.has(item_id)
+
+
+func mark_glossary_seen(term_key: String) -> bool:
+	if seen_glossary_terms.has(term_key):
+		return false
+	seen_glossary_terms.append(term_key)
+	return true
 
 
 func get_item_info(item_id: String) -> Dictionary:

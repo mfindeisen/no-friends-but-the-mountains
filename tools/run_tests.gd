@@ -206,6 +206,7 @@ func _test_prologue_flow() -> void:
 	await _finish_dialogue(p.dialogue_box, [0])
 	_assert(GameState.prologue_choice == "kelim", "Prologue choice recorded as kelim")
 	_assert(GameState.has_item("kelim"), "Kelîm added to inventory")
+	_assert(GameState.seen_glossary_terms.has("daye") and GameState.seen_glossary_terms.has("kelim"), "Prologue first-mention glossary tracked daye and kelim")
 	_assert(not p._doorstep_zone.available, "Doorstep zone disabled after taking kelîm")
 
 	# Alley collapse behind Avîn
