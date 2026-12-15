@@ -192,12 +192,12 @@ func _snap_to_ground() -> void:
 	_add_blocker(bounds)
 
 
-## Keeps Avîn from walking through the figure (layer 4, like the props' blockers).
+## Keeps Avîn from walking through the figure (same obstacle layer as prop blockers).
 func _add_blocker(bounds: AABB) -> void:
 	var sb := StaticBody3D.new()
 	sb.name = "Blocker"
-	sb.collision_layer = 4
-	sb.collision_mask = 0
+	sb.collision_layer = CollisionLayers.OBSTACLE
+	sb.collision_mask = CollisionLayers.NONE
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(bounds.size.x * 0.85, minf(bounds.size.y, 1.0), bounds.size.z * 0.85)

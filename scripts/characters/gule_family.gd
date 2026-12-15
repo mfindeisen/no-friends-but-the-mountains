@@ -57,10 +57,10 @@ func _add_standing(who: String, kind: VillagerLook.Kind, look_seed: int, at: Vec
 	root.add_child(anim)
 	anim.bind_to_model(model)
 
-	# Keeps Avîn from walking through the child (layer 4, like the props' blockers).
+	# Keeps Avîn from walking through the child (same obstacle layer as prop blockers).
 	var sb := StaticBody3D.new()
-	sb.collision_layer = 4
-	sb.collision_mask = 0
+	sb.collision_layer = CollisionLayers.OBSTACLE
+	sb.collision_mask = CollisionLayers.NONE
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.2

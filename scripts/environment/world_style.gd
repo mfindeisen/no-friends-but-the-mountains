@@ -41,8 +41,15 @@ const KIND_KEYS: Array = [
 ## embers, water, metal fittings on wooden objects...).
 const EXCLUDE_KEYS: Array[String] = ["bloom", "ember", "glow", "flame", "water", "glass", "iron", "brass", "bronze", "copper", "skin", "hair", "eye"]
 
-## Original material -> stylized copy, shared across instances and chapters.
-static var _cache: Dictionary = {}
+## Original material instance_id -> stylized copy, kept per chapter and cleared on exit
+## so freed chapters' materials are never retained across scene changes.
+static var _surface_cache: Dictionary = {}
+static var _character_cache: Dictionary = {}
+
+
+static func clear_cache() -> void:
+	_surface_cache.clear()
+	_character_cache.clear()
 
 
 static func classify(mat_name: String) -> Kind:
@@ -64,7 +71,7 @@ static func stylize(root: Node) -> void:
 
 
 static func _walk(node: Node) -> void:
-	if node is CharacterBody3D or node is FleeingVillager or node is StrandedVillager or node is GrandmotherEscort or node is GuleFamily or node is TrailCompanion:
+	if node is CharacterBody3D or node.is_in_group("characters"):
 		return
 	if node is MeshInstance3D:
 		_stylize_mesh(node as MeshInstance3D)
@@ -86,8 +93,8 @@ static func _stylize_mesh(mi: MeshInstance3D) -> void:
 
 static func _styled_for(mat: StandardMaterial3D) -> Material:
 	var key: int = mat.get_instance_id()
-	if _cache.has(key):
-		return _cache[key]
+	if _surface_cache.has(key):
+		return _surface_cache[key]
 	var styled: Material = null
 	match classify(mat.resource_name):
 		Kind.FOLIAGE:
@@ -100,7 +107,7 @@ static func _styled_for(mat: StandardMaterial3D) -> Material:
 			styled = _textured(mat, EARTH_TEX, 0.08)
 		Kind.CLOTH:
 			styled = _textured(mat, CLOTH_TEX, 0.035)
-	_cache[key] = styled
+	_surface_cache[key] = styled
 	return styled
 
 
@@ -139,12 +146,12 @@ static func stylize_character(model: Node) -> void:
 				if mat == null or mat.rim_enabled:
 					continue
 				var key: int = mat.get_instance_id()
-				if not _cache.has(key):
+				if not _character_cache.has(key):
 					var m := mat.duplicate() as StandardMaterial3D
 					m.rim_enabled = true
 					m.rim = 0.55
 					m.rim_tint = 0.35
-					_cache[key] = m
-				mi.set_surface_override_material(i, _cache[key])
+					_character_cache[key] = m
+				mi.set_surface_override_material(i, _character_cache[key])
 	for c in model.get_children():
 		stylize_character(c)

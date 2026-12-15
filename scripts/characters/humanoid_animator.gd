@@ -73,6 +73,7 @@ var _npc_react_duration: float = 0.0
 
 func bind_to_model(model_root: Node3D) -> void:
 	_rig_owner = model_root
+	model_root.add_to_group("characters")
 	WorldStyle.stylize_character(model_root)
 	if model_root.get_node_or_null("ContactShadow") == null:
 		model_root.add_child(OrganicFX.make_contact_shadow())

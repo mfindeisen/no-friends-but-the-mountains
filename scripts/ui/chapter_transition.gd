@@ -29,6 +29,10 @@ const AFTERWORD_BODY: String = "In 2007 an Iraqi court convicted Ali Hassan al-M
 var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "act1_afterword"
 
 
+func get_end_mode() -> String:
+	return _end_mode
+
+
 func _ready() -> void:
 	_veil.color = VEIL_COLOR
 	_center.modulate.a = 0.0

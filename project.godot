@@ -90,6 +90,13 @@ theme/custom="res://assets/ui/pixel_theme.tres"
 
 pointing/emulate_mouse_from_touch=true
 
+[layer_names]
+
+3d_physics/layer_1="Ground"
+3d_physics/layer_2="Player"
+3d_physics/layer_3="Obstacle"
+3d_physics/layer_4="Interactable"
+
 [rendering]
 
 renderer/rendering_method.mobile="mobile"

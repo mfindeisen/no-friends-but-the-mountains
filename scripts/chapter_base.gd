@@ -22,6 +22,17 @@ var _npc_animators: Array[HumanoidAnimator] = []
 var _env_time: float = 0.0
 
 
+func _exit_tree() -> void:
+	WorldStyle.clear_cache()
+
+
+func _wait_sec(seconds: float) -> bool:
+	if not is_inside_tree():
+		return false
+	await get_tree().create_timer(seconds).timeout
+	return is_inside_tree()
+
+
 func _connect_common_signals() -> void:
 	avin.set_camera(camera_rig.camera)
 	camera_rig.set_target(avin)
@@ -43,8 +54,8 @@ func _place_prop(
 	env_root.add_child(inst)
 	if add_blocker != Vector3.ZERO:
 		var sb := StaticBody3D.new()
-		sb.collision_layer = 4
-		sb.collision_mask = 0
+		sb.collision_layer = CollisionLayers.OBSTACLE
+		sb.collision_mask = CollisionLayers.NONE
 		var cs := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = add_blocker
@@ -68,8 +79,8 @@ func _add_interact_zone(
 	zone.name = zone_name
 	zone.prompt_text = prompt
 	zone.one_shot = one_shot
-	zone.collision_layer = 8
-	zone.collision_mask = 0
+	zone.collision_layer = CollisionLayers.INTERACTABLE
+	zone.collision_mask = CollisionLayers.NONE
 	zone.position = pos
 	var cs := CollisionShape3D.new()
 	var sph := SphereShape3D.new()
@@ -84,6 +95,57 @@ func _add_interact_zone(
 		target_parent = env_root
 	target_parent.add_child(zone)
 	return zone
+
+
+func _add_player_trigger(
+	trigger_name: String,
+	pos: Vector3,
+	box_size: Vector3,
+	callback: Callable,
+	parent: Node = null
+) -> Area3D:
+	var area := Area3D.new()
+	area.name = trigger_name
+	area.collision_layer = CollisionLayers.NONE
+	area.collision_mask = CollisionLayers.PLAYER
+	area.position = pos
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = box_size
+	cs.shape = box
+	area.add_child(cs)
+	var fired: Array[bool] = [false]
+	area.body_entered.connect(func(body: Node3D) -> void:
+		if body == avin and not fired[0]:
+			fired[0] = true
+			callback.call()
+	)
+	var target_parent: Node = parent if parent != null else env_root
+	target_parent.add_child(area)
+	return area
+
+
+func _add_boundary_wall(
+	wall_name: String,
+	pos: Vector3,
+	box_size: Vector3,
+	rot_deg_y: float = 0.0,
+	parent: Node = null
+) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.name = wall_name
+	sb.collision_layer = CollisionLayers.OBSTACLE
+	sb.collision_mask = CollisionLayers.NONE
+	sb.position = pos
+	sb.rotation_degrees.y = rot_deg_y
+	var cs := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = box_size
+	cs.shape = box
+	sb.add_child(cs)
+	var target_parent: Node = parent if parent != null else env_root
+	target_parent.add_child(sb)
+	return sb
 
 
 func _attach_npc_animator(npc_node: Node3D, style: String) -> HumanoidAnimator:

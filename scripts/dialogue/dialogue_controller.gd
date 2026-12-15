@@ -64,6 +64,42 @@ func _load_dialogue_file() -> void:
 		push_error("Failed to parse dialogue JSON: " + dialogue_file)
 
 
+func is_open() -> bool:
+	return _is_open
+
+
+func is_showing_choices() -> bool:
+	return _showing_choices
+
+
+## Returns the first applicable line dictionary for a dialogue node (useful for HUD whispers).
+func get_first_line(node_id: String) -> Dictionary:
+	if not _data.has(node_id):
+		return {}
+	var entry: Dictionary = _data[node_id]
+	var lines: Array = (entry.get("lines", []) as Array).filter(_applies)
+	if lines.is_empty() or not (lines[0] is Dictionary):
+		return {}
+	return lines[0] as Dictionary
+
+
+## Advances the current line (or completes the typewriter reveal if still typing).
+func advance_line() -> void:
+	if not _is_open or _showing_choices:
+		return
+	var total_chars: int = _body_label.get_total_character_count()
+	if _body_label.visible_characters >= 0 and _body_label.visible_characters < total_chars:
+		_body_label.visible_characters = total_chars
+		_on_line_fully_revealed()
+	else:
+		_line_index += 1
+		_show_current_line()
+
+
+func pick_choice(index: int) -> void:
+	_pick_choice(index)
+
+
 func start_dialogue(node_id: String) -> void:
 	if not _data.has(node_id):
 		push_warning("Dialogue node missing: " + node_id)
@@ -258,13 +294,7 @@ func _input(event: InputEvent) -> void:
 
 	if advance_pressed:
 		get_viewport().set_input_as_handled()
-		var total_chars: int = _body_label.get_total_character_count()
-		if _body_label.visible_characters >= 0 and _body_label.visible_characters < total_chars:
-			_body_label.visible_characters = total_chars
-			_on_line_fully_revealed()
-		else:
-			_line_index += 1
-			_show_current_line()
+		advance_line()
 
 
 func _close_dialogue() -> void:

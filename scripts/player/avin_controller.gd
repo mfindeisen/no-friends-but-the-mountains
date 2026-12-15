@@ -411,7 +411,7 @@ func _try_click_to_move(screen_pos: Vector2) -> void:
 	var origin: Vector3 = cam.project_ray_origin(screen_pos)
 	var dir: Vector3 = cam.project_ray_normal(screen_pos)
 	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * 140.0)
-	query.collision_mask = 1
+	query.collision_mask = CollisionLayers.GROUND
 	query.exclude = [get_rid()]
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():

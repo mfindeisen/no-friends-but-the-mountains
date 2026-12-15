@@ -27,6 +27,7 @@ func _assert(cond: bool, msg: String) -> void:
 func _run_all() -> void:
 	print("=== Automated Test Suite: no friends but the mountains ===")
 	_test_dialogue_integrity()
+	_test_localization_and_audio_integrity()
 	await _test_prologue_flow()
 	await _test_chapter1_flow()
 	await _test_chapter2_flow()
@@ -72,23 +73,19 @@ func _wait_until(pred: Callable, timeout_real_sec: float = 4.0) -> bool:
 
 
 func _finish_dialogue(dlg: DialogueController, choices: Array[int] = []) -> void:
-	var ok := await _wait_until(func() -> bool: return dlg._is_open, 2.0)
+	var ok := await _wait_until(func() -> bool: return dlg.is_open(), 2.0)
 	if not ok:
 		return
 	var choice_cursor: int = 0
 	var guard: int = 0
-	while dlg._is_open and guard < 60:
+	while dlg.is_open() and guard < 80:
 		guard += 1
-		if dlg._showing_choices:
+		if dlg.is_showing_choices():
 			var idx: int = choices[choice_cursor] if choice_cursor < choices.size() else 0
 			choice_cursor += 1
-			dlg._pick_choice(idx)
+			dlg.pick_choice(idx)
 		else:
-			dlg._body_label.visible_characters = -1
-			dlg._on_line_fully_revealed()
-			if not dlg._showing_choices:
-				dlg._line_index += 1
-				dlg._show_current_line()
+			dlg.advance_line()
 		await get_tree().process_frame
 
 
@@ -135,6 +132,36 @@ func _test_dialogue_integrity() -> void:
 
 	var intro_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dialogue/intro.json"))
 	_assert(intro_parsed is Dictionary and (intro_parsed as Dictionary).get("pages", []).size() >= 5, "intro.json has pages")
+
+
+func _test_localization_and_audio_integrity() -> void:
+	print("[0b] Checking localization JSONs and AudioManager buses...")
+	var base_keys: Array[String] = []
+	for lang in Localization.LANGUAGES:
+		var code: String = String(lang["code"])
+		if code == "en":
+			continue
+		var path: String = "res://localization/%s/strings.json" % code
+		_assert(FileAccess.file_exists(path), "Localization file exists: " + path)
+		if not FileAccess.file_exists(path):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		_assert(parsed is Dictionary, "Valid localization JSON: " + path)
+		if not (parsed is Dictionary):
+			continue
+		var dict: Dictionary = parsed
+		_assert(dict.size() > 0, "Non-empty localization dictionary: " + code)
+		if base_keys.is_empty():
+			for k in dict.keys():
+				base_keys.append(String(k))
+		else:
+			for k in base_keys:
+				_assert(dict.has(k), "Localization '%s' missing key: %s" % [code, k])
+
+	_assert(AudioServer.get_bus_index(AudioManager.MUSIC_BUS) != -1, "Audio bus exists: Music")
+	_assert(AudioServer.get_bus_index(AudioManager.AMBIENCE_BUS) != -1, "Audio bus exists: Ambience")
+	_assert(AudioServer.get_bus_index(AudioManager.SFX_BUS) != -1, "Audio bus exists: SFX")
+	_assert(FileAccess.file_exists(AudioManager.UI_CHIME_PATH), "UI chime WAV exists")
 
 
 func _check_condition(cond: String, where: String) -> void:
@@ -197,9 +224,9 @@ func _test_prologue_flow() -> void:
 	# Mountain pass exit -> end card
 	p._begin_cinematic_pass_exit()
 	await _finish_dialogue(p.dialogue_box)
-	await _wait_until(func() -> bool: return p.chapter_transition._end_mode == "prologue_end", 3.0)
+	await _wait_until(func() -> bool: return p.chapter_transition.get_end_mode() == "prologue_end", 3.0)
 	_assert(GameState.prologue_completed, "Prologue completed flag set")
-	_assert(p.chapter_transition._end_mode == "prologue_end", "Prologue end card reached")
+	_assert(p.chapter_transition.get_end_mode() == "prologue_end", "Prologue end card reached")
 
 	await _unload_chapter(p)
 
@@ -270,9 +297,9 @@ func _test_chapter1_flow() -> void:
 	# Mam Rostem dusk warning -> end card
 	c1._rostem_zone.trigger_interact()
 	await _finish_dialogue(c1.dialogue_box, [0])
-	await _wait_until(func() -> bool: return c1.chapter_transition._end_mode == "chapter1_end", 3.0)
+	await _wait_until(func() -> bool: return c1.chapter_transition.get_end_mode() == "chapter1_end", 3.0)
 	_assert(GameState.chapter1_completed, "Chapter I: chapter1_completed flag set")
-	_assert(c1.chapter_transition._end_mode == "chapter1_end", "Chapter I: end card reached")
+	_assert(c1.chapter_transition.get_end_mode() == "chapter1_end", "Chapter I: end card reached")
 
 	await _unload_chapter(c1)
 
@@ -293,7 +320,7 @@ func _test_chapter2_flow() -> void:
 
 	# Rock step with Dayê
 	c2._begin_daye_step()
-	await _wait_until(func() -> bool: return c2.dialogue_box._is_open, 2.0)
+	await _wait_until(func() -> bool: return c2.dialogue_box.is_open(), 2.0)
 	await _finish_dialogue(c2.dialogue_box)
 	await _wait_until(func() -> bool: return GameState.helped_daye_trail, 2.0)
 	_assert(GameState.helped_daye_trail, "Chapter II: helped_daye_trail set")
@@ -337,10 +364,10 @@ func _test_chapter2_flow() -> void:
 	# Cave council -> wait_neighbors (index 1) -> Act I end card
 	c2._rostem_cave_zone.trigger_interact()
 	await _finish_dialogue(c2.dialogue_box, [1])
-	await _wait_until(func() -> bool: return c2.chapter_transition._end_mode == "chapter2_end", 3.0)
+	await _wait_until(func() -> bool: return c2.chapter_transition.get_end_mode() == "chapter2_end", 3.0)
 	_assert(GameState.chapter2_choice == "wait_neighbors", "Chapter II: council choice recorded")
 	_assert(GameState.chapter2_completed, "Chapter II: chapter2_completed set")
-	_assert(c2.chapter_transition._end_mode == "chapter2_end", "Chapter II: end card reached")
+	_assert(c2.chapter_transition.get_end_mode() == "chapter2_end", "Chapter II: end card reached")
 
 	await _unload_chapter(c2)
 

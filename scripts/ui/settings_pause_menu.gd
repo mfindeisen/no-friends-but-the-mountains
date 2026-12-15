@@ -65,8 +65,16 @@ func _ready() -> void:
 	_btn_language.pressed.connect(_on_language_pressed)
 
 	GameState.pause_toggled.connect(_on_pause_toggled)
-	GameState.pixel_style_changed.connect(func(_m: int) -> void: _refresh_controls())
-	Localization.language_changed.connect(func(_c: String) -> void: _refresh_controls())
+	GameState.pixel_style_changed.connect(_on_pixel_style_changed)
+	Localization.language_changed.connect(_on_language_changed)
+
+
+func _on_pixel_style_changed(_mode: int) -> void:
+	_refresh_controls()
+
+
+func _on_language_changed(_code: String) -> void:
+	_refresh_controls()
 
 
 func open_menu() -> void:

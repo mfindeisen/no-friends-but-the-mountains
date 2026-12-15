@@ -41,24 +41,21 @@ func _ready() -> void:
 
 
 func _register_translation(code: String) -> void:
-	var dir_path: String = LOCALIZATION_DIR.path_join(code)
-	if not DirAccess.dir_exists_absolute(dir_path):
+	var file_path: String = LOCALIZATION_DIR.path_join(code).path_join("strings.json")
+	if not FileAccess.file_exists(file_path):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file_path))
+	if not (parsed is Dictionary):
+		push_error("Localization: could not parse " + file_path)
 		return
 	var translation := Translation.new()
 	translation.locale = code
-	for file_name in DirAccess.get_files_at(dir_path):
-		if not file_name.ends_with(".json"):
-			continue
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir_path.path_join(file_name)))
-		if not (parsed is Dictionary):
-			push_error("Localization: could not parse " + dir_path.path_join(file_name))
-			continue
-		var messages: Dictionary = parsed
-		for key in messages:
-			translation.add_message(String(key), String(messages[key]))
-			# A CRLF checkout turns multi-line scene strings into "\r\n" keys; match those too.
-			if String(key).contains("\n"):
-				translation.add_message(String(key).replace("\n", "\r\n"), String(messages[key]))
+	var messages: Dictionary = parsed
+	for key in messages:
+		translation.add_message(String(key), String(messages[key]))
+		# A CRLF checkout turns multi-line scene strings into "\r\n" keys; match those too.
+		if String(key).contains("\n"):
+			translation.add_message(String(key).replace("\n", "\r\n"), String(messages[key]))
 	TranslationServer.add_translation(translation)
 
 

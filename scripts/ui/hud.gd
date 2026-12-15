@@ -63,10 +63,7 @@ func _ready() -> void:
 	GameState.pause_toggled.connect(_on_ui_state_changed)
 	GameState.cira_holding_changed.connect(_on_cira_state_changed)
 	GameState.cira_covered_changed.connect(_on_cira_state_changed)
-	Localization.language_changed.connect(func(_c: String) -> void:
-		_on_inventory_changed(GameState.inventory)
-		_refresh_static_labels()
-	)
+	Localization.language_changed.connect(_on_language_changed)
 	get_viewport().size_changed.connect(_apply_safe_area)
 
 	_refresh_static_labels()
@@ -75,6 +72,11 @@ func _ready() -> void:
 	_apply_safe_area()
 	if GameState.current_objective != "":
 		_on_objective_changed(GameState.current_objective)
+
+
+func _on_language_changed(_code: String) -> void:
+	_on_inventory_changed(GameState.inventory)
+	_refresh_static_labels()
 
 
 func _refresh_static_labels() -> void:

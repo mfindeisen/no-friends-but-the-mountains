@@ -259,6 +259,16 @@ def make_foley():
         write_wav(SFX / f"foley_{name}.wav", data, STEP_SR)
 
 
+def make_ui_chime():
+    """Soft D4 sine chime for menus and dialogue choices (replaces runtime AudioStreamGenerator)."""
+    sr = 22050
+    n = int(sr * 0.30)
+    t = np.arange(n) / sr
+    env = 1.0 - np.arange(n) / n
+    data = np.sin(2.0 * np.pi * 293.66 * t) * (env ** 2) * 0.22
+    write_wav(SFX / "ui_chime.wav", data, sr)
+
+
 # ---------------------------------------------------------------- music
 #
 # Maqam Bayati on D: D, E half-flat, F, G, A, Bb, C, D. Cents from D4.
@@ -643,14 +653,17 @@ def make_ambience():
 
 if __name__ == "__main__":
     import sys
-    # Optional: name the parts to rebuild (steps, foley, music, ambience); default is all.
-    parts = set(sys.argv[1:]) or {"steps", "foley", "music", "ambience"}
+    # Optional: name the parts to rebuild (steps, foley, ui, music, ambience); default is all.
+    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "music", "ambience"}
     if "steps" in parts:
         make_footsteps()
         print("wrote", (SFX / "step_*.wav").relative_to(ROOT))
     if "foley" in parts:
         make_foley()
         print("wrote", (SFX / "foley_*.wav").relative_to(ROOT))
+    if "ui" in parts:
+        make_ui_chime()
+        print("wrote", (SFX / "ui_chime.wav").relative_to(ROOT))
     if "music" in parts:
         make_music()
     if "ambience" in parts:

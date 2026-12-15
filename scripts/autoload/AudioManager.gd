@@ -5,8 +5,12 @@ extends Node
 ## Music tracks, footsteps, foley and the ambience loops come from tools/gen_audio.py
 ## (except the two .wav themes).
 
+## Audio buses routed into Master so volume sliders apply live without per-frame math.
+const MUSIC_BUS: String = "Music"
 ## Ambience beds and the spatial sources in the scenes; its volume is the ambience slider.
 const AMBIENCE_BUS: String = "Ambience"
+## Footsteps, hand foley, and UI chime; follows the ambience/SFX slider without low-pass.
+const SFX_BUS: String = "SFX"
 ## Takes the last hiss off the synthesised loops.
 const AMBIENCE_LOWPASS_HZ: float = 5500.0
 
@@ -45,6 +49,8 @@ const STEP_VOICES: int = 4
 const FOLEY_PATH: String = "res://assets/audio/sfx/foley_%s.wav"
 const FOLEY_DB: float = -13.0
 const FOLEY_VOICES: int = 2
+const UI_CHIME_PATH: String = "res://assets/audio/sfx/ui_chime.wav"
+const UI_CHIME_DB: float = -10.0
 
 
 class MusicTrack:
@@ -59,8 +65,7 @@ var _music: Dictionary = {}
 
 var _beds: Dictionary = {} # layer -> AudioStreamPlayer
 var _bed_level: Dictionary = {} # layer -> current linear gain
-var _sfx_player: AudioStreamPlayer
-var _sfx_playback: AudioStreamGeneratorPlayback
+var _chime_player: AudioStreamPlayer
 
 var _step_players: Array[AudioStreamPlayer] = []
 var _step_streams: Dictionary = {}
@@ -72,7 +77,6 @@ var _foley_players: Array[AudioStreamPlayer] = []
 var _foley_streams: Dictionary = {}
 var _foley_next_voice: int = 0
 
-var _sample_rate: float = 22050.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _mode: String = "menu"
@@ -83,18 +87,17 @@ var _in_cave: bool = false
 var _master_ambient_gain: float = 0.0
 var _target_ambient_gain: float = 0.0
 
-var _chime_samples_left: int = 0
-var _chime_phase: float = 0.0
-
 
 func _ready() -> void:
 	_rng.randomize()
+	_ensure_audio_buses()
 
 	for track_name: String in MUSIC_PATHS:
 		var track := MusicTrack.new()
 		track.path = MUSIC_PATHS[track_name]
 		track.player = AudioStreamPlayer.new()
 		track.player.name = "Music_" + track_name
+		track.player.bus = MUSIC_BUS
 		track.player.volume_db = MUSIC_SILENT_DB
 		# The .wav themes do not loop on import: restart them while they are wanted.
 		track.player.finished.connect(func() -> void:
@@ -104,34 +107,34 @@ func _ready() -> void:
 		add_child(track.player)
 		_music[track_name] = track
 
-	var amb_bus: String = _ensure_ambience_bus()
 	for layer: String in BED_DB:
 		var bed := AudioStreamPlayer.new()
 		bed.name = "Bed_" + layer
-		bed.bus = amb_bus
+		bed.bus = AMBIENCE_BUS
 		bed.stream = _loop_stream(layer)
 		add_child(bed)
 		_beds[layer] = bed
 		_bed_level[layer] = 0.0
 
-	_sfx_player = AudioStreamPlayer.new()
-	_sfx_player.name = "SfxGenerator"
-	var sfx_gen := AudioStreamGenerator.new()
-	sfx_gen.mix_rate = _sample_rate
-	sfx_gen.buffer_length = 0.15
-	_sfx_player.stream = sfx_gen
-	_sfx_player.volume_db = -10.0
-	add_child(_sfx_player)
+	_chime_player = AudioStreamPlayer.new()
+	_chime_player.name = "UiChime"
+	_chime_player.bus = SFX_BUS
+	_chime_player.volume_db = UI_CHIME_DB
+	if ResourceLoader.exists(UI_CHIME_PATH):
+		_chime_player.stream = load(UI_CHIME_PATH) as AudioStream
+	add_child(_chime_player)
 
 	for i in range(STEP_VOICES):
 		var step := AudioStreamPlayer.new()
 		step.name = "Footstep%d" % i
+		step.bus = SFX_BUS
 		add_child(step)
 		_step_players.append(step)
 
 	for i in range(FOLEY_VOICES):
 		var foley := AudioStreamPlayer.new()
 		foley.name = "Foley%d" % i
+		foley.bus = SFX_BUS
 		add_child(foley)
 		_foley_players.append(foley)
 
@@ -139,18 +142,26 @@ func _ready() -> void:
 	_apply_volume_offsets()
 
 
-func _ensure_ambience_bus() -> String:
-	if AudioServer.get_bus_index(AMBIENCE_BUS) == -1:
+func _ensure_bus(bus_name: String) -> int:
+	var idx: int = AudioServer.get_bus_index(bus_name)
+	if idx == -1:
 		AudioServer.add_bus()
-		var idx: int = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(idx, AMBIENCE_BUS)
+		idx = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(idx, bus_name)
 		AudioServer.set_bus_send(idx, "Master")
+	return idx
+
+
+func _ensure_audio_buses() -> void:
+	_ensure_bus(MUSIC_BUS)
+	_ensure_bus(SFX_BUS)
+	var amb_idx: int = _ensure_bus(AMBIENCE_BUS)
+	if AudioServer.get_bus_effect_count(amb_idx) == 0:
 		var lp := AudioEffectLowPassFilter.new()
 		lp.cutoff_hz = AMBIENCE_LOWPASS_HZ
 		lp.resonance = 0.5
 		lp.db = AudioEffectFilter.FILTER_12DB
-		AudioServer.add_bus_effect(idx, lp)
-	return AMBIENCE_BUS
+		AudioServer.add_bus_effect(amb_idx, lp)
 
 
 func _gain_to_db(linear_gain: float) -> float:
@@ -159,22 +170,12 @@ func _gain_to_db(linear_gain: float) -> float:
 	return linear_to_db(linear_gain)
 
 
-func _music_offset_db() -> float:
-	return _gain_to_db(GameState.master_volume * GameState.music_volume)
-
-
-func _ambience_offset_db() -> float:
-	return _gain_to_db(GameState.master_volume * GameState.ambience_volume)
-
-
 func _apply_volume_offsets() -> void:
-	var amb_off: float = _ambience_offset_db()
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(AMBIENCE_BUS), amb_off)
-	if _sfx_player != null:
-		_sfx_player.volume_db = -10.0 + amb_off
-	var mus_off: float = _music_offset_db()
-	for track: MusicTrack in _music.values():
-		track.player.volume_db = track.base_db + mus_off
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), _gain_to_db(GameState.master_volume))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(MUSIC_BUS), _gain_to_db(GameState.music_volume))
+	var amb_db: float = _gain_to_db(GameState.ambience_volume)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(AMBIENCE_BUS), amb_db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(SFX_BUS), amb_db)
 
 
 func _ensure_stream(track: MusicTrack) -> bool:
@@ -205,7 +206,7 @@ func _play_music(track_name: String, target_db: float, start_db: float) -> void:
 	track.target_db = target_db
 	if not track.player.playing:
 		track.base_db = start_db
-		track.player.volume_db = track.base_db + _music_offset_db()
+		track.player.volume_db = track.base_db
 		track.player.play()
 
 
@@ -237,19 +238,12 @@ func make_spatial_loop(layer: String, unit_db: float, max_distance: float) -> Au
 	return p
 
 
-func _ensure_players_running() -> void:
-	if not _sfx_player.playing:
-		_sfx_player.play()
-		_sfx_playback = _sfx_player.get_stream_playback() as AudioStreamGeneratorPlayback
-
-
 func start_menu_music() -> void:
 	_mode = "menu"
 	_target_ambient_gain = 0.24
 	_stream_intensity = 0.0
 	_fire_intensity = 0.0
 	_helicopter_intensity = 0.0
-	_ensure_players_running()
 	_play_music("menu", -5.0, -28.0)
 
 
@@ -260,7 +254,6 @@ func start_prologue_ambience() -> void:
 	_fire_intensity = 0.55
 	_helicopter_intensity = 0.40
 	_stream_intensity = 0.0
-	_ensure_players_running()
 	_play_music("prologue", -13.5, -32.0)
 
 
@@ -277,7 +270,6 @@ func start_chapter1_ambience() -> void:
 	_fire_intensity = 0.08
 	_helicopter_intensity = 0.0
 	_stream_intensity = 0.72
-	_ensure_players_running()
 	_play_music("ridge", -10.0, -32.0)
 
 
@@ -306,7 +298,6 @@ func start_chapter2_ambience() -> void:
 	_fire_intensity = 0.05
 	_helicopter_intensity = 0.22
 	_stream_intensity = 0.12
-	_ensure_players_running()
 	_play_music("ridge", -12.5, -32.0)
 
 
@@ -314,8 +305,9 @@ func set_chapter2_mix(fire_level: float, helicopter_level: float, in_cave: bool)
 	_fire_intensity = clampf(fire_level, 0.0, 1.0)
 	_helicopter_intensity = clampf(helicopter_level, 0.0, 1.0)
 	_target_ambient_gain = 0.65 if in_cave else 0.88
+	var entered_cave: bool = in_cave and not _in_cave
 	_in_cave = in_cave
-	if in_cave:
+	if entered_cave:
 		_play_music("menu", -13.0, -30.0)
 
 
@@ -334,7 +326,7 @@ func play_footstep(run_amount: float = 0.0) -> void:
 	player.stream = variants[pick]
 	player.pitch_scale = _rng.randf_range(0.93, 1.06)
 	var run: float = clampf(run_amount, 0.0, 1.0)
-	player.volume_db = lerpf(STEP_WALK_DB, STEP_RUN_DB, run) + _rng.randf_range(-1.5, 1.0) + _ambience_offset_db()
+	player.volume_db = lerpf(STEP_WALK_DB, STEP_RUN_DB, run) + _rng.randf_range(-1.5, 1.0)
 	player.play()
 
 
@@ -363,31 +355,28 @@ func play_foley(kind: String) -> void:
 	_foley_next_voice = (_foley_next_voice + 1) % _foley_players.size()
 	player.stream = stream
 	player.pitch_scale = _rng.randf_range(0.95, 1.04)
-	player.volume_db = FOLEY_DB + _ambience_offset_db()
+	player.volume_db = FOLEY_DB
 	player.play()
 
 
 ## UI only (menus, dialogue choices). Things done in the world use play_foley().
 func play_choice_chime() -> void:
-	_chime_samples_left = int(_sample_rate * 0.30)
-	_chime_phase = 0.0
+	if _chime_player != null and _chime_player.stream != null:
+		_chime_player.play()
 
 
 func _process(delta: float) -> void:
 	_master_ambient_gain = move_toward(_master_ambient_gain, _target_ambient_gain, delta * 0.45)
-	var mus_off: float = _music_offset_db()
 
 	for track: MusicTrack in _music.values():
 		if not track.player.playing:
 			continue
 		track.base_db = move_toward(track.base_db, track.target_db, delta * 10.0)
-		track.player.volume_db = track.base_db + mus_off
+		track.player.volume_db = track.base_db
 		if not track.active and track.base_db <= MUSIC_FADE_STOP_DB:
 			track.player.stop()
 
 	_mix_beds(delta)
-	if _sfx_playback != null:
-		_fill_sfx_buffer()
 
 
 ## Which beds sound in the current mode, at what share of their level. Where a scene
@@ -422,16 +411,3 @@ func _mix_beds(delta: float) -> void:
 				bed.play(randf() * bed.stream.get_length())
 		elif bed.playing:
 			bed.stop()
-
-
-func _fill_sfx_buffer() -> void:
-	var frames_available: int = _sfx_playback.get_frames_available()
-	var dt: float = 1.0 / _sample_rate
-	for _i in range(frames_available):
-		var out: float = 0.0
-		if _chime_samples_left > 0:
-			var env_c: float = float(_chime_samples_left) / (_sample_rate * 0.30)
-			_chime_phase += dt * TAU * 293.66
-			out += sin(_chime_phase) * env_c * env_c * 0.22
-			_chime_samples_left -= 1
-		_sfx_playback.push_frame(Vector2(out, out))

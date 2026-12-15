@@ -80,6 +80,62 @@ class Grid:
 		return clampf(Vector2(dx, dz).length() / (2.0 * e), 0.0, 1.0)
 
 
+## Builds a triangulated terrain MeshInstance3D + StaticBody3D trimesh collider from a
+## vertex/color grid (same diagonal split as Grid._sample) and returns its GroundKit.Grid.
+static func build_terrain(
+	parent: Node3D,
+	x_min: float,
+	x_max: float,
+	z_min: float,
+	z_max: float,
+	cols: int,
+	rows: int,
+	verts: Array[Vector3],
+	colors: Array[Color],
+	material: Material,
+	mesh_name: String = "Terrain",
+	collider_name: String = "TerrainCollider"
+) -> Grid:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stride: int = cols + 1
+	for r in range(rows):
+		for c in range(cols):
+			var i0: int = r * stride + c
+			var i1: int = i0 + 1
+			var i2: int = i0 + stride
+			var i3: int = i2 + 1
+			st.set_color(colors[i0]); st.add_vertex(verts[i0])
+			st.set_color(colors[i2]); st.add_vertex(verts[i2])
+			st.set_color(colors[i1]); st.add_vertex(verts[i1])
+
+			st.set_color(colors[i1]); st.add_vertex(verts[i1])
+			st.set_color(colors[i2]); st.add_vertex(verts[i2])
+			st.set_color(colors[i3]); st.add_vertex(verts[i3])
+
+	st.generate_normals()
+	var mesh: ArrayMesh = st.commit()
+	mesh.surface_set_material(0, material)
+
+	var ground_inst := MeshInstance3D.new()
+	ground_inst.name = mesh_name
+	ground_inst.mesh = mesh
+	parent.add_child(ground_inst)
+
+	var body := StaticBody3D.new()
+	body.name = collider_name
+	body.collision_layer = CollisionLayers.GROUND
+	body.collision_mask = CollisionLayers.NONE
+	var col_shape := CollisionShape3D.new()
+	var tri_shape: ConcavePolygonShape3D = mesh.create_trimesh_shape()
+	tri_shape.backface_collision = true
+	col_shape.shape = tri_shape
+	body.add_child(col_shape)
+	ground_inst.add_child(body)
+
+	return Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
+
+
 ## Pixel terrain material (assets/shaders/pixel_terrain.gdshader).
 ## opts: grass_color (Color), grass_amount, patch_amount, dark_mul / light_mul
 ## (Vector3 multipliers), macro_size (m), texel_m.

@@ -39,7 +39,7 @@ func _ready() -> void:
 	_btn_settings.pressed.connect(_on_open_settings)
 	_btn_language.pressed.connect(_on_cycle_language)
 	_btn_quit.pressed.connect(_on_quit)
-	Localization.language_changed.connect(func(_c: String) -> void: _refresh_language_button())
+	Localization.language_changed.connect(_on_language_changed)
 
 	_refresh_continue_button()
 	# Chapters appear in the menu once the player has reached them.
@@ -62,6 +62,10 @@ func _ready() -> void:
 	tw.parallel().tween_property(_content_box, "modulate:a", 1.0, 1.5)
 	tw.tween_callback(func() -> void: _fade_veil.visible = false)
 	_focus_first_item()
+
+
+func _on_language_changed(_code: String) -> void:
+	_refresh_language_button()
 
 
 func _menu_items() -> Array[Button]:
