@@ -50,7 +50,7 @@ jobs:
       tag: ${{ steps.ver.outputs.tag }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           lfs: true
 
@@ -73,7 +73,7 @@ jobs:
 
       - name: Cache Godot Linux binary
         id: godot-linux-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/godot-linux
           key: godot-linux-${{ env.GODOT_VERSION }}
@@ -103,13 +103,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           lfs: true
 
       - name: Cache Godot Linux binary & export templates
         id: godot-win-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/godot-linux
@@ -147,7 +147,7 @@ jobs:
           ls -lh release/
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-windows
           path: release/*.zip
@@ -156,39 +156,41 @@ jobs:
   build-macos:
     name: Build macOS (Universal)
     needs: prepare-and-test
-    runs-on: macos-15
-    timeout-minutes: 35
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           lfs: true
 
-      - name: Cache Godot macOS binary & export templates
+      - name: Cache Godot Linux binary & export templates
         id: godot-macos-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
-            ~/godot-ci
-            ~/Library/Application Support/Godot/export_templates
-          key: godot-macos-${{ env.GODOT_VERSION }}
+            ~/godot-linux
+            ~/.local/share/godot/export_templates
+          key: godot-linux-templates-${{ env.GODOT_VERSION }}
 
       - name: Download Godot & export templates
         if: steps.godot-macos-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          mkdir -p ~/godot-ci
+          mkdir -p ~/godot-linux
           TEMPLATE_DIR_NAME="${GODOT_VERSION//-/.}"
           BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
-          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_macos.universal.zip" -o ~/godot-ci/godot.zip
-          unzip -q -o ~/godot-ci/godot.zip -d ~/godot-ci
-          rm -f ~/godot-ci/godot.zip
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o ~/godot-linux/godot.zip
+          unzip -q -o ~/godot-linux/godot.zip -d ~/godot-linux
+          mv ~/godot-linux/Godot_v*_linux.x86_64 ~/godot-linux/godot
+          chmod +x ~/godot-linux/godot
+          rm -f ~/godot-linux/godot.zip
 
-          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o ~/godot-ci/templates.tpz
-          mkdir -p ~/godot-ci/templates_tmp "$HOME/Library/Application Support/Godot/export_templates/${TEMPLATE_DIR_NAME}"
-          unzip -q -o ~/godot-ci/templates.tpz -d ~/godot-ci/templates_tmp
-          mv ~/godot-ci/templates_tmp/templates/* "$HOME/Library/Application Support/Godot/export_templates/${TEMPLATE_DIR_NAME}/"
-          rm -rf ~/godot-ci/templates.tpz ~/godot-ci/templates_tmp
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o ~/godot-linux/templates.tpz
+          mkdir -p ~/godot-linux/templates_tmp "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}"
+          unzip -q -o ~/godot-linux/templates.tpz -d ~/godot-linux/templates_tmp
+          mv ~/godot-linux/templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}/"
+          rm -rf ~/godot-linux/templates.tpz ~/godot-linux/templates_tmp
 
       - name: Sync version & export macOS Universal
         env:
@@ -205,14 +207,13 @@ jobs:
           with open("export_presets.cfg", "w", encoding="utf-8") as f:
               f.write(text)
           PY
-          GODOT_BIN="$HOME/godot-ci/Godot.app/Contents/MacOS/Godot"
           mkdir -p build/macos release
-          "${GODOT_BIN}" --headless --path . --import
-          "${GODOT_BIN}" --headless --path . --export-release "macOS" "release/${EXPORT_NAME}-v${GAME_VER}-macos-universal.zip"
+          ~/godot-linux/godot --headless --path . --import
+          ~/godot-linux/godot --headless --path . --export-release "macOS" "release/${EXPORT_NAME}-v${GAME_VER}-macos-universal.zip"
           ls -lh release/
 
       - name: Upload macOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-macos
           path: release/*.zip
@@ -225,13 +226,13 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           lfs: true
 
       - name: Cache Godot macOS binary & export templates
         id: godot-ios-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/godot-ci
@@ -382,7 +383,7 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/profile.mobileprovision"
 
       - name: Upload iOS artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-ios
           path: release/*.ipa
@@ -395,19 +396,19 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           lfs: true
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Cache Godot Linux binary & export templates
         id: godot-android-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/godot-linux
@@ -499,7 +500,7 @@ jobs:
           ls -lh release/
 
       - name: Upload Android artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: release-android
           path: release/*.apk
@@ -513,10 +514,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Download all platform artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           pattern: release-*
           path: dist
