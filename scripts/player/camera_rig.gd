@@ -5,6 +5,7 @@ class_name CameraRig
 ## and optional sweeping upward cinematic pan at the mountain pass.
 
 const OUTLINE_SHADER: Shader = preload("res://assets/shaders/pixel_outline.gdshader")
+const OUTLINE_SHADER_MOBILE: Shader = preload("res://assets/shaders/pixel_outline_mobile.gdshader")
 
 @export var target_path: NodePath
 @export var follow_offset: Vector3 = Vector3(8.5, 10.5, 11.5)
@@ -46,7 +47,8 @@ func _build_outline_pass() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.0, 1.0)
 	var mat := ShaderMaterial.new()
-	mat.shader = OUTLINE_SHADER
+	var render_method: String = str(RenderingServer.get_current_rendering_method())
+	mat.shader = OUTLINE_SHADER if render_method == "forward_plus" else OUTLINE_SHADER_MOBILE
 	quad.material = mat
 	var mi := MeshInstance3D.new()
 	mi.name = "PixelOutlinePass"
