@@ -42,7 +42,6 @@ var _gule_pos: Vector3 = Vector3.ZERO
 ## Çira lamps that stay cold by day and are lit when the dusk falls: {lamp, light}.
 var _dusk_lamps: Array[Dictionary] = []
 var _sitting_dusk_active: bool = false
-var _rostem_valley_pan_active: bool = false
 
 
 func _ready() -> void:
@@ -379,13 +378,6 @@ func _on_interact_rostem() -> void:
 	if _rostem_animator != null:
 		_rostem_animator.trigger_npc_acknowledge(1.3)
 	avin.play_interaction("greet_talk", _rostem_pos, false, false)
-	# Gently angle the camera out past the eastern cliff rim to show the rising village smoke in the valley below.
-	_rostem_valley_pan_active = true
-	camera_rig.begin_custom_cinematic_pan(
-		Vector3(6.6, ridge_y(6.6, 3.2) + 5.8, 4.6),
-		Vector3(17.5, -0.8, -5.0),
-		1.15
-	)
 	if GameState.ridge_dusk_alert and not GameState.chapter1_completed:
 		dialogue_box.start_dialogue("mam_rostem_dusk_warning")
 	elif not GameState.talked_to_rostem:
@@ -666,9 +658,6 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 
 
 func _on_dialogue_finished(node_id: String) -> void:
-	if _rostem_valley_pan_active:
-		_rostem_valley_pan_active = false
-		camera_rig.end_cinematic_pan()
 	if node_id not in ["daye_father_hope", "daye_father_silence"]:
 		avin.release_interaction_hold()
 	match node_id:

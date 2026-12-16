@@ -338,7 +338,9 @@ static func _build_camp_and_environment(ctrl: Chapter1Controller) -> void:
 	for rp in rock_spots:
 		ctrl._place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"], Vector3(2.4, 2.0, 2.0))
 
-	ctrl._place_prop(WALL_SCENE, Vector3(-7.4, Chapter1Controller.ridge_y(-7.4, 1.6), 1.6), 75.0)
+	# Windbreak along the east bank, south of Dayê's shelter: out of the way of the ford
+	# (it used to stand right across the approach to the stepping stones at z = 1.5).
+	ctrl._place_prop(WALL_SCENE, Vector3(-7.7, Chapter1Controller.ridge_y(-7.7, 7.4), 7.4), 82.0)
 
 	# Distant smoke plumes rising from the burned village & orchards down in the eastern valley
 	# (placed squarely inside the eastern valley view right past Mam Rostem's cliff rim).

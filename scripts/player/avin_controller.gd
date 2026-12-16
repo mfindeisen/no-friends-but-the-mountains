@@ -60,6 +60,15 @@ var _escort_next_pause: float = 5.5
 var _escort_pause_left: float = 0.0
 var _escort_pace: float = 1.0
 var _click_blocked_time: float = 0.0
+## Click-to-move pathfinding: the chapter's pre-baked grid (set once it is ready), the local
+## fallback search while it is not (if any), and the smoothed waypoints.
+var nav_grid: NavGrid = null
+var _path_finder: ClickPathfinder = null
+var _path: PackedVector3Array = PackedVector3Array()
+var _path_idx: int = 0
+var _repaths_left: int = 0
+const PATH_WAYPOINT_RADIUS: float = 0.5
+const PATH_MAX_REPATHS: int = 2
 
 
 func _ready() -> void:
@@ -106,6 +115,64 @@ func set_carrying_kelim(carrying: bool) -> void:
 	carried_kelim.visible = carrying
 	if _animator != null:
 		_animator.carrying_right_shoulder = carrying
+
+
+## Plans a path from Avîn to `target` (the click target): instantly on the chapter's baked
+## grid, else with the local search (while it runs, Avîn waits). A found path is walked
+## waypoint by waypoint, a failed one falls back to direct steering.
+func _plan_path_to(target: Vector3) -> void:
+	if nav_grid != null and nav_grid.baked and nav_grid.contains(global_position):
+		var res: Dictionary = nav_grid.find_path(global_position, target, _supporting)
+		if not res.is_empty():
+			_path_finder = null
+			_apply_found_path(res["path"], res["reached"])
+			_reset_click_tracking()
+			return
+	var clearance: float = 0.5 if _supporting else 0.38
+	_path_finder = ClickPathfinder.new(get_world_3d().direct_space_state, global_position, target, [get_rid()], clearance)
+	_path = PackedVector3Array()
+	_path_idx = 0
+	_step_path_search()
+
+
+func _step_path_search() -> void:
+	if _path_finder == null:
+		return
+	if not _path_finder.step(3500):
+		return
+	if _path_finder.state == ClickPathfinder.State.DONE:
+		_apply_found_path(_path_finder.path, _path_finder.reached_goal)
+	_path_finder = null
+	_reset_click_tracking()
+
+
+func _apply_found_path(path: PackedVector3Array, reached_goal: bool) -> void:
+	_path = path
+	_path_idx = 0
+	if not reached_goal and _pending_click_interactable == null and not _path.is_empty():
+		# The spot itself cannot be reached: walk to the closest point that can.
+		_click_target = _path[_path.size() - 1]
+		_click_marker.global_position = _click_target + Vector3(0.0, 0.05, 0.0)
+
+
+## Blocked on the way: plan again from here a couple of times before giving up.
+func _try_repath() -> bool:
+	if _repaths_left <= 0 or not _has_click_target:
+		return false
+	_repaths_left -= 1
+	_reset_click_tracking()
+	_plan_path_to(_click_target)
+	return true
+
+
+func _path_steer_point() -> Vector3:
+	while _path_idx < _path.size():
+		var wp: Vector3 = _path[_path_idx]
+		var is_last: bool = _path_idx == _path.size() - 1
+		if is_last or Vector2(wp.x - global_position.x, wp.z - global_position.z).length() > PATH_WAYPOINT_RADIUS:
+			return wp
+		_path_idx += 1
+	return _click_target
 
 
 ## Avîn's arm around someone walking at her left; she cannot run while supporting them.
@@ -328,6 +395,9 @@ func _clear_click_target() -> void:
 	_has_click_target = false
 	_pending_click_interactable = null
 	_click_wants_run = false
+	_path_finder = null
+	_path = PackedVector3Array()
+	_path_idx = 0
 	_reset_click_tracking()
 	if _click_marker != null:
 		_click_marker.visible = false
@@ -341,7 +411,10 @@ func _reset_click_tracking() -> void:
 
 
 func _stop_click_at_wall() -> void:
-	if _pending_click_interactable != null and _nearby_interactables.has(_pending_click_interactable):
+	var near_pending: bool = _pending_click_interactable != null and _nearby_interactables.has(_pending_click_interactable)
+	if not near_pending and _try_repath():
+		return
+	if near_pending:
 		var target: Node = _pending_click_interactable
 		_clear_click_target()
 		velocity.x = 0.0
@@ -464,6 +537,8 @@ func _click_interactable(target: Node) -> void:
 	var dist: float = global_position.distance_to(_click_target)
 	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
 	_click_marker.visible = false
+	_repaths_left = PATH_MAX_REPATHS
+	_plan_path_to(_click_target)
 
 
 ## Avîn arrived in reach of a clicked interactable: interact as if E was pressed.
@@ -525,6 +600,8 @@ func _try_click_to_move(screen_pos: Vector2) -> void:
 	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
 	_click_marker.global_position = _click_target + Vector3(0.0, 0.05, 0.0)
 	_click_marker.visible = true
+	_repaths_left = PATH_MAX_REPATHS
+	_plan_path_to(_click_target)
 
 
 func _physics_process(delta: float) -> void:
@@ -547,6 +624,9 @@ func _physics_process(delta: float) -> void:
 			_clear_click_target()
 			move_dir = _camera_relative_dir(input_vec)
 			wants_run = Input.is_action_pressed("sprint") and not _supporting
+		elif _has_click_target and _path_finder != null:
+			# Still searching for a way (a few frames at most): stand and wait.
+			_step_path_search()
 		elif _has_click_target:
 			var to_target: Vector3 = _click_target - global_position
 			to_target.y = 0.0
@@ -565,9 +645,15 @@ func _physics_process(delta: float) -> void:
 					_click_stuck_time += delta
 
 				move_dir = to_target / dist_left
+				if not _path.is_empty():
+					var steer: Vector3 = _path_steer_point() - global_position
+					steer.y = 0.0
+					if steer.length_squared() > 0.0004:
+						move_dir = steer.normalized()
 				# Slide cleanly along level boundaries without flip-flopping, and steer
 				# around small blocking props (e.g. campfire ring, boulders) on a committed side.
-				if is_on_wall():
+				# (Only without a planned path: a path already goes around them.)
+				if is_on_wall() and _path.is_empty():
 					var wn: Vector3 = get_wall_normal()
 					wn.y = 0.0
 					if wn.length_squared() > 0.01:
@@ -627,9 +713,10 @@ func _physics_process(delta: float) -> void:
 		if actual_speed < (0.12 if _supporting else 0.25):
 			_click_blocked_time += delta
 			if _click_blocked_time > (0.35 if _supporting else 0.14):
-				_clear_click_target()
 				velocity.x = 0.0
 				velocity.z = 0.0
+				if not _try_repath():
+					_clear_click_target()
 		else:
 			_click_blocked_time = 0.0
 	else:

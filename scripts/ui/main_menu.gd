@@ -67,6 +67,7 @@ func _ready() -> void:
 		_btn_quit.visible = false
 		_apply_safe_area()
 		get_viewport().size_changed.connect(_apply_safe_area)
+		GameState.safe_insets_changed.connect(_apply_safe_area)
 	elif OS.has_feature("web"):
 		_btn_quit.visible = false
 	_refresh_language_button()
@@ -270,13 +271,16 @@ func _on_begin_chapter3() -> void:
 
 
 func _apply_safe_area() -> void:
-	var screen_size: Vector2i = DisplayServer.screen_get_size()
-	if screen_size.x <= 0:
-		return
-	var safe: Rect2i = DisplayServer.get_display_safe_area()
-	var vp_size: Vector2 = get_viewport().get_visible_rect().size
-	var inset_left: int = int(ceil(float(safe.position.x) * (vp_size.x / float(screen_size.x))))
-	_content_box.add_theme_constant_override("margin_left", 72 + inset_left)
+	var insets: Vector4 = GameState.get_safe_insets(get_viewport().get_visible_rect().size)
+	# The left column holds the title and buttons: keep it clear of a notch / Dynamic Island
+	# on the left; the version label in the bottom-right corner clears the right one.
+	_content_box.add_theme_constant_override("margin_left", 72 + int(insets.x))
+	_content_box.add_theme_constant_override("margin_top", 64 + int(insets.y))
+	_content_box.add_theme_constant_override("margin_bottom", 40 + int(insets.w))
+	_version_label.offset_right = -32.0 - insets.z
+	_version_label.offset_left = -160.0 - insets.z
+	_version_label.offset_bottom = -20.0 - insets.w
+	_version_label.offset_top = -48.0 - insets.w
 
 
 func _on_quit() -> void:

@@ -196,6 +196,75 @@ html, body {
 #rotate-btn:active {
 	background-color: #3a2936;
 }
+
+#rotate-skip {
+	margin-top: 0.2rem;
+	padding: 0.6rem 1.2rem;
+	border: 0;
+	background: transparent;
+	color: #adb9c4;
+	font-size: 0.95rem;
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+/* Mobile fullscreen toggle: always available in the bottom-right corner. */
+#fs-btn {
+	position: fixed;
+	right: calc(10px + env(safe-area-inset-right, 0px));
+	bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+	z-index: 9000;
+	display: none;
+	width: 44px;
+	height: 44px;
+	padding: 9px;
+	box-sizing: border-box;
+	border: 2px solid rgba(242, 169, 59, 0.75);
+	border-radius: 0;
+	box-shadow: 0 0 0 2px rgba(10, 8, 13, 0.8);
+	background-color: rgba(24, 19, 29, 0.62);
+	color: #f2a93b;
+	cursor: pointer;
+	touch-action: manipulation;
+	-webkit-tap-highlight-color: transparent;
+}
+
+#fs-btn.visible {
+	display: block;
+}
+
+#fs-btn:active {
+	background-color: rgba(58, 41, 54, 0.85);
+}
+
+#fs-btn svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+#fs-btn .fs-exit,
+#fs-btn.is-fullscreen .fs-enter {
+	display: none;
+}
+
+#fs-btn.is-fullscreen .fs-exit {
+	display: block;
+}
+
+#safe-probe {
+	position: fixed;
+	visibility: hidden;
+	pointer-events: none;
+	top: 0;
+	left: 0;
+	padding-left: env(safe-area-inset-left, 0px);
+	padding-top: env(safe-area-inset-top, 0px);
+	padding-right: env(safe-area-inset-right, 0px);
+	padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 		</style>
 		$GODOT_HEAD_INCLUDE
 	</head>
@@ -226,33 +295,56 @@ html, body {
 			<h2 id="rotate-title">Please rotate your device</h2>
 			<p id="rotate-sub">This game is played in landscape mode.</p>
 			<button id="rotate-btn" type="button">Switch to landscape</button>
+			<button id="rotate-skip" type="button">Continue anyway</button>
 		</div>
+
+		<button id="fs-btn" type="button" aria-label="Fullscreen">
+			<svg class="fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+				<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>
+			</svg>
+			<svg class="fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+				<path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/>
+			</svg>
+		</button>
+		<div id="safe-probe"></div>
 
 		<script>
 (function () {
 	const COPY = {
 		en: {
-			title: 'Please rotate your device',
-			sub: 'This game is played in landscape mode.',
+			title: 'Best played in landscape',
+			sub: 'Rotate your device for the best view of the mountains.',
 			btn: 'Switch to landscape',
+			skip: 'Continue anyway',
+			fs: 'Fullscreen',
+			fsExit: 'Exit fullscreen',
 			dir: 'ltr',
 		},
 		de: {
-			title: 'Bitte drehe dein Gerät',
-			sub: 'Dieses Spiel wird im Querformat gespielt.',
+			title: 'Am besten im Querformat',
+			sub: 'Drehe dein Gerät für die beste Sicht auf die Berge.',
 			btn: 'Ins Querformat drehen',
+			skip: 'Trotzdem weiter',
+			fs: 'Vollbild',
+			fsExit: 'Vollbild beenden',
 			dir: 'ltr',
 		},
 		ku: {
-			title: 'Ji kerema xwe cîhaza xwe bizivirîne',
-			sub: 'Ev lîstik bi awayê berfireh tê lîstin.',
+			title: 'Herî baş bi awayê berfireh',
+			sub: 'Cîhaza xwe bizivirîne da ku çiyayan baştir bibînî.',
 			btn: 'Bizivirîne berfireh',
+			skip: 'Dîsa jî bidomîne',
+			fs: 'Tevahiya ekranê',
+			fsExit: 'Ji tevahiya ekranê derkeve',
 			dir: 'ltr',
 		},
 		ckb: {
-			title: 'تکایە ئامێرەکەت بسووڕێنە',
-			sub: 'ئەم یارییە بە شێوەی پان یاری دەکرێت.',
+			title: 'باشترە بە شێوەی پان',
+			sub: 'ئامێرەکەت بسووڕێنە بۆ باشترین دیمەنی چیاکان.',
 			btn: 'بیسووڕێنە بۆ شێوەی پان',
+			skip: 'هەر بەردەوام بە',
+			fs: 'پڕ بە شاشە',
+			fsExit: 'دەرچوون لە پڕ بە شاشە',
 			dir: 'rtl',
 		},
 	};
@@ -275,11 +367,53 @@ html, body {
 		return window.innerHeight > window.innerWidth;
 	}
 
-	function canLockLandscape() {
+	function canFullscreen() {
 		const el = document.documentElement;
-		const hasFs = !!(el && (el.requestFullscreen || el.webkitRequestFullscreen));
+		return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen))
+			&& (document.fullscreenEnabled !== false || document.webkitFullscreenEnabled === true);
+	}
+
+	function canLockLandscape() {
 		const hasLock = !!(screen.orientation && typeof screen.orientation.lock === 'function');
-		return hasFs && hasLock;
+		return canFullscreen() && hasLock;
+	}
+
+	function isFullscreen() {
+		return !!(document.fullscreenElement || document.webkitFullscreenElement);
+	}
+
+	function lockLandscape() {
+		if (screen.orientation && typeof screen.orientation.lock === 'function') {
+			screen.orientation.lock('landscape').catch(function () {});
+		}
+	}
+
+	function enterFullscreen(lock) {
+		const el = document.documentElement;
+		const reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
+		const after = function () {
+			if (lock) {
+				lockLandscape();
+			}
+		};
+		if (reqFs) {
+			try {
+				Promise.resolve(reqFs.call(el)).then(after, after);
+			} catch (e) {
+				after();
+			}
+		} else {
+			after();
+		}
+	}
+
+	function exitFullscreen() {
+		const exit = document.exitFullscreen || document.webkitExitFullscreen;
+		if (exit) {
+			try {
+				Promise.resolve(exit.call(document)).catch(function () {});
+			} catch (e) {}
+		}
 	}
 
 	const isMobile = detectMobile();
@@ -291,6 +425,10 @@ html, body {
 	const titleEl = document.getElementById('rotate-title');
 	const subEl = document.getElementById('rotate-sub');
 	const btnEl = document.getElementById('rotate-btn');
+	const skipEl = document.getElementById('rotate-skip');
+	const fsBtn = document.getElementById('fs-btn');
+	const safeProbe = document.getElementById('safe-probe');
+	let currentCopy = COPY.en;
 
 	function applyLang(code) {
 		const key = COPY[code] ? code : 'en';
@@ -298,44 +436,96 @@ html, body {
 		titleEl.textContent = c.title;
 		subEl.textContent = c.sub;
 		btnEl.textContent = c.btn;
+		skipEl.textContent = c.skip;
 		overlay.setAttribute('dir', c.dir);
+		currentCopy = c;
+		updateFullscreenButton();
 	}
+
+	function updateFullscreenButton() {
+		const fs = isFullscreen();
+		fsBtn.classList.toggle('is-fullscreen', fs);
+		const label = fs ? currentCopy.fsExit : currentCopy.fs;
+		fsBtn.setAttribute('aria-label', label);
+		fsBtn.setAttribute('title', label);
+	}
+
+	// Safe-area insets (notch / home bar) in CSS px plus the CSS viewport size, read by
+	// GameState.get_safe_insets(): "left,top,right,bottom,width,height".
+	window.__nftmSafeInsets = function () {
+		const cs = window.getComputedStyle(safeProbe);
+		return [
+			parseFloat(cs.paddingLeft) || 0,
+			parseFloat(cs.paddingTop) || 0,
+			parseFloat(cs.paddingRight) || 0,
+			parseFloat(cs.paddingBottom) || 0,
+			window.innerWidth,
+			window.innerHeight,
+		].join(',');
+	};
 
 	window.__nftmSetLang = applyLang;
 	const browserLang = ((navigator.language || 'en').toLowerCase()).split('-')[0];
 	applyLang(COPY[browserLang] ? browserLang : 'en');
 
+	// Landscape is only suggested once, at the start: the hint can be dismissed, and once
+	// dismissed (or once the device has been in landscape) it never comes back this visit.
+	let hintDone = !isMobile || !isPortrait();
+
+	function dismissHint() {
+		hintDone = true;
+		updateOrientationOverlay();
+	}
+
 	if (isMobile && canLockLandscape()) {
 		btnEl.style.display = 'inline-block';
 		btnEl.addEventListener('click', function () {
-			const el = document.documentElement;
-			const reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
-			const finishLock = function () {
-				if (screen.orientation && typeof screen.orientation.lock === 'function') {
-					screen.orientation.lock('landscape').catch(function () {});
-				}
-			};
-			if (reqFs) {
-				Promise.resolve(reqFs.call(el)).then(finishLock, finishLock);
-			} else {
-				finishLock();
-			}
+			enterFullscreen(true);
+			dismissHint();
 		});
 	}
+	skipEl.addEventListener('click', dismissHint);
 
-	let wasBlocked = false;
+	if (isMobile && canFullscreen()) {
+		fsBtn.classList.add('visible');
+		fsBtn.addEventListener('click', function (ev) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			if (isFullscreen()) {
+				exitFullscreen();
+			} else {
+				enterFullscreen(true);
+			}
+		});
+		const onFsChange = function () {
+			updateFullscreenButton();
+			window.dispatchEvent(new Event('resize'));
+			const canvas = document.getElementById('canvas');
+			if (canvas && typeof canvas.focus === 'function') {
+				canvas.focus();
+			}
+		};
+		document.addEventListener('fullscreenchange', onFsChange);
+		document.addEventListener('webkitfullscreenchange', onFsChange);
+	}
+
+	let wasShown = false;
 	function updateOrientationOverlay() {
-		const blocked = isMobile && isPortrait();
-		overlay.classList.toggle('visible', blocked);
-		if (wasBlocked && !blocked) {
-			// Prompt Godot's canvas resize handler once rotated back to landscape.
+		if (isMobile && !isPortrait()) {
+			hintDone = true;
+		}
+		const shown = isMobile && !hintDone;
+		overlay.classList.toggle('visible', shown);
+		const justHidden = wasShown && !shown;
+		wasShown = shown;
+		if (justHidden) {
+			// Prompt Godot's canvas resize handler once the hint is gone.
 			window.dispatchEvent(new Event('resize'));
 			const canvas = document.getElementById('canvas');
 			if (canvas && typeof canvas.focus === 'function') {
 				canvas.focus();
 			}
 		}
-		wasBlocked = blocked;
 	}
 
 	updateOrientationOverlay();

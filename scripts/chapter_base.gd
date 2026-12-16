@@ -33,6 +33,7 @@ func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
 		for step in steps:
 			step.call()
 		on_complete.call(false)
+		_bake_nav_grid()
 		return
 	set_process(false)
 	if avin != null:
@@ -51,11 +52,34 @@ func _run_chapter_setup_async(steps: Array[Callable], on_complete: Callable) -> 
 	if not is_inside_tree():
 		return
 	on_complete.call(true)
+	_bake_nav_grid()
 	if avin != null:
 		avin.velocity = Vector3.ZERO
 		avin.set_physics_process(true)
 	set_process(true)
 	SceneFader.notify_chapter_ready(chapter_transition)
+
+
+## Bakes the click-to-move grid over the playable area in small slices per physics frame
+## (it is usually done while the chapter title card is still up) and hands it to Avîn.
+## Until then her local search answers clicks.
+func _bake_nav_grid() -> void:
+	if avin == null:
+		return
+	# Bodies added this frame only show up in physics queries after a physics step.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var grid := NavGrid.create(avin.get_world_3d().direct_space_state, NavGrid.bounds_of_walls(get_tree()),
+		NavGrid.dynamic_excludes(get_tree(), [avin.get_rid()]))
+	if grid == null:
+		return
+	while not grid.bake_step(4000):
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	avin.nav_grid = grid
 
 
 func _wait_sec(seconds: float) -> bool:

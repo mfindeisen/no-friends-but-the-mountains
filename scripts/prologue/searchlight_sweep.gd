@@ -50,6 +50,13 @@ func _ready() -> void:
 	_spot.spot_angle_attenuation = 1.6
 	_spot.shadow_enabled = true
 	_spot.light_volumetric_fog_energy = 4.5
+	# The browser build (Compatibility renderer) has no volumetric fog, and its spot
+	# shadow map breaks the lit patch into diagonal acne stripes whatever the bias:
+	# there the light goes without shadows and the haze cone carries the beam.
+	var compat: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if compat:
+		_spot.shadow_enabled = false
+		_spot.spot_angle_attenuation = 1.1
 	add_child(_spot)
 
 	# Soft haze cone so the beam reads from the 3/4 camera without a hard polygon edge.
@@ -65,6 +72,10 @@ func _ready() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = BEAM_SHADER
 	mat.set_shader_parameter("cone_height", CONE_HEIGHT)
+	if compat:
+		# The cone carries the whole beam here, so it has to be much denser.
+		mat.set_shader_parameter("intensity", 0.26)
+		mat.set_shader_parameter("edge_softness", 1.6)
 	_beam_mesh.material_override = mat
 	_beam_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam_mesh.rotation_degrees.x = 90.0

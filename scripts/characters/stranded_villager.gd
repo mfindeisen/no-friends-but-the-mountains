@@ -196,6 +196,7 @@ func _snap_to_ground() -> void:
 func _add_blocker(bounds: AABB) -> void:
 	var sb := StaticBody3D.new()
 	sb.name = "Blocker"
+	sb.add_to_group(NavGrid.DYNAMIC_GROUP)
 	sb.collision_layer = CollisionLayers.OBSTACLE
 	sb.collision_mask = CollisionLayers.NONE
 	var cs := CollisionShape3D.new()

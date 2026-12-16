@@ -51,6 +51,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	get_viewport().size_changed.connect(_apply_safe_area)
+	GameState.safe_insets_changed.connect(_apply_safe_area)
 
 
 func _build_ui() -> void:
@@ -199,14 +200,7 @@ func _build_ui() -> void:
 
 
 func _apply_safe_area() -> void:
-	var inset_bottom: int = 0
-	if GameState.is_mobile():
-		var screen_size: Vector2i = DisplayServer.screen_get_size()
-		if screen_size.y > 0:
-			var safe: Rect2i = DisplayServer.get_display_safe_area()
-			var vp_size: Vector2 = get_viewport().get_visible_rect().size
-			var scale_y: float = vp_size.y / float(screen_size.y)
-			inset_bottom = int(ceil(float(screen_size.y - (safe.position.y + safe.size.y)) * scale_y))
+	var inset_bottom: int = int(GameState.get_safe_insets(get_viewport().get_visible_rect().size).w)
 	_loading_margin.add_theme_constant_override("margin_bottom", 44 + inset_bottom)
 
 

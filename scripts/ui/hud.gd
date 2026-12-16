@@ -65,6 +65,7 @@ func _ready() -> void:
 	GameState.cira_covered_changed.connect(_on_cira_state_changed)
 	Localization.language_changed.connect(_on_language_changed)
 	get_viewport().size_changed.connect(_apply_safe_area)
+	GameState.safe_insets_changed.connect(_apply_safe_area)
 
 	_refresh_static_labels()
 	_on_inventory_changed(GameState.inventory)
@@ -98,23 +99,19 @@ func _on_cira_state_changed(_val: bool) -> void:
 func _apply_safe_area() -> void:
 	if not GameState.is_mobile():
 		return
-	var screen_size: Vector2i = DisplayServer.screen_get_size()
-	if screen_size.x <= 0 or screen_size.y <= 0:
-		return
-	var safe: Rect2i = DisplayServer.get_display_safe_area()
-	var vp_size: Vector2 = get_viewport().get_visible_rect().size
-	var scale_x: float = vp_size.x / float(screen_size.x)
-	var scale_y: float = vp_size.y / float(screen_size.y)
-	var inset_left: int = int(ceil(float(safe.position.x) * scale_x))
-	var inset_top: int = int(ceil(float(safe.position.y) * scale_y))
-	var inset_right: int = int(ceil(float(screen_size.x - (safe.position.x + safe.size.x)) * scale_x))
-	var inset_bottom: int = int(ceil(float(screen_size.y - (safe.position.y + safe.size.y)) * scale_y))
+	var insets: Vector4 = GameState.get_safe_insets(get_viewport().get_visible_rect().size)
+	var inset_left: int = int(insets.x)
+	var inset_top: int = int(insets.y)
+	var inset_right: int = int(insets.z)
+	var inset_bottom: int = int(insets.w)
+	# The Web shell's fullscreen button sits in the bottom-right corner: keep the hint clear of it.
+	var fs_button_gap: int = 96 if OS.has_feature("web") else 0
 	_top_left.add_theme_constant_override("margin_left", 28 + inset_left)
 	_top_left.add_theme_constant_override("margin_top", 24 + inset_top)
 	_top_right.add_theme_constant_override("margin_right", 24 + inset_right)
 	_top_right.add_theme_constant_override("margin_top", 20 + inset_top)
 	_bottom_center.add_theme_constant_override("margin_bottom", 60 + inset_bottom)
-	_bottom_right.add_theme_constant_override("margin_right", 24 + inset_right)
+	_bottom_right.add_theme_constant_override("margin_right", 24 + inset_right + fs_button_gap)
 	_bottom_right.add_theme_constant_override("margin_bottom", 14 + inset_bottom)
 	_bottom_whisper.add_theme_constant_override("margin_bottom", inset_bottom)
 

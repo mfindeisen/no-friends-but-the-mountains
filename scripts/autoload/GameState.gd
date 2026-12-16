@@ -15,6 +15,9 @@ signal audio_settings_changed
 signal game_saved(message: String)
 signal cira_holding_changed(holding: bool)
 signal cira_covered_changed(covered: bool)
+## Notch / Dynamic Island insets changed (e.g. the phone was turned 180° in landscape, which
+## moves the island to the other side without changing the viewport size).
+signal safe_insets_changed
 
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVE_PATH: String = "user://savegame.json"
@@ -238,6 +241,24 @@ const CURSOR_DEFAULT_PATH: String = "res://assets/ui/cursor_default.png"
 const CURSOR_INTERACT_PATH: String = "res://assets/ui/cursor_interact.png"
 
 
+var _safe_poll_t: float = 0.0
+var _last_safe_raw: String = ""
+
+
+func _process(delta: float) -> void:
+	if not OS.has_feature("web") or not is_mobile():
+		set_process(false)
+		return
+	_safe_poll_t += delta
+	if _safe_poll_t < 0.4:
+		return
+	_safe_poll_t = 0.0
+	var raw: String = String(JavaScriptBridge.eval("window.__nftmSafeInsets ? window.__nftmSafeInsets() : ''"))
+	if raw != _last_safe_raw:
+		_last_safe_raw = raw
+		safe_insets_changed.emit()
+
+
 func _ready() -> void:
 	_ensure_input_actions()
 	_apply_custom_cursors()
@@ -373,6 +394,46 @@ func is_mobile() -> bool:
 		mobile = bool(JavaScriptBridge.eval("window.__nftmIsMobile ? window.__nftmIsMobile() : false"))
 	_cached_mobile = 1 if mobile else 0
 	return mobile
+
+
+## Notch / home-bar insets in viewport units as Vector4(left, top, right, bottom); zero on desktop.
+## On the Web, Godot's display safe area mixes screen and window sizes (on iPhones the screen
+## stays in portrait even in landscape), which produced negative margins that pushed the HUD
+## off-screen. There the shell's CSS env(safe-area-inset-*) values are used instead.
+func get_safe_insets(vp_size: Vector2) -> Vector4:
+	if not is_mobile() or vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		return Vector4.ZERO
+	var l: float = 0.0
+	var t: float = 0.0
+	var r: float = 0.0
+	var b: float = 0.0
+	if OS.has_feature("web"):
+		var raw: Variant = JavaScriptBridge.eval("window.__nftmSafeInsets ? window.__nftmSafeInsets() : ''")
+		var parts: PackedStringArray = String(raw).split(",")
+		if parts.size() == 6:
+			var css_w: float = parts[4].to_float()
+			var css_h: float = parts[5].to_float()
+			if css_w > 0.0 and css_h > 0.0:
+				l = parts[0].to_float() * vp_size.x / css_w
+				t = parts[1].to_float() * vp_size.y / css_h
+				r = parts[2].to_float() * vp_size.x / css_w
+				b = parts[3].to_float() * vp_size.y / css_h
+	else:
+		var screen_size: Vector2i = DisplayServer.screen_get_size()
+		if screen_size.x > 0 and screen_size.y > 0:
+			var safe: Rect2i = DisplayServer.get_display_safe_area()
+			var sx: float = vp_size.x / float(screen_size.x)
+			var sy: float = vp_size.y / float(screen_size.y)
+			l = float(safe.position.x) * sx
+			t = float(safe.position.y) * sy
+			r = float(screen_size.x - safe.end.x) * sx
+			b = float(screen_size.y - safe.end.y) * sy
+	var max_x: float = vp_size.x * 0.12
+	var max_y: float = vp_size.y * 0.12
+	return Vector4(
+		ceilf(clampf(l, 0.0, max_x)), ceilf(clampf(t, 0.0, max_y)),
+		ceilf(clampf(r, 0.0, max_x)), ceilf(clampf(b, 0.0, max_y))
+	)
 
 
 func _apply_window_mode() -> void:

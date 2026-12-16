@@ -1202,9 +1202,11 @@ func _begin_cinematic_pass_exit() -> void:
 	var target_z: float = -86.5
 	var target_y: float = _ground.height(-0.4, target_z) if _ground != null else pass_y
 	avin.start_cinematic_walk(Vector3(-0.4, target_y, target_z), 2.05)
+	# Framed a little higher and further west than the plateau's centre, so the waterfall
+	# spilling into its basin below the plateau's south-west rim is in the shot as well.
 	camera_rig.begin_custom_cinematic_pan(
-		Vector3(11.5, pass_y + 9.2, -67.5),
-		Vector3(PrologueSetBuilder.PLATEAU_X_OFFSET, high_plat_y + 1.8, PrologueSetBuilder.PLATEAU_Z_OFFSET + 2.0),
+		Vector3(10.5, pass_y + 11.5, -68.5),
+		Vector3(PrologueSetBuilder.PLATEAU_X_OFFSET - 5.5, high_plat_y - 1.2, PrologueSetBuilder.PLATEAU_Z_OFFSET + 8.0),
 		0.82
 	)
 	if not await _wait_sec(3.2):

@@ -80,6 +80,51 @@ static func build_steps(ctrl: PrologueController) -> Array[Callable]:
 
 ## Chapter I's exact ridge relief shifted into Prologue coordinates and perched higher
 ## on the mountain shoulder (+PLATEAU_HEIGHT_ABOVE_PASS above the pass mouth).
+## Waterfall course (shared by the terrain carve and the water mesh).
+const WF_Z_TOP: float = -132.0
+const WF_Z_LIP: float = -102.5
+const WF_Z_POOL: float = -94.5
+## Plunge basin carved into the gorge's west flank below the lip, opening east toward the pass
+## so the waterfall can be seen from the pass mouth (before, the flank buried the whole drop).
+const WF_BASIN_CENTER := Vector2(-11.8, -93.0)
+const WF_BASIN_RADII := Vector2(7.9, 6.6)
+
+
+static func waterfall_x(z: float) -> float:
+	return -12.6 + PLATEAU_X_OFFSET + sin(z * 0.14) * 0.65
+
+
+## Water surface along the cascade, from the lip (u = 0) down to the plunge pool (u = 1).
+static func waterfall_water_y(u_fall: float) -> float:
+	var lip_y: float = plateau_y(-12.6 + PLATEAU_X_OFFSET, WF_Z_LIP) + 0.55
+	var pool_y: float = PrologueController.slope_y(-84.0) + 1.25
+	var drop_curve: float = pow(u_fall, 1.35) + sin(u_fall * PI * 2.0) * 0.045
+	return lerpf(lip_y, pool_y, clampf(drop_curve, 0.0, 1.0))
+
+
+## Lowers the terrain under the waterfall chute and around the plunge pool (never raises it).
+static func carve_waterfall_basin(x: float, z: float, y: float) -> float:
+	var pool_y: float = PrologueController.slope_y(-84.0) + 1.25
+	var out_y: float = y
+	# 1. Plunge basin: bowl floor just under the pool, rising steeply to the rim.
+	var d: float = Vector2((x - WF_BASIN_CENTER.x) / WF_BASIN_RADII.x, (z - WF_BASIN_CENTER.y) / WF_BASIN_RADII.y).length()
+	if d < 1.0:
+		var w: float = smoothstep(1.0, 0.5, d)
+		var floor_y: float = pool_y - 0.7 + d * d * 1.6
+		out_y = minf(out_y, lerpf(y, floor_y, w))
+	# 2. Chute: a channel cut down the face below the lip, just under the falling water.
+	if z > WF_Z_LIP - 1.5 and z < WF_Z_POOL + 2.0:
+		var u: float = clampf((z - WF_Z_LIP) / (WF_Z_POOL - WF_Z_LIP), 0.0, 1.0)
+		var half_w: float = lerpf(2.1, 2.9, u) + 1.4
+		var dx: float = absf(x - waterfall_x(z))
+		if dx < half_w + 2.2:
+			var wx: float = smoothstep(half_w + 2.2, half_w, dx)
+			var wz: float = smoothstep(WF_Z_LIP - 1.5, WF_Z_LIP, z)
+			var bed_y: float = waterfall_water_y(u) - 0.45
+			out_y = minf(out_y, lerpf(y, bed_y, wx * wz))
+	return out_y
+
+
 static func plateau_y(x: float, z: float) -> float:
 	var rx: float = x - PLATEAU_X_OFFSET
 	var rz: float = z - PLATEAU_Z_OFFSET
@@ -140,6 +185,7 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 			if vz < -74.0 and vx > 8.5:
 				var east_open: float = clampf((-vz - 74.0) / 14.0, 0.0, 1.0) * (1.0 - plateau_t)
 				vy -= (vx - 8.5) * 0.95 * east_open
+			vy = carve_waterfall_basin(vx, vz, vy)
 			verts.append(Vector3(vx, vy, vz))
 
 			var pass_t: float = clampf((-vz - 36.0) / 28.0, 0.0, 1.0)
@@ -626,7 +672,8 @@ static func _build_chapter1_plateau_preview(ctrl: PrologueController) -> void:
 		ctrl.env_root.add_child(slab)
 	# Flanking limestone escarpment blocks bracing the high plateau's southern cliff face
 	var spur_rocks: Array[Dictionary] = [
-		{"pos": Vector3(PLATEAU_X_OFFSET - 9.5, plateau_y(PLATEAU_X_OFFSET - 9.5, -103.0) - 3.2, -101.0), "rot": 22.0,  "sc": Vector3(3.0, 3.6, 2.5)},
+		# (kept east of the waterfall chute so it doesn't hide the fall from the pass)
+		{"pos": Vector3(PLATEAU_X_OFFSET - 4.2, plateau_y(PLATEAU_X_OFFSET - 4.2, -104.0) - 3.2, -103.5), "rot": 22.0,  "sc": Vector3(3.0, 3.6, 2.5)},
 		{"pos": Vector3(PLATEAU_X_OFFSET + 9.2, plateau_y(PLATEAU_X_OFFSET + 9.2, -103.0) - 3.6, -100.5), "rot": -42.0, "sc": Vector3(2.8, 3.2, 2.4)},
 		{"pos": Vector3(PLATEAU_X_OFFSET + 14.2, plateau_y(PLATEAU_X_OFFSET + 14.2, -106.0) - 4.4, -106.0), "rot": -68.0, "sc": Vector3(2.9, 3.4, 2.4)},
 	]
@@ -637,9 +684,9 @@ static func _build_chapter1_plateau_preview(ctrl: PrologueController) -> void:
 	var sh_x: float = -5.6 + PLATEAU_X_OFFSET
 	var sh_z: float = 3.8 + PLATEAU_Z_OFFSET
 	ctrl._place_prop(SHELTER_SCENE, Vector3(sh_x, plateau_y(sh_x, sh_z), sh_z), -135.0, Vector3(1.05, 1.05, 1.05))
-	var wl_x: float = -7.4 + PLATEAU_X_OFFSET
-	var wl_z: float = 1.6 + PLATEAU_Z_OFFSET
-	ctrl._place_prop(WALL_SCENE, Vector3(wl_x, plateau_y(wl_x, wl_z), wl_z), 75.0)
+	var wl_x: float = -7.7 + PLATEAU_X_OFFSET
+	var wl_z: float = 7.4 + PLATEAU_Z_OFFSET
+	ctrl._place_prop(WALL_SCENE, Vector3(wl_x, plateau_y(wl_x, wl_z), wl_z), 82.0)
 
 	# 2. Central stone campfire ring with a modest warm refuge fire kindled by early survivors
 	var fp_x: float = 1.8 + PLATEAU_X_OFFSET
@@ -740,9 +787,9 @@ static func _build_plateau_river_and_waterfall(ctrl: PrologueController) -> void
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r_cols: int = 10
 	var r_rows: int = 34
-	var z_top: float = -132.0
-	var z_lip: float = -102.5
-	var z_pool: float = -94.5
+	var z_top: float = WF_Z_TOP
+	var z_lip: float = WF_Z_LIP
+	var z_pool: float = WF_Z_POOL
 	var lip_y: float = plateau_y(river_x, z_lip) + 0.55
 	var pool_y: float = pass_y + 1.25
 
@@ -764,8 +811,7 @@ static func _build_plateau_river_and_waterfall(ctrl: PrologueController) -> void
 			var u_fall: float = (v - 0.55) / 0.45
 			vz = lerpf(z_lip, z_pool, u_fall)
 			# Natural two-step limestone chute drop with gentle convex crest
-			var drop_curve: float = pow(u_fall, 1.35) + sin(u_fall * PI * 2.0) * 0.045
-			water_y = lerpf(lip_y, pool_y, clampf(drop_curve, 0.0, 1.0))
+			water_y = waterfall_water_y(u_fall)
 			half_w = lerpf(2.1, 2.9, u_fall)
 		var bend_x: float = sin(vz * 0.14) * 0.65
 		for cc in range(r_cols + 1):

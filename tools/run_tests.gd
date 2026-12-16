@@ -32,6 +32,7 @@ func _run_all() -> void:
 	await _test_chapter1_flow()
 	await _test_chapter2_flow()
 	await _test_chapter3_flow()
+	await _test_click_pathfinding()
 	await _test_save_load_roundtrip()
 
 	Engine.time_scale = 1.0
@@ -435,6 +436,84 @@ func _test_chapter3_flow() -> void:
 # ------------------------------------------------------------------
 # 5. Save / Load round-trip (in-memory JSON, never touches user://savegame.json)
 # ------------------------------------------------------------------
+# ------------------------------------------------------------------
+# Click-to-move pathfinding: routes around props, settles beside blocked targets
+# ------------------------------------------------------------------
+func _test_click_pathfinding() -> void:
+	print("[4b] Running click-to-move pathfinding checks...")
+	var c1 := await _load_chapter("res://scenes/chapter1/Chapter1.tscn") as Chapter1Controller
+	if c1 == null:
+		return
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	for i in 4:
+		await get_tree().physics_frame
+	var space := c1.avin.get_world_3d().direct_space_state
+	var ex: Array[RID] = [c1.avin.get_rid()]
+
+	# Straight through the campfire ring: the path must bend around it and still arrive.
+	var a := Vector3(-0.5, Chapter1Controller.ridge_y(-0.5, 2.2) + 0.15, 2.2)
+	var b := Vector3(4.2, Chapter1Controller.ridge_y(4.2, 2.2), 2.2)
+	var pf := ClickPathfinder.new(space, a, b, ex)
+	while not pf.step(1000000):
+		pass
+	_assert(pf.state == ClickPathfinder.State.DONE and pf.reached_goal, "Pathfinding: campfire crossing reaches the far side")
+	_assert(pf.path.size() >= 2, "Pathfinding: campfire crossing detours around the fire (got %d legs)" % pf.path.size())
+
+	# Clicking a person (their spot is blocked): ends on an open cell close beside them.
+	var daye := Vector3(-5.2, Chapter1Controller.ridge_y(-5.2, 3.6), 3.6)
+	var pf2 := ClickPathfinder.new(space, Vector3(-0.6, Chapter1Controller.ridge_y(-0.6, 8.2) + 0.15, 8.2), daye, ex)
+	while not pf2.step(1000000):
+		pass
+	_assert(pf2.state == ClickPathfinder.State.DONE and not pf2.path.is_empty(), "Pathfinding: a path leads to Dayê")
+	if not pf2.path.is_empty():
+		var end: Vector3 = pf2.path[pf2.path.size() - 1]
+		_assert(Vector2(end.x - daye.x, end.z - daye.z).length() < 2.6, "Pathfinding: path ends beside Dayê")
+
+	# Baked nav grid: ready shortly after load, answers every river crossing via the ford.
+	await _wait_until(func() -> bool: return c1.avin.nav_grid != null, 6.0)
+	var grid: NavGrid = c1.avin.nav_grid
+	_assert(grid != null and grid.baked, "NavGrid: Chapter I grid is baked after load")
+	if grid != null:
+		print("    NavGrid Ch1: %d cells baked in %.1f ms" % [grid.cell_count(), grid.bake_usec / 1000.0])
+		var crossings: Array = [
+			[Vector2(-3.0, 1.5), Vector2(-20.0, 0.0)],
+			[Vector2(-7.5, -6.0), Vector2(-18.0, -6.0)],
+			[Vector2(-7.5, -12.0), Vector2(-18.0, -8.0)],   # far north: the old local search failed here
+			[Vector2(-7.5, -14.0), Vector2(-19.0, -6.0)],
+			[Vector2(-19.0, -2.0), Vector2(-7.5, -13.0)],   # and back again
+		]
+		for pair in crossings:
+			var s2: Vector2 = pair[0]
+			var g2: Vector2 = pair[1]
+			var sa := Vector3(s2.x, Chapter1Controller.ridge_y(s2.x, s2.y) + 0.15, s2.y)
+			var ga := Vector3(g2.x, Chapter1Controller.ridge_y(g2.x, g2.y), g2.y)
+			var t0 := Time.get_ticks_usec()
+			var res: Dictionary = grid.find_path(sa, ga)
+			var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
+			var ok: bool = not res.is_empty() and bool(res["reached"])
+			var via_ford: bool = false
+			if ok:
+				for wp: Vector3 in res["path"]:
+					if wp.x < -9.6 and wp.x > -15.6 and wp.z > 0.3 and wp.z < 2.7:
+						via_ford = true
+				# A straight leg across the ford counts too: endpoints on both banks of it.
+				var prev := sa
+				for wp: Vector3 in res["path"]:
+					if (prev.x > -9.6) != (wp.x > -9.6) or (prev.x < -15.6) != (wp.x < -15.6):
+						var t: float = (-12.6 - prev.x) / (wp.x - prev.x) if absf(wp.x - prev.x) > 0.01 else 0.0
+						var zc: float = lerpf(prev.z, wp.z, clampf(t, 0.0, 1.0))
+						if zc > 0.3 and zc < 2.7:
+							via_ford = true
+					prev = wp
+			print("    %s -> %s: reached=%s via_ford=%s %.2f ms legs=%d" % [s2, g2, ok, via_ford, ms, (res.get("path", []) as Array).size() if not res.is_empty() else 0])
+			_assert(ok and via_ford, "NavGrid: %s -> %s crosses the river by the ford" % [s2, g2])
+			_assert(ms < 25.0, "NavGrid: %s -> %s plans quickly (%.2f ms)" % [s2, g2, ms])
+		# Arm in arm (wide clearance) still fits through the ford.
+		var wide: Dictionary = grid.find_path(Vector3(-5.0, Chapter1Controller.ridge_y(-5.0, 1.5) + 0.15, 1.5), Vector3(-19.0, Chapter1Controller.ridge_y(-19.0, 1.0), 1.0), true)
+		_assert(not wide.is_empty() and bool(wide["reached"]), "NavGrid: wide (escort) clearance crosses the ford")
+	await _unload_chapter(c1)
+
+
 func _test_save_load_roundtrip() -> void:
 	print("[5] Running Save/Load round-trip (v2 & v1 compatibility)...")
 

@@ -66,6 +66,7 @@ func _add_standing(who: String, kind: VillagerLook.Kind, look_seed: int, at: Vec
 
 	# Keeps Avîn from walking through the child (same obstacle layer as prop blockers).
 	var sb := StaticBody3D.new()
+	sb.add_to_group(NavGrid.DYNAMIC_GROUP)
 	sb.collision_layer = CollisionLayers.OBSTACLE
 	sb.collision_mask = CollisionLayers.NONE
 	var cs := CollisionShape3D.new()
