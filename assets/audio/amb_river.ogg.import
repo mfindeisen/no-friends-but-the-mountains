@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_river.ogg-463275f512712caf3bab69c3616d0ae
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

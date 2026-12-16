@@ -8,6 +8,7 @@ class_name DialogueController
 ## "flag!=value" or "has:item_id" (checked against GameState when the node starts), so
 ## one node can hold the echoes of earlier choices.
 
+signal node_started(node_id: String)
 signal dialogue_finished(node_id: String)
 signal choice_selected(choice_id: String)
 
@@ -146,6 +147,7 @@ func start_dialogue(node_id: String) -> void:
 	_panel.visible = true
 	_choices_box.visible = false
 	GameState.set_dialogue_active(true)
+	node_started.emit(node_id)
 	_show_current_line()
 
 

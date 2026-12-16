@@ -20,8 +20,8 @@ const COLLAPSE_Z: float = -7.4
 ## where her grandchildren stand by her (Hêvî at her shoulder, Azad at her feet).
 const GULE_SIT := Vector2(-4.25, -15.6)
 const GULE_KIDS: Array[Vector2] = [Vector2(-3.95, -14.75), Vector2(-2.55, -16.35)]
-## Deep inside the rocky mountain passage, the three go on alone into the mist ahead.
-const GULE_CREST: Array[Vector2] = [Vector2(0.1, -65.0), Vector2(0.0, -73.0), Vector2(0.0, -82.0), Vector2(0.0, -90.0)]
+## Deep inside the rocky mountain passage, the three climb up the spur toward the high plateau ahead.
+const GULE_CREST: Array[Vector2] = [Vector2(0.1, -65.0), Vector2(0.0, -74.0), Vector2(0.2, -84.0), Vector2(-1.4, -95.0)]
 
 @onready var moon_light: DirectionalLight3D = $MoonLight
 @onready var fires_root: Node3D = $FiresRoot
@@ -141,9 +141,9 @@ static func slope_y(z: float) -> float:
 	if z >= -54.0:
 		return (2.0 - z) * 0.175
 	var pass_base: float = 56.0 * 0.175
-	if z >= -88.0:
+	if z >= -86.0:
 		return pass_base + (-54.0 - z) * 0.115
-	return pass_base + 34.0 * 0.115 + (-88.0 - z) * 0.04
+	return pass_base + 32.0 * 0.115
 
 
 func _build_fires() -> void:
@@ -476,7 +476,7 @@ func _build_searchlight() -> void:
 const FLEE_SKELETON: Array[Vector2] = [
 	Vector2(0.6, -8.0), Vector2(0.9, -16.0), Vector2(1.2, -23.0), Vector2(1.1, -27.5),
 	Vector2(0.9, -32.0), Vector2(0.4, -40.0), Vector2(0.1, -48.0), Vector2(0.0, -56.0),
-	Vector2(0.0, -65.0), Vector2(0.0, -75.0), Vector2(0.0, -86.0),
+	Vector2(0.0, -66.0), Vector2(0.0, -76.0), Vector2(0.2, -86.0), Vector2(1.0, -95.0),
 ]
 const K := VillagerLook.Kind
 
@@ -624,8 +624,10 @@ func _build_grandmother_escort() -> void:
 	villagers_root.add_child(_escort)
 
 
-## Ground height at (x, z), matching the terrain's raised flanks beyond the alley & upper pass.
+## Ground height at (x, z), matching the terrain mesh across the village alley, upper pass, and rising spur.
 func _flee_point(x: float, z: float) -> Vector3:
+	if _ground != null and z < -78.0:
+		return Vector3(x, _ground.height(x, z), z)
 	var gorge_t: float = clampf((-z - 42.0) / 36.0, 0.0, 1.0)
 	var corridor_half: float = lerpf(4.8, 3.8, gorge_t)
 	var flank_slope: float = lerpf(0.34, 0.62, gorge_t)
@@ -1184,10 +1186,20 @@ func _on_searchlight_spotted() -> void:
 func _begin_cinematic_pass_exit() -> void:
 	GameState.is_transitioning = true
 	hud.hide_interact_prompt()
-	# Avin walks calmly forward through the rocky passage into the alpine mist while camera rises toward the peaks
-	avin.start_cinematic_walk(Vector3(0.0, slope_y(-84.5), -84.5), 2.15)
-	camera_rig.begin_pass_cinematic_pan()
-	if not await _wait_sec(2.0):
+	# Avin steps out of the limestone pass toward the climbing rocky spur while the camera glides up
+	# to frame the higher Chapter I plateau perched above on the mountainside (refuge fire, tarp,
+	# berû grove, eastern valley drop-off, and towering Zagros ridges behind).
+	var pass_y: float = slope_y(-84.0)
+	var high_plat_y: float = pass_y + PrologueSetBuilder.PLATEAU_HEIGHT_ABOVE_PASS
+	var target_z: float = -86.5
+	var target_y: float = _ground.height(-0.4, target_z) if _ground != null else pass_y
+	avin.start_cinematic_walk(Vector3(-0.4, target_y, target_z), 2.05)
+	camera_rig.begin_custom_cinematic_pan(
+		Vector3(11.5, pass_y + 9.2, -67.5),
+		Vector3(PrologueSetBuilder.PLATEAU_X_OFFSET, high_plat_y + 1.8, PrologueSetBuilder.PLATEAU_Z_OFFSET + 2.0),
+		0.82
+	)
+	if not await _wait_sec(3.2):
 		return
 	chapter_transition.play_prologue_ending(GameState.prologue_choice)
 

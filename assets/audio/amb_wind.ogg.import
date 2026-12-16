@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_wind.ogg-c38acad3bacde190b2ddf6871b63b8c3
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

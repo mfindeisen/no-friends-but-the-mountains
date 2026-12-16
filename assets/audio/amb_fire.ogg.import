@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_fire.ogg-ef2a90f2a7cc54b27df05ebb1cca402b
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

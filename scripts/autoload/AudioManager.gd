@@ -86,9 +86,12 @@ var _stream_intensity: float = 0.0
 var _in_cave: bool = false
 var _master_ambient_gain: float = 0.0
 var _target_ambient_gain: float = 0.0
+## Browsers suspend Web Audio until the first user gesture (click / key / touch).
+var _web_audio_unlocked: bool = true
 
 
 func _ready() -> void:
+	_web_audio_unlocked = not OS.has_feature("web")
 	_rng.randomize()
 	_ensure_audio_buses()
 
@@ -140,6 +143,31 @@ func _ready() -> void:
 
 	GameState.audio_settings_changed.connect(_apply_volume_offsets)
 	_apply_volume_offsets()
+
+
+func _input(event: InputEvent) -> void:
+	if _web_audio_unlocked:
+		return
+	var is_gesture: bool = false
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		is_gesture = true
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		is_gesture = true
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		is_gesture = true
+	if is_gesture:
+		_unlock_web_audio()
+
+
+func _unlock_web_audio() -> void:
+	if _web_audio_unlocked:
+		return
+	_web_audio_unlocked = true
+	_apply_volume_offsets()
+	for track: MusicTrack in _music.values():
+		if track.active and _ensure_stream(track) and not track.player.playing:
+			track.player.volume_db = track.base_db
+			track.player.play()
 
 
 func _ensure_bus(bus_name: String) -> int:
@@ -207,7 +235,8 @@ func _play_music(track_name: String, target_db: float, start_db: float) -> void:
 	if not track.player.playing:
 		track.base_db = start_db
 		track.player.volume_db = track.base_db
-		track.player.play()
+		if _web_audio_unlocked:
+			track.player.play()
 
 
 ## One of the ambience loops (wind, wind_soft, fire, river, rotor), set to loop.
@@ -424,7 +453,10 @@ func _mix_beds(delta: float) -> void:
 		_bed_level[layer] = level
 		if level > 0.005:
 			bed.volume_db = float(BED_DB[layer]) + linear_to_db(level)
-			if not bed.playing:
-				bed.play(randf() * bed.stream.get_length())
+			if _web_audio_unlocked and not bed.playing:
+				if OS.has_feature("web"):
+					bed.play()
+				else:
+					bed.play(randf() * bed.stream.get_length())
 		elif bed.playing:
 			bed.stop()

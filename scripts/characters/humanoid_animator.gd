@@ -166,6 +166,10 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 		"kneel_listen":
 			_action_duration = 1.05
 			_action_midpoint_t = 0.48
+		"sit_beside":
+			# Sitting down slowly and quietly beside Dayê under the tarp (held until dusk settles).
+			_action_duration = 1.95
+			_action_midpoint_t = 0.50
 		"greet_talk":
 			_action_duration = 0.85
 			_action_midpoint_t = 0.42
@@ -704,6 +708,31 @@ func _sample_action_pose(action_name: String, t: float, hold_t: float) -> Dictio
 				"fa_r_x": 0.76,
 				"feq_l_x": 0.14,
 				"feq_r_x": 0.14,
+			}
+
+		"sit_beside":
+			# Seated quietly on the ground beside Dayê under the shelter, knees tucked beneath her
+			# dress, hands resting in her lap as afternoon fades into evening.
+			var w: float = _smooth_bell(t, 0.36, 0.68)
+			var calm_breath: float = sin(hold_t * 1.35)
+			return {
+				"weight": w,
+				"pelvis_dy": -0.47,
+				"pelvis_rot": Vector3(0.04, 0.0, 0.0),
+				"hip_l_x": 1.38,
+				"knee_l_x": -1.68,
+				"hip_r_x": 1.24,
+				"knee_r_x": -1.52,
+				"skirt_f": Vector3(0.92, 0.0, 0.0),
+				"skirt_b": Vector3(-0.34, 0.0, 0.0),
+				"torso": Vector3(-0.08 + calm_breath * 0.02, -0.06, 0.04),
+				"head": Vector3(0.02 + calm_breath * 0.025, -0.18 + sin(hold_t * 0.42) * 0.07, 0.03),
+				"sh_l": Vector3(0.26, 0.12, -0.06),
+				"fa_l_x": 0.88,
+				"sh_r": Vector3(0.30, -0.14, 0.06),
+				"fa_r_x": 0.94,
+				"feq_l_x": 0.18,
+				"feq_r_x": 0.18,
 			}
 
 		"greet_talk":

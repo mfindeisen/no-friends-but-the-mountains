@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/amb_rotor.ogg-bc4b6cb5cae9d347ad728cb95fc7d10
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

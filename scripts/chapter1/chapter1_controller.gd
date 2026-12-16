@@ -41,6 +41,8 @@ var _hesen_pos: Vector3 = Vector3.ZERO
 var _gule_pos: Vector3 = Vector3.ZERO
 ## Çira lamps that stay cold by day and are lit when the dusk falls: {lamp, light}.
 var _dusk_lamps: Array[Dictionary] = []
+var _sitting_dusk_active: bool = false
+var _rostem_valley_pan_active: bool = false
 
 
 func _ready() -> void:
@@ -55,6 +57,7 @@ func _ready() -> void:
 	avin.set_carrying_kelim(false)
 	avin.set_cold_breath(true)
 	_connect_common_signals()
+	dialogue_box.node_started.connect(_on_dialogue_node_started)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
@@ -129,7 +132,7 @@ static func ridge_y(x: float, z: float) -> float:
 
 
 ## Dusk: Dayê's lamp and the hearth lamp are lit for the climb ahead.
-func _light_dusk_lamps(instant: bool) -> void:
+func _light_dusk_lamps(instant: bool, fade_dur: float = 3.2) -> void:
 	for entry in _dusk_lamps:
 		var lamp: Node3D = entry["lamp"]
 		var lt: OmniLight3D = entry["light"]
@@ -138,7 +141,7 @@ func _light_dusk_lamps(instant: bool) -> void:
 		if not instant:
 			var target: float = lt.light_energy
 			lt.light_energy = 0.0
-			create_tween().tween_property(lt, "light_energy", target, 2.5)
+			create_tween().tween_property(lt, "light_energy", target, fade_dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Makes every surface using the named material invisible (alpha-scissor discard, so
@@ -189,12 +192,12 @@ func _build_npcs_and_interactables() -> void:
 	_sirin_animator = _attach_npc_animator(sirin, "sirin")
 	_sirin_zone = _add_interact_zone("SirinZone", Vector3(2.25, ridge_y(2.25, 1.9) + 0.9, 1.9), 1.45, "Speak with Xaltîka Şîrîn", false, _on_interact_sirin)
 
-	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the canyon
+	# 3. Mam Rostem standing watch at the eastern cliff edge overlooking the valley road & distant smoke
 	_rostem_pos = Vector3(11.6, ridge_y(11.6, -1.6), -1.6)
 	var rostem := ROSTEM_SCENE.instantiate() as Node3D
 	rostem.name = "MamRostem"
 	rostem.position = _rostem_pos
-	rostem.rotation_degrees.y = -82.0
+	rostem.rotation_degrees.y = -92.0
 	npcs_root.add_child(rostem)
 	rostem.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.48, -0.20)))
 	_rostem_animator = _attach_npc_animator(rostem, "rostem")
@@ -362,10 +365,22 @@ func _on_interact_sirin() -> void:
 
 
 func _on_interact_rostem() -> void:
+	if _sitting_dusk_active:
+		_sitting_dusk_active = false
+		GameState.is_transitioning = false
+		camera_rig.end_cinematic_pan()
+		avin.release_interaction_hold()
 	hud.hide_interact_prompt()
 	if _rostem_animator != null:
 		_rostem_animator.trigger_npc_acknowledge(1.3)
 	avin.play_interaction("greet_talk", _rostem_pos, false, false)
+	# Gently angle the camera out past the eastern cliff rim to show the rising village smoke in the valley below.
+	_rostem_valley_pan_active = true
+	camera_rig.begin_custom_cinematic_pan(
+		Vector3(6.6, ridge_y(6.6, 3.2) + 5.8, 4.6),
+		Vector3(17.5, -0.8, -5.0),
+		1.15
+	)
 	if GameState.ridge_dusk_alert and not GameState.chapter1_completed:
 		dialogue_box.start_dialogue("mam_rostem_dusk_warning")
 	elif not GameState.talked_to_rostem:
@@ -534,33 +549,106 @@ func _ignite_campfire() -> void:
 	AudioManager.set_chapter1_mix(0.85, 0.72)
 
 
-func _shift_to_dusk_atmosphere(instant: bool = false) -> void:
-	# The grey day sinks into a cold blue dusk as truck dust rises below; the campfire and
-	# the two lamps lit for the climb are now the only warm light on the ridge.
-	_light_dusk_lamps(instant)
+func _shift_to_dusk_atmosphere(instant: bool = false, duration: float = 10.5, with_lamps: bool = true) -> void:
+	# The grey day sinks slowly into a cold blue dusk; the campfire and
+	# the two lamps lit for the climb become the only warm light on the ridge.
+	if with_lamps:
+		_light_dusk_lamps(instant)
 	if world_env == null or world_env.environment == null:
 		return
 	var env: Environment = world_env.environment
 	var target_amb := Color(0.40, 0.45, 0.56, 1.0)
 	var target_fog := Color(0.36, 0.41, 0.50, 1.0)
 	var target_sun := Color(0.62, 0.64, 0.74, 1.0)
+	var target_sky_top := Color(0.14, 0.19, 0.28, 1.0)
+	var target_sky_hor := Color(0.28, 0.34, 0.44, 1.0)
 	const AMB_E: float = 0.46
 	const SUN_E: float = 0.26
+	var sky_mat: ProceduralSkyMaterial = null
+	if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+		sky_mat = env.sky.sky_material as ProceduralSkyMaterial
 	if instant:
 		env.ambient_light_color = target_amb
 		env.ambient_light_energy = AMB_E
 		env.fog_light_color = target_fog
+		if sky_mat != null:
+			sky_mat.sky_top_color = target_sky_top
+			sky_mat.sky_horizon_color = target_sky_hor
 		if overcast_sun != null:
 			overcast_sun.light_color = target_sun
 			overcast_sun.light_energy = SUN_E
 		return
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(env, "ambient_light_color", target_amb, 3.8)
-	tw.tween_property(env, "ambient_light_energy", AMB_E, 3.8)
-	tw.tween_property(env, "fog_light_color", target_fog, 3.8)
+	tw.tween_property(env, "ambient_light_color", target_amb, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(env, "ambient_light_energy", AMB_E, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(env, "fog_light_color", target_fog, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if sky_mat != null:
+		tw.tween_property(sky_mat, "sky_top_color", target_sky_top, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(sky_mat, "sky_horizon_color", target_sky_hor, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if overcast_sun != null:
-		tw.tween_property(overcast_sun, "light_color", target_sun, 3.8)
-		tw.tween_property(overcast_sun, "light_energy", SUN_E, 3.8)
+		tw.tween_property(overcast_sun, "light_color", target_sun, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(overcast_sun, "light_energy", SUN_E, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## Right after Dayê asks Avîn to sit beside her, Avîn settles onto the ground next to her
+## under the tarp before the quiet conversation about Father begins.
+func _on_dialogue_node_started(node_id: String) -> void:
+	if node_id == "daye_father":
+		_sit_beside_daye()
+
+
+func _sit_beside_daye() -> void:
+	var sit_spot := Vector3(-4.55, ridge_y(-4.55, 2.95), 2.95)
+	var look_out := Vector3(0.8, ridge_y(0.8, 2.4), 2.4)
+	var start_pos: Vector3 = avin.global_position
+	var tw := create_tween()
+	tw.tween_method(func(u: float) -> void:
+		if is_instance_valid(avin):
+			var p: Vector3 = start_pos.lerp(sit_spot, u)
+			p.y = ridge_y(p.x, p.z)
+			avin.global_position = p
+	, 0.0, 1.0, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	avin.play_interaction("sit_beside", look_out, true, false)
+
+
+## Quiet interlude after sharing warm bread: Avîn stays seated beside Dayê under the tarp
+## while the grey afternoon gradually sinks into cold blue dusk and the lamps come on.
+## Only after the evening has settled does Mam Rostem call out from the eastern cliff edge.
+func _play_sit_into_dusk_sequence() -> void:
+	_sitting_dusk_active = true
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+
+	# Gently hold a quiet framing of Avîn and Dayê seated together with the campfire & ridge beyond.
+	camera_rig.begin_custom_cinematic_pan(
+		Vector3(0.8, ridge_y(0.8, 8.6) + 6.8, 9.8),
+		Vector3(-2.6, ridge_y(-2.6, 3.0) + 0.85, 3.0),
+		0.68
+	)
+	_shift_to_dusk_atmosphere(false, 11.0, false)
+
+	if not await _wait_sec(3.8):
+		return
+	if not _sitting_dusk_active:
+		return
+	_light_dusk_lamps(false, 3.6)
+
+	if not await _wait_sec(4.0):
+		return
+	if not _sitting_dusk_active:
+		return
+	hud.show_whisper("Mam Rostem", "#8E9683", "Avîn—come to the eastern cliff edge when you can. Dust is rising on the valley road below.", 6.5)
+	GameState.set_objective("Join Mam Rostem at the eastern cliff edge before dusk.")
+
+	if not await _wait_sec(1.5):
+		return
+	if not _sitting_dusk_active:
+		return
+	_sitting_dusk_active = false
+	avin.release_interaction_hold()
+	camera_rig.end_cinematic_pan()
+	GameState.is_transitioning = false
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
 ## What Avîn answers Dayê about Father comes back on the trail (cairn_memory).
@@ -573,7 +661,11 @@ func _on_dialogue_choice_selected(choice_id: String) -> void:
 
 
 func _on_dialogue_finished(node_id: String) -> void:
-	avin.release_interaction_hold()
+	if _rostem_valley_pan_active:
+		_rostem_valley_pan_active = false
+		camera_rig.end_cinematic_pan()
+	if node_id not in ["daye_father_hope", "daye_father_silence"]:
+		avin.release_interaction_hold()
 	match node_id:
 		"ridge_opening":
 			GameState.set_objective("Speak with Dayê under the makeshift shelter.")
@@ -597,10 +689,9 @@ func _on_dialogue_finished(node_id: String) -> void:
 		"daye_father_hope", "daye_father_silence":
 			if not GameState.ridge_dusk_alert:
 				GameState.ridge_dusk_alert = true
-				_shift_to_dusk_atmosphere(false)
-				GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
-				hud.show_whisper("Mam Rostem", "#8E9683", "Avîn—come to the eastern cliff edge when you can. Dust is rising on the valley road below.", 6.5)
-				GameState.set_objective("Join Mam Rostem at the eastern cliff edge before dusk.")
+				_play_sit_into_dusk_sequence()
+			else:
+				avin.release_interaction_hold()
 		"mam_rostem_dusk_group_reply", "mam_rostem_dusk_daye_reply":
 			chapter_transition.play_chapter1_ending()
 

@@ -332,26 +332,45 @@ static func _build_camp_and_environment(ctrl: Chapter1Controller) -> void:
 
 	ctrl._place_prop(WALL_SCENE, Vector3(-7.4, Chapter1Controller.ridge_y(-7.4, 1.6), 1.6), 75.0)
 
-	# Distant faint smoke plume rising far below in the valley
-	var valley_smoke := GPUParticles3D.new()
-	valley_smoke.name = "DistantValleySmoke"
-	valley_smoke.position = Vector3(28.0, -16.0, -8.0)
-	valley_smoke.amount = 18
-	valley_smoke.lifetime = 9.0
-	valley_smoke.preprocess = 5.0
-	var proc := ParticleProcessMaterial.new()
-	proc.direction = Vector3(-0.2, 1.0, 0.1)
-	proc.spread = 15.0
-	proc.initial_velocity_min = 1.6
-	proc.initial_velocity_max = 2.6
-	proc.gravity = Vector3(0.0, 0.1, 0.0)
-	proc.scale_min = 3.5
-	proc.scale_max = 7.5
-	proc.color = Color("#6C737A", 0.3)
-	OrganicFX.randomize_puff_rotation(proc)
-	valley_smoke.process_material = proc
-	valley_smoke.draw_pass_1 = OrganicFX.soft_puff_mesh(1.8)
-	ctrl.env_root.add_child(valley_smoke)
+	# Distant smoke plumes rising from the burned village & orchards down in the eastern valley
+	# (placed squarely inside the eastern valley view right past Mam Rostem's cliff rim).
+	var smoke_specs: Array[Dictionary] = [
+		{"name": "DistantValleySmoke",    "pos": Vector3(22.5, -11.0, -6.5),  "amt": 26, "life": 11.0, "vel": Vector2(1.5, 2.3), "sc": Vector2(3.8, 8.2), "alpha": 0.46},
+		{"name": "DistantValleySmokeFar", "pos": Vector3(31.0, -14.0, -13.5), "amt": 20, "life": 13.0, "vel": Vector2(1.4, 2.1), "sc": Vector2(4.6, 9.6), "alpha": 0.34},
+	]
+	for sp in smoke_specs:
+		var valley_smoke := GPUParticles3D.new()
+		valley_smoke.name = String(sp["name"])
+		valley_smoke.position = sp["pos"] as Vector3
+		valley_smoke.amount = int(sp["amt"])
+		valley_smoke.lifetime = float(sp["life"])
+		valley_smoke.preprocess = 7.0
+		var proc := ParticleProcessMaterial.new()
+		proc.direction = Vector3(-0.18, 1.0, 0.08)
+		proc.spread = 16.0
+		var vrange: Vector2 = sp["vel"] as Vector2
+		proc.initial_velocity_min = vrange.x
+		proc.initial_velocity_max = vrange.y
+		proc.gravity = Vector3(-0.08, 0.06, 0.04)
+		var srange: Vector2 = sp["sc"] as Vector2
+		proc.scale_min = srange.x
+		proc.scale_max = srange.y
+		var a: float = float(sp["alpha"])
+		var sgrad := Gradient.new()
+		sgrad.offsets = PackedFloat32Array([0.0, 0.22, 0.72, 1.0])
+		sgrad.colors = PackedColorArray([
+			Color("#5E656E", 0.0),
+			Color("#6E7680", a),
+			Color("#848C96", a * 0.65),
+			Color("#8C949E", 0.0),
+		])
+		var stex := GradientTexture1D.new()
+		stex.gradient = sgrad
+		proc.color_ramp = stex
+		OrganicFX.randomize_puff_rotation(proc)
+		valley_smoke.process_material = proc
+		valley_smoke.draw_pass_1 = OrganicFX.soft_puff_mesh(1.85)
+		ctrl.env_root.add_child(valley_smoke)
 
 
 static func _build_ridge_details(ctrl: Chapter1Controller) -> void:
