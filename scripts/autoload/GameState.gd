@@ -356,8 +356,23 @@ func set_fullscreen(enabled: bool) -> void:
 	save_settings()
 
 
+var _cached_mobile: int = -1
+
+
 func is_mobile() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("ios") or OS.has_feature("android")
+	if _cached_mobile != -1:
+		return _cached_mobile == 1
+	var mobile: bool = (
+		OS.has_feature("mobile")
+		or OS.has_feature("ios")
+		or OS.has_feature("android")
+		or OS.has_feature("web_ios")
+		or OS.has_feature("web_android")
+	)
+	if not mobile and OS.has_feature("web"):
+		mobile = bool(JavaScriptBridge.eval("window.__nftmIsMobile ? window.__nftmIsMobile() : false"))
+	_cached_mobile = 1 if mobile else 0
+	return mobile
 
 
 func _apply_window_mode() -> void:

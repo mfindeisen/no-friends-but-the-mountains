@@ -34,7 +34,7 @@ IGNORE = {
 }
 
 # Literal fragments that are code, not text.
-CODE_HINTS = ("res://", "user://", "#", "%0", "::", "_zone", "Zone")
+CODE_HINTS = ("res://", "user://", "#", "%0", "::", "_zone", "Zone", "window.")
 GD_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 

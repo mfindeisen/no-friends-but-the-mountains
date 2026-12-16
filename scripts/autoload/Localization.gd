@@ -80,6 +80,8 @@ func apply_language(code: String, notify: bool = true) -> void:
 	current_language = code
 	TranslationServer.set_locale(code)
 	_update_font_fallback(code == "ckb")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__nftmSetLang && window.__nftmSetLang('%s')" % code)
 	if notify:
 		language_changed.emit(code)
 
