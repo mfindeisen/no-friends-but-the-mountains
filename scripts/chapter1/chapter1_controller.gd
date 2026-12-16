@@ -50,10 +50,13 @@ func _ready() -> void:
 	if not is_loading:
 		GameState.start_chapter1_state()
 
-	Chapter1SetBuilder.build(self)
-	_build_npcs_and_interactables()
-	WorldStyle.stylize(self)
+	var steps: Array[Callable] = Chapter1SetBuilder.build_steps(self)
+	steps.append(func() -> void: _build_npcs_and_interactables())
+	steps.append(func() -> void: WorldStyle.stylize(self))
+	_run_chapter_setup(steps, _finalize_ready.bind(is_loading))
 
+
+func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 	avin.set_carrying_kelim(false)
 	avin.set_cold_breath(true)
 	_connect_common_signals()
@@ -72,7 +75,9 @@ func _ready() -> void:
 	else:
 		avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
 		AudioManager.set_chapter1_mix(0.08, 0.75)
-		chapter_transition.play_opening_card("Act I  ·  Chapter I", "The Ridge", "The ledge above the valley, next morning")
+		if not managed_by_fader:
+			chapter_transition.play_opening_card("Act I  ·  Chapter I", "The Ridge", "The ledge above the valley, next morning")
+	camera_rig.set_target(avin)
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:

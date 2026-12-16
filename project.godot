@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="no friends but the mountains"
-config/version="0.4.5"
+config/version="0.4.6"
 run/main_scene="res://scenes/ui/LanguageSelect.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.0784314, 0.0784314, 0.0862745, 1)
@@ -37,6 +37,7 @@ SceneFader="*res://scripts/autoload/SceneFader.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4

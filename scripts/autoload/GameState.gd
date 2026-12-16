@@ -221,9 +221,10 @@ var player_speed_multiplier: float = 1.0
 var master_volume: float = 0.85
 var music_volume: float = 0.80
 var ambience_volume: float = 0.85
-const PIXEL_STYLE_COUNT: int = 7
-var pixel_style_mode: int = 0 # 0..6 (see get_pixel_style_name)
-var fullscreen_enabled: bool = false
+const PIXEL_STYLE_COUNT: int = 8
+var pixel_style_mode: int = 0 # 0..7 (see get_pixel_style_name)
+var fullscreen_enabled: bool = true
+var _fullscreen_user_set: bool = false
 var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
 ## Furthest chapter reached (0 Prologue, 1 Chapter I, 2 Chapter II): the main menu only
 ## offers the chapters up to it. Kept in settings.cfg, so it survives a new game.
@@ -297,21 +298,30 @@ func _ensure_input_actions() -> void:
 # PERSISTENT SETTINGS (Audio, Display, Style, Text Speed)
 # ------------------------------------------------------------------
 func load_settings() -> void:
+	var web_build: bool = OS.has_feature("web")
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) != OK:
+		fullscreen_enabled = not web_build
+		if not web_build:
+			_apply_window_mode()
 		return
 	if cfg.has_section_key("general", "language"):
 		Localization.apply_language(String(cfg.get_value("general", "language", "en")))
 	master_volume = clampf(float(cfg.get_value("audio", "master", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music", 0.80)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience", 0.85)), 0.0, 1.0)
-	# Always start in the default visual look (0 = PS1 / 1988 Dusk); players can still
+	# Always start in the default visual look (0 = PS1 Calm (1988)); players can still
 	# switch styles live during a session with [P] or in Settings.
 	pixel_style_mode = 0
-	fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", false))
+	_fullscreen_user_set = bool(cfg.get_value("video", "fullscreen_user_set", false))
+	if web_build:
+		fullscreen_enabled = false
+	else:
+		fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", true)) if _fullscreen_user_set else true
 	text_speed_mode = clampi(int(cfg.get_value("gameplay", "text_speed_mode", 1)), 0, 2)
 	unlocked_chapter = clampi(int(cfg.get_value("progress", "unlocked_chapter", 0)), 0, 3)
-	_apply_window_mode()
+	if not web_build:
+		_apply_window_mode()
 	audio_settings_changed.emit()
 
 
@@ -324,6 +334,7 @@ func save_settings() -> void:
 	cfg.set_value("audio", "ambience", ambience_volume)
 	cfg.set_value("video", "pixel_style_mode", pixel_style_mode)
 	cfg.set_value("video", "fullscreen", fullscreen_enabled)
+	cfg.set_value("video", "fullscreen_user_set", _fullscreen_user_set)
 	cfg.set_value("gameplay", "text_speed_mode", text_speed_mode)
 	cfg.set_value("general", "language", Localization.current_language)
 	cfg.set_value("progress", "unlocked_chapter", unlocked_chapter)
@@ -340,6 +351,7 @@ func set_audio_volumes(master: float, music: float, ambience: float) -> void:
 
 func set_fullscreen(enabled: bool) -> void:
 	fullscreen_enabled = enabled
+	_fullscreen_user_set = true
 	_apply_window_mode()
 	save_settings()
 
@@ -349,7 +361,7 @@ func is_mobile() -> bool:
 
 
 func _apply_window_mode() -> void:
-	if is_mobile():
+	if is_mobile() or DisplayServer.get_name() == "headless":
 		return
 	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != mode:
@@ -390,16 +402,18 @@ func cycle_pixel_style() -> void:
 func get_pixel_style_name() -> String:
 	match pixel_style_mode:
 		0:
-			return "PS1 / 1988 Dusk"
+			return "PS1 Calm (1988)"
 		1:
-			return "Cozy Pixel (360p)"
+			return "PS1 / 1988 Dusk"
 		2:
-			return "Crisp Pixel (480p)"
+			return "Cozy Pixel (360p)"
 		3:
-			return "Retro Pixel (270p)"
+			return "Crisp Pixel (480p)"
 		4:
-			return "Ink & Woodcut"
+			return "Retro Pixel (270p)"
 		5:
+			return "Ink & Woodcut"
+		6:
 			return "1988 Archival Film"
 		_:
 			return "Soft Miniature (HD)"
@@ -528,14 +542,14 @@ func apply_save_payload(d: Dictionary) -> String:
 	return target_scene
 
 
-func load_saved_game() -> bool:
+func load_saved_game(fade_in: float = 0.45) -> bool:
 	if not has_save_game():
 		return false
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if not (parsed is Dictionary):
 		return false
 	var target_scene: String = apply_save_payload(parsed as Dictionary)
-	SceneFader.change_scene(target_scene)
+	SceneFader.change_scene(target_scene, SceneFader.DEFAULT_COLOR, fade_in)
 	return true
 
 

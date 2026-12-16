@@ -23,7 +23,7 @@ LOCALES = ["de", "ckb", "ku"]
 # Single-word UI strings that the "has a space" heuristic misses.
 EXTRA = [
     "Gentle", "Fast", "Normal", "Fullscreen", "Windowed", "Prologue", "Language",
-    "Afterwards", "Keepsakes", "Carried",
+    "Afterwards", "Keepsakes", "Carried", "Loading",
 ]
 
 # Scene placeholders that code always overwrites before they are shown.

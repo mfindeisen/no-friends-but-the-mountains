@@ -54,15 +54,21 @@ func _ready() -> void:
 	if not is_loading:
 		GameState.reset_prologue()
 
-	PrologueSetBuilder.build(self)
-	_build_fires()
-	_build_searchlight()
-	_build_fleeing_villagers()
-	_build_stranded_villagers()
-	_build_grandmother_escort()
-	_build_story_triggers()
-	WorldStyle.stylize(self)
+	var steps: Array[Callable] = PrologueSetBuilder.build_steps(self)
+	steps.append(func() -> void:
+		_build_fires()
+		_build_searchlight())
+	steps.append(func() -> void:
+		_build_fleeing_villagers()
+		_build_stranded_villagers())
+	steps.append(func() -> void:
+		_build_grandmother_escort()
+		_build_story_triggers())
+	steps.append(func() -> void: WorldStyle.stylize(self))
+	_run_chapter_setup(steps, _finalize_ready.bind(is_loading))
 
+
+func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 	_connect_common_signals()
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
@@ -77,7 +83,9 @@ func _ready() -> void:
 		_restore_loaded_state(saved)
 	else:
 		avin.global_position = Vector3(0.0, slope_y(8.0) + 0.15, 8.0)
-		chapter_transition.play_opening_card()
+		if not managed_by_fader:
+			chapter_transition.play_opening_card()
+	camera_rig.set_target(avin)
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:
@@ -1205,5 +1213,5 @@ func _begin_cinematic_pass_exit() -> void:
 
 
 func _on_continue_to_chapter1() -> void:
-	SceneFader.change_scene("res://scenes/chapter1/Chapter1.tscn")
+	SceneFader.change_scene("res://scenes/chapter1/Chapter1.tscn", SceneFader.DEFAULT_COLOR, 0.05)
 

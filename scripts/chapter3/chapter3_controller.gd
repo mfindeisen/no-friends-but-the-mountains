@@ -40,11 +40,15 @@ func _ready() -> void:
 		GameState.start_chapter3_state()
 
 	_apply_pass_weather()
-	Chapter3SetBuilder.build(self)
-	_build_group_and_interactables()
-	_build_pass_triggers()
-	WorldStyle.stylize(self)
+	var steps: Array[Callable] = Chapter3SetBuilder.build_steps(self)
+	steps.append(func() -> void:
+		_build_group_and_interactables()
+		_build_pass_triggers())
+	steps.append(func() -> void: WorldStyle.stylize(self))
+	_run_chapter_setup(steps, _finalize_ready.bind(is_loading))
 
+
+func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 	avin.set_carrying_kelim(false)
 	avin.set_holding_cira(false)
 	avin.set_crouched(true, true)
@@ -63,8 +67,10 @@ func _ready() -> void:
 	else:
 		avin.global_position = Vector3(pass_center_x(6.0), pass_y(6.0) + 0.15, 6.0)
 		avin.visual_root.rotation.y = 0.0
-		var sub: String = "The high pass, under lifted cloud" if GameState.chapter2_choice == "wait_neighbors" else "The high pass, at first light"
-		chapter_transition.play_opening_card("Act II  ·  Chapter I", "The Derbend Pass", sub)
+		if not managed_by_fader:
+			var sub: String = "The high pass, under lifted cloud" if GameState.chapter2_choice == "wait_neighbors" else "The high pass, at first light"
+			chapter_transition.play_opening_card("Act II  ·  Chapter I", "The Derbend Pass", sub)
+	camera_rig.set_target(avin)
 
 
 func _apply_pass_weather() -> void:

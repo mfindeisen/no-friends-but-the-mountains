@@ -224,7 +224,7 @@ func _on_continue_game() -> void:
 	var tw := create_tween()
 	tw.tween_property(_fade_veil, "color:a", 1.0, 0.85)
 	await tw.finished
-	GameState.load_saved_game()
+	GameState.load_saved_game(0.05)
 
 
 func _transition_to(scene_path: String) -> void:

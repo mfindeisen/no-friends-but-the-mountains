@@ -26,6 +26,38 @@ func _exit_tree() -> void:
 	WorldStyle.clear_cache()
 
 
+## Runs the chapter's build steps synchronously (direct launch / tests) or across frames
+## while SceneFader displays the chapter title card and loading bar.
+func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
+	if not SceneFader.is_loading_chapter():
+		for step in steps:
+			step.call()
+		on_complete.call(false)
+		return
+	set_process(false)
+	if avin != null:
+		avin.set_physics_process(false)
+	_run_chapter_setup_async(steps, on_complete)
+
+
+func _run_chapter_setup_async(steps: Array[Callable], on_complete: Callable) -> void:
+	var total: int = maxi(steps.size(), 1)
+	for i in range(steps.size()):
+		if not is_inside_tree():
+			return
+		steps[i].call()
+		SceneFader.report_build_progress(float(i + 1) / float(total))
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	on_complete.call(true)
+	if avin != null:
+		avin.velocity = Vector3.ZERO
+		avin.set_physics_process(true)
+	set_process(true)
+	SceneFader.notify_chapter_ready(chapter_transition)
+
+
 func _wait_sec(seconds: float) -> bool:
 	if not is_inside_tree():
 		return false
@@ -134,6 +166,7 @@ func _add_boundary_wall(
 ) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.name = wall_name
+	sb.add_to_group("boundary_wall")
 	sb.collision_layer = CollisionLayers.OBSTACLE
 	sb.collision_mask = CollisionLayers.NONE
 	sb.position = pos

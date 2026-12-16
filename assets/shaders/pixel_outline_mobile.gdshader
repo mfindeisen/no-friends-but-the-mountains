@@ -31,7 +31,7 @@ float linear_depth(vec2 uv, mat4 inv_proj) {
 }
 
 void fragment() {
-	vec2 art = vec2(art_rows * VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, art_rows);
+	vec2 art = vec2(max(round(art_rows * VIEWPORT_SIZE.x / max(VIEWPORT_SIZE.y, 1.0)), 1.0), art_rows);
 	vec2 uv = (floor(SCREEN_UV * art) + 0.5) / art;
 	vec2 px_step = 1.0 / art;
 

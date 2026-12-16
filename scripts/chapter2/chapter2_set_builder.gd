@@ -28,11 +28,20 @@ const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn"
 
 
 static func build(ctrl: Chapter2Controller) -> void:
-	_build_trail_terrain(ctrl)
-	_build_trail_boundaries(ctrl)
-	_build_goat_trail_environment(ctrl)
-	_build_grazing_goats(ctrl)
-	_build_sikeft_cave_sanctuary(ctrl)
+	for step in build_steps(ctrl):
+		step.call()
+
+
+static func build_steps(ctrl: Chapter2Controller) -> Array[Callable]:
+	return [
+		func() -> void: _build_trail_terrain(ctrl),
+		func() -> void: _scatter_ground_life(ctrl),
+		func() -> void:
+			_build_trail_boundaries(ctrl)
+			_build_goat_trail_environment(ctrl),
+		func() -> void: _build_grazing_goats(ctrl),
+		func() -> void: _build_sikeft_cave_sanctuary(ctrl),
+	]
 
 
 static func _build_trail_terrain(ctrl: Chapter2Controller) -> void:
@@ -99,7 +108,6 @@ static func _build_trail_terrain(ctrl: Chapter2Controller) -> void:
 		ctrl.env_root, x_min, x_max, z_min, z_max, cols, rows, verts, colors, mat,
 		"GoatTrailTerrain", "TrailCollider"
 	)
-	_scatter_ground_life(ctrl)
 
 
 ## Thorn cushions, dry and dark grass beside the trail; scree everywhere, thicker
@@ -123,11 +131,21 @@ static func _build_trail_boundaries(ctrl: Chapter2Controller) -> void:
 	var z_step: float = 4.0
 	var z: float = 10.0
 	while z > -54.0:
-		var z_mid: float = z - z_step * 0.5
-		var cx: float = Chapter2Controller.trail_center_x(z_mid)
+		var z0: float = z
+		var z1: float = z - z_step
+		var z_mid: float = (z0 + z1) * 0.5
+		var x0: float = Chapter2Controller.trail_center_x(z0)
+		var x1: float = Chapter2Controller.trail_center_x(z1)
+		var cx: float = (x0 + x1) * 0.5
 		var cy: float = Chapter2Controller.trail_y(z_mid) + 2.5
+		var dx: float = x1 - x0
+		var seg_len: float = sqrt(dx * dx + z_step * z_step) + 0.8
+		var yaw_rad: float = atan2(-dx, z_step)
+		var yaw_deg: float = rad_to_deg(yaw_rad)
+		var rx: float = cos(yaw_rad)
+		var rz: float = -sin(yaw_rad)
 		for side in [-1.0, 1.0]:
-			ctrl._add_boundary_wall("TrailWall", Vector3(cx + side * 3.7, cy, z_mid), Vector3(0.9, 8.0, z_step + 0.8))
+			ctrl._add_boundary_wall("TrailWall", Vector3(cx + side * 3.7 * rx, cy, z_mid + side * 3.7 * rz), Vector3(0.9, 8.0, seg_len), yaw_deg)
 		z -= z_step
 
 	# Start south stopper + inside-cave chamber safety bounds (x = -4.2..+4.2, z = -54..-62.5)

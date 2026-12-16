@@ -21,13 +21,24 @@ const PUDDLE_SHADER: Shader = preload("res://assets/shaders/rain_puddle.gdshader
 
 
 static func build(ctrl: Chapter3Controller) -> void:
-	_build_pass_terrain(ctrl)
-	_build_pass_boundaries(ctrl)
-	_build_pass_landmarks(ctrl)
-	_build_rain_puddles(ctrl)
-	_build_backdrop_mountains(ctrl)
-	_build_distant_burning_village(ctrl)
-	_build_atmosphere_particles(ctrl)
+	for step in build_steps(ctrl):
+		step.call()
+
+
+static func build_steps(ctrl: Chapter3Controller) -> Array[Callable]:
+	return [
+		func() -> void: _build_pass_terrain(ctrl),
+		func() -> void: _scatter_ground_life(ctrl),
+		func() -> void:
+			_build_pass_boundaries(ctrl)
+			_build_pass_landmarks(ctrl),
+		func() -> void:
+			_build_rain_puddles(ctrl)
+			_build_backdrop_mountains(ctrl),
+		func() -> void:
+			_build_distant_burning_village(ctrl)
+			_build_atmosphere_particles(ctrl),
+	]
 
 
 static func _build_pass_terrain(ctrl: Chapter3Controller) -> void:
@@ -81,7 +92,6 @@ static func _build_pass_terrain(ctrl: Chapter3Controller) -> void:
 		ctrl.env_root, x_min, x_max, z_min, z_max, cols, rows, verts, colors, mat,
 		"DerbendPassTerrain", "PassCollider"
 	)
-	_scatter_ground_life(ctrl)
 
 
 static func _scatter_ground_life(ctrl: Chapter3Controller) -> void:
@@ -102,11 +112,21 @@ static func _build_pass_boundaries(ctrl: Chapter3Controller) -> void:
 	var z_step: float = 4.0
 	var z: float = 10.0
 	while z > -62.0:
-		var z_mid: float = z - z_step * 0.5
-		var cx: float = Chapter3Controller.pass_center_x(z_mid)
+		var z0: float = z
+		var z1: float = z - z_step
+		var z_mid: float = (z0 + z1) * 0.5
+		var x0: float = Chapter3Controller.pass_center_x(z0)
+		var x1: float = Chapter3Controller.pass_center_x(z1)
+		var cx: float = (x0 + x1) * 0.5
 		var cy: float = Chapter3Controller.pass_y(z_mid) + 2.5
+		var dx: float = x1 - x0
+		var seg_len: float = sqrt(dx * dx + z_step * z_step) + 0.8
+		var yaw_rad: float = atan2(-dx, z_step)
+		var yaw_deg: float = rad_to_deg(yaw_rad)
+		var rx: float = cos(yaw_rad)
+		var rz: float = -sin(yaw_rad)
 		for side in [-1.0, 1.0]:
-			ctrl._add_boundary_wall("PassWall", Vector3(cx + side * 4.5, cy, z_mid), Vector3(0.9, 8.0, z_step + 0.8))
+			ctrl._add_boundary_wall("PassWall", Vector3(cx + side * 4.5 * rx, cy, z_mid + side * 4.5 * rz), Vector3(0.9, 8.0, seg_len), yaw_deg)
 		z -= z_step
 
 	ctrl._add_boundary_wall("PassSouthCap", Vector3(0.0, 2.5, 10.8), Vector3(12.0, 8.0, 1.0))

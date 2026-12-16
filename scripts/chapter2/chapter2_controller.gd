@@ -86,12 +86,16 @@ func _ready() -> void:
 	if not is_loading:
 		GameState.start_chapter2_state()
 
-	Chapter2SetBuilder.build(self)
-	_build_searchlight()
-	_build_npcs_and_interactables()
-	_build_trail_triggers()
-	WorldStyle.stylize(self)
+	var steps: Array[Callable] = Chapter2SetBuilder.build_steps(self)
+	steps.append(func() -> void:
+		_build_searchlight()
+		_build_npcs_and_interactables()
+		_build_trail_triggers())
+	steps.append(func() -> void: WorldStyle.stylize(self))
+	_run_chapter_setup(steps, _finalize_ready.bind(is_loading))
 
+
+func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 	avin.set_carrying_kelim(false)
 	avin.set_holding_cira(not GameState.cave_fire_lit)
 	_connect_common_signals()
@@ -114,11 +118,13 @@ func _ready() -> void:
 		# Mam Rostem waits just ahead of them, facing back, until he has said his piece.
 		_rostem.stand_at(_trail_point(trail_center_x(5.7) + 0.7, 5.7), PI)
 		_rostem.face_toward(avin.global_position)
-		chapter_transition.play_opening_card(
-			"Act I  ·  Chapter II",
-			"The Trail to the Şikeft",
-			"The goat path, at dusk"
-		)
+		if not managed_by_fader:
+			chapter_transition.play_opening_card(
+				"Act I  ·  Chapter II",
+				"The Trail to the Şikeft",
+				"The goat path, at dusk"
+			)
+	camera_rig.set_target(avin)
 
 
 func _restore_loaded_state(saved: Dictionary) -> void:

@@ -271,6 +271,7 @@
   "Gentle": "هێمن",
   "Fast": "خێرا",
   "Normal": "ئاسایی",
+  "PS1 Calm (1988)": "PS1 ئارام (١٩٨٨)",
   "PS1 / 1988 Dusk": "PS1 / ئێوارەی ١٩٨٨",
   "Cozy Pixel (360p)": "پیکسڵی نەرم (360p)",
   "Crisp Pixel (480p)": "پیکسڵی ڕوون (480p)",
@@ -451,5 +452,6 @@
   "Avîn. You brought Dapîr Gulê and the children out of the fire, and carried your mother's weight up this trail. You've earned your say here. What do we do?": "ئاڤین. تۆ داپیر گوڵێ و منداڵەکانت لە ئاگرەکە دەرهێنا و قورسایی دایکتت بەم ڕێگایەدا هەڵگرت. قسەی تۆش ئێرە هێندەی قسەی ئێمە گرنگە. چی بکەین؟",
   "Not in front of the children. Keep low, rock to rock. Avîn—get to the first cover stones and wave us over if the sky stays clear.": "لەبەرچاوی منداڵەکان نا. خۆتان نزم بگرن، بەرد بە بەرد. ئاڤین — بگە یەکەم بەردە پەناگەکان و ئەگەر ئاسمان بێدەنگ بوو ئاماژەمان پێ بدە.",
   "No footprints beside it—nothing fresh. Just wet rock climbing toward the border.": "هیچ شوێنەپێیەک لە تەنیشتی نییە — هیچی تازە. تەنها بەردی تەڕ بەرەو سنوور.",
-  "Wait a moment, Avîn. Let me look back once before the ridge hides it.": "تۆزێک بوەستە، ئاڤین. با جارێک ئاوڕ بدەمەوە پێش ئەوەی شاخەکە بیشارێتەوە."
+  "Wait a moment, Avîn. Let me look back once before the ridge hides it.": "تۆزێک بوەستە، ئاڤین. با جارێک ئاوڕ بدەمەوە پێش ئەوەی شاخەکە بیشارێتەوە.",
+  "Loading": "بارکردن"
 }

@@ -53,12 +53,21 @@ const CROSSING_PROFILE: Array[Vector2] = [
 
 
 static func build(ctrl: Chapter1Controller) -> void:
-	_build_ridge_terrain(ctrl)
-	_build_ridge_boundaries(ctrl)
-	_build_camp_and_environment(ctrl)
-	_build_ridge_details(ctrl)
-	_build_mountain_river(ctrl)
-	_build_zagros_mountains(ctrl)
+	for step in build_steps(ctrl):
+		step.call()
+
+
+static func build_steps(ctrl: Chapter1Controller) -> Array[Callable]:
+	return [
+		func() -> void: _build_ridge_terrain(ctrl),
+		func() -> void: _scatter_ground_life(ctrl),
+		func() -> void:
+			_build_ridge_boundaries(ctrl)
+			_build_camp_and_environment(ctrl),
+		func() -> void: _build_ridge_details(ctrl),
+		func() -> void: _build_mountain_river(ctrl),
+		func() -> void: _build_zagros_mountains(ctrl),
+	]
 
 
 static func _build_ridge_terrain(ctrl: Chapter1Controller) -> void:
@@ -133,7 +142,6 @@ static func _build_ridge_terrain(ctrl: Chapter1Controller) -> void:
 		ctrl.env_root, x_min, x_max, z_min, z_max, cols, rows, verts, colors, mat,
 		"ZagrosRidgeTerrain", "RidgeCollider"
 	)
-	_scatter_ground_life(ctrl)
 
 
 ## Dry late-summer steppe grass and thorny cushions across the open limestone ledge;

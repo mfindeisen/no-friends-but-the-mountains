@@ -29,6 +29,9 @@ var _camera: Camera3D = null
 var _has_click_target: bool = false
 var _click_target: Vector3 = Vector3.ZERO
 var _click_wants_run: bool = false
+var _click_wall_side: float = 0.0
+var _click_best_dist: float = INF
+var _click_stuck_time: float = 0.0
 var _last_click_ms: int = 0
 var _click_marker: MeshInstance3D = null
 var _step_dust: GPUParticles3D = null
@@ -56,7 +59,6 @@ var _escort_walk_t: float = 0.0
 var _escort_next_pause: float = 5.5
 var _escort_pause_left: float = 0.0
 var _escort_pace: float = 1.0
-var _wall_steer_sign: float = 0.0
 var _click_blocked_time: float = 0.0
 
 
@@ -326,10 +328,55 @@ func _clear_click_target() -> void:
 	_has_click_target = false
 	_pending_click_interactable = null
 	_click_wants_run = false
-	_wall_steer_sign = 0.0
-	_click_blocked_time = 0.0
+	_reset_click_tracking()
 	if _click_marker != null:
 		_click_marker.visible = false
+
+
+func _reset_click_tracking() -> void:
+	_click_wall_side = 0.0
+	_click_best_dist = INF
+	_click_stuck_time = 0.0
+	_click_blocked_time = 0.0
+
+
+func _stop_click_at_wall() -> void:
+	if _pending_click_interactable != null and _nearby_interactables.has(_pending_click_interactable):
+		var target: Node = _pending_click_interactable
+		_clear_click_target()
+		velocity.x = 0.0
+		velocity.z = 0.0
+		if is_instance_valid(target) and GameState.can_player_move() and not _action_lock_movement:
+			target.call("trigger_interact")
+		return
+	_clear_click_target()
+
+
+func _is_boundary_wall_collision() -> bool:
+	for i in range(get_slide_collision_count()):
+		var col := get_slide_collision(i)
+		var collider: Object = col.get_collider()
+		if collider is Node and (collider as Node).is_in_group("boundary_wall"):
+			if absf(col.get_normal().y) < 0.5:
+				return true
+	return false
+
+
+## Probes whether stepping sideways along `tangent * side` clears a blocking obstacle
+## (true for small props like a campfire ring or boulder; false for long walls/cliffs).
+func _is_side_clear(wn: Vector3, tangent: Vector3, side: float) -> bool:
+	var space := get_world_3d().direct_space_state
+	var origin: Vector3 = global_position + Vector3(0.0, 0.85, 0.0)
+	var side_pt: Vector3 = origin + tangent * (side * 1.45)
+	var q_side := PhysicsRayQueryParameters3D.create(origin, side_pt)
+	q_side.collision_mask = CollisionLayers.OBSTACLE
+	q_side.exclude = [get_rid()]
+	if not space.intersect_ray(q_side).is_empty():
+		return false
+	var q_fwd := PhysicsRayQueryParameters3D.create(side_pt, side_pt - wn * 1.25)
+	q_fwd.collision_mask = CollisionLayers.OBSTACLE
+	q_fwd.exclude = [get_rid()]
+	return space.intersect_ray(q_fwd).is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -413,6 +460,7 @@ func _click_interactable(target: Node) -> void:
 	_click_target = Vector3(p.x, global_position.y, p.z)
 	_has_click_target = true
 	_pending_click_interactable = target
+	_reset_click_tracking()
 	var dist: float = global_position.distance_to(_click_target)
 	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
 	_click_marker.visible = false
@@ -471,6 +519,8 @@ func _try_click_to_move(screen_pos: Vector2) -> void:
 
 	_click_target = hit["position"]
 	_has_click_target = true
+	_pending_click_interactable = null
+	_reset_click_tracking()
 	var dist: float = global_position.distance_to(_click_target)
 	_click_wants_run = is_double_click or dist >= click_run_distance or Input.is_action_pressed("sprint")
 	_click_marker.global_position = _click_target + Vector3(0.0, 0.05, 0.0)
@@ -504,21 +554,55 @@ func _physics_process(delta: float) -> void:
 			if dist_left <= click_arrival_radius:
 				_clear_click_target()
 			else:
+				if dist_left < _click_best_dist - 0.06:
+					_click_best_dist = dist_left
+					_click_stuck_time = 0.0
+				elif is_on_wall() or Vector2(velocity.x, velocity.z).length() < 0.35:
+					_click_stuck_time += delta
+
 				move_dir = to_target / dist_left
-				# Only steer around blocking props when walking to a clicked interactable,
-				# locking the chosen tangent side so Avîn never wobbles left/right.
-				if is_on_wall() and _pending_click_interactable != null:
+				# Slide cleanly along level boundaries without flip-flopping, and steer
+				# around small blocking props (e.g. campfire ring, boulders) on a committed side.
+				if is_on_wall():
 					var wn: Vector3 = get_wall_normal()
 					wn.y = 0.0
 					if wn.length_squared() > 0.01:
 						wn = wn.normalized()
-						var tangent := Vector3(-wn.z, 0.0, wn.x)
-						if _wall_steer_sign == 0.0:
-							_wall_steer_sign = -1.0 if tangent.dot(move_dir) < 0.0 else 1.0
-						move_dir = (move_dir * 0.30 + tangent * _wall_steer_sign * 0.90).normalized()
-				elif not is_on_wall():
-					_wall_steer_sign = 0.0
-				wants_run = _click_wants_run and dist_left > 1.4 and not _supporting
+						var into_wall: float = -move_dir.dot(wn)
+						if into_wall > 0.05:
+							var tangent := Vector3(-wn.z, 0.0, wn.x)
+							var along: float = move_dir.dot(tangent)
+							if _is_boundary_wall_collision():
+								if absf(along) <= 0.22:
+									_stop_click_at_wall()
+									move_dir = Vector3.ZERO
+								else:
+									move_dir = (tangent * signf(along) - wn * 0.12).normalized()
+							else:
+								if _click_wall_side == 0.0:
+									var clear_pos: bool = _is_side_clear(wn, tangent, 1.0)
+									var clear_neg: bool = _is_side_clear(wn, tangent, -1.0)
+									if clear_pos and not clear_neg:
+										_click_wall_side = 1.0
+									elif clear_neg and not clear_pos:
+										_click_wall_side = -1.0
+									elif clear_pos and clear_neg:
+										_click_wall_side = -1.0 if along < 0.0 else 1.0
+									elif absf(along) <= 0.22:
+										_stop_click_at_wall()
+										move_dir = Vector3.ZERO
+									else:
+										move_dir = (tangent * signf(along) - wn * 0.12).normalized()
+								if _click_wall_side != 0.0 and _has_click_target:
+									move_dir = (move_dir * 0.25 + tangent * _click_wall_side * 0.90).normalized()
+				else:
+					_click_wall_side = 0.0
+
+				if _has_click_target and _click_stuck_time > 0.45:
+					_stop_click_at_wall()
+					move_dir = Vector3.ZERO
+
+				wants_run = _click_wants_run and _has_click_target and dist_left > 1.4 and not _supporting
 
 	var target_base: float = _cinematic_speed if _cinematic_walk_active else (run_speed if wants_run else walk_speed)
 	var crouch_mul: float = (0.72 if wants_run else 0.78) if (_crouched and not _cinematic_walk_active) else 1.0
@@ -573,7 +657,7 @@ func _physics_process(delta: float) -> void:
 				grade = -get_floor_normal().dot(fwd.normalized())
 		_animator.slope_grade = grade
 		var yaw_rate: float = angle_difference(prev_yaw, visual_root.rotation.y) / maxf(delta, 0.001)
-		_animator.turn_bank = clampf(yaw_rate * 0.22, -1.0, 1.0) if horiz_speed > 0.35 else 0.0
+		_animator.turn_bank = clampf(yaw_rate * 0.22, -1.0, 1.0) if (horiz_speed > 0.45 and not is_on_wall()) else 0.0
 		_animator.update_locomotion(delta, horiz_speed, wants_run)
 
 	_refresh_nearest_interactable()

@@ -53,18 +53,29 @@ const PLATEAU_HEIGHT_ABOVE_PASS: float = 8.5
 
 
 static func build(ctrl: PrologueController) -> void:
-	_build_terrain(ctrl)
-	_build_corridor_boundaries(ctrl)
-	_build_village_props(ctrl)
-	ctrl._drifting_ash = OrganicFX.make_drifting_ash()
-	ctrl._drifting_ash.position = Vector3(0.0, PrologueController.slope_y(0.0) + 3.6, 0.0)
-	ctrl.env_root.add_child(ctrl._drifting_ash)
-	_build_village_details(ctrl)
-	_build_cobblestone_path(ctrl)
-	_build_wall_rubble(ctrl)
-	_build_global_embers(ctrl)
-	_build_chapter1_plateau_preview(ctrl)
-	_build_zagros_backdrop_mountains(ctrl)
+	for step in build_steps(ctrl):
+		step.call()
+
+
+static func build_steps(ctrl: PrologueController) -> Array[Callable]:
+	return [
+		func() -> void: _build_terrain(ctrl),
+		func() -> void: _scatter_ground_life(ctrl),
+		func() -> void:
+			_build_corridor_boundaries(ctrl)
+			_build_village_props(ctrl),
+		func() -> void:
+			ctrl._drifting_ash = OrganicFX.make_drifting_ash()
+			ctrl._drifting_ash.position = Vector3(0.0, PrologueController.slope_y(0.0) + 3.6, 0.0)
+			ctrl.env_root.add_child(ctrl._drifting_ash)
+			_build_village_details(ctrl),
+		func() -> void:
+			_build_cobblestone_path(ctrl)
+			_build_wall_rubble(ctrl)
+			_build_global_embers(ctrl),
+		func() -> void: _build_chapter1_plateau_preview(ctrl),
+		func() -> void: _build_zagros_backdrop_mountains(ctrl),
+	]
 
 
 ## Chapter I's exact ridge relief shifted into Prologue coordinates and perched higher
@@ -160,7 +171,6 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 		ctrl.env_root, x_min, x_max, z_min, z_max, cols, rows, verts, colors, mat,
 		"ZagrosTerrain", "TerrainCollider"
 	)
-	_scatter_ground_life(ctrl)
 
 
 ## Dry grass and thorn cushions on the verges, pebbles and fallen wall stones

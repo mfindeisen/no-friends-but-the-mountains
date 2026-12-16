@@ -33,10 +33,52 @@ func get_end_mode() -> String:
 	return _end_mode
 
 
+## Opening title card metadata for each playable chapter scene, or {} for non-chapter scenes.
+## Single source of truth shared by SceneFader (immediate loading card) and fallback opening cards.
+static func card_info_for_scene(scene_path: String) -> Dictionary:
+	match scene_path:
+		"res://scenes/prologue/Prologue.tscn":
+			return {
+				"kicker": "Prologue",
+				"title": "The Village",
+				"subtitle": "Kurdistan, 1988",
+			}
+		"res://scenes/chapter1/Chapter1.tscn":
+			return {
+				"kicker": "Act I  ·  Chapter I",
+				"title": "The Ridge",
+				"subtitle": "The ledge above the valley, next morning",
+			}
+		"res://scenes/chapter2/Chapter2.tscn":
+			return {
+				"kicker": "Act I  ·  Chapter II",
+				"title": "The Trail to the Şikeft",
+				"subtitle": "The goat path, at dusk",
+			}
+		"res://scenes/chapter3/Chapter3.tscn":
+			var sub: String = "The high pass, under lifted cloud" if GameState.chapter2_choice == "wait_neighbors" else "The high pass, at first light"
+			return {
+				"kicker": "Act II  ·  Chapter I",
+				"title": "The Derbend Pass",
+				"subtitle": sub,
+			}
+		_:
+			return {}
+
+
+func emit_opening_card_finished() -> void:
+	opening_card_finished.emit()
+
+
 func _ready() -> void:
 	_veil.color = VEIL_COLOR
 	_center.modulate.a = 0.0
 	_footer.visible = false
+	if SceneFader.is_loading_chapter():
+		# SceneFader owns the black veil and opening title card during chapter loads.
+		_veil.visible = false
+		_center.visible = false
+		return
 	# A loaded save starts without an opening card, so nothing else would lift the veil.
 	if GameState.has_pending_load():
 		_center.visible = false
