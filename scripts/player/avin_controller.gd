@@ -554,10 +554,14 @@ func _physics_process(delta: float) -> void:
 			if dist_left <= click_arrival_radius:
 				_clear_click_target()
 			else:
-				if dist_left < _click_best_dist - 0.06:
+				var escort_pausing: bool = is_escort_pausing() or (_supporting and _escort_pace < 0.35)
+				var stuck_speed_thresh: float = 0.15 if _supporting else 0.35
+				if escort_pausing:
+					_click_stuck_time = 0.0
+				elif dist_left < _click_best_dist - 0.06:
 					_click_best_dist = dist_left
 					_click_stuck_time = 0.0
-				elif is_on_wall() or Vector2(velocity.x, velocity.z).length() < 0.35:
+				elif is_on_wall() or Vector2(velocity.x, velocity.z).length() < stuck_speed_thresh:
 					_click_stuck_time += delta
 
 				move_dir = to_target / dist_left
@@ -598,7 +602,8 @@ func _physics_process(delta: float) -> void:
 				else:
 					_click_wall_side = 0.0
 
-				if _has_click_target and _click_stuck_time > 0.45:
+				var stuck_limit: float = 0.85 if _supporting else 0.45
+				if _has_click_target and not escort_pausing and _click_stuck_time > stuck_limit:
 					_stop_click_at_wall()
 					move_dir = Vector3.ZERO
 
@@ -617,10 +622,11 @@ func _physics_process(delta: float) -> void:
 
 	var disp := Vector2(global_position.x - prev_pos.x, global_position.z - prev_pos.z)
 	var actual_speed: float = disp.length() / maxf(delta, 0.001)
-	if _has_click_target and _pending_click_interactable == null and is_on_wall():
-		if actual_speed < 0.25:
+	var escort_pausing_post: bool = is_escort_pausing() or (_supporting and _escort_pace < 0.35)
+	if _has_click_target and _pending_click_interactable == null and is_on_wall() and not escort_pausing_post:
+		if actual_speed < (0.12 if _supporting else 0.25):
 			_click_blocked_time += delta
-			if _click_blocked_time > 0.14:
+			if _click_blocked_time > (0.35 if _supporting else 0.14):
 				_clear_click_target()
 				velocity.x = 0.0
 				velocity.z = 0.0
