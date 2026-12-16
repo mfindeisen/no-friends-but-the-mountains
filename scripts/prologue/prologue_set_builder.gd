@@ -88,6 +88,10 @@ const WF_Z_POOL: float = -94.5
 ## so the waterfall can be seen from the pass mouth (before, the flank buried the whole drop).
 const WF_BASIN_CENTER := Vector2(-11.8, -93.0)
 const WF_BASIN_RADII := Vector2(7.9, 6.6)
+## Where the moon glints on the pool (world XZ): near the cascade's foot, the stretch of water
+## the ending camera sees past the basin's eastern rim.
+const GLINT_POS := Vector2(-12.4, -93.6)
+const MOON_GLINT_SHADER: Shader = preload("res://assets/shaders/moon_glint.gdshader")
 
 
 static func waterfall_x(z: float) -> float:
@@ -841,6 +845,53 @@ static func _build_plateau_river_and_waterfall(ctrl: PrologueController) -> void
 	wf_inst.material_override = wf_mat
 	ctrl.env_root.add_child(wf_inst)
 
+	# 1b. Plunge pool filling the carved basin almost to the brim: a flat oval of the same
+	#     water above the cascade's foot, so the fall pours into it. Its edge sinks into the
+	#     steep basin walls.
+	var pool_st := SurfaceTool.new()
+	pool_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pool_level: float = pool_y + 0.9
+	var pool_extent: float = 0.96
+	var seg_count: int = 40
+	var centre := Vector3(WF_BASIN_CENTER.x, pool_level, WF_BASIN_CENTER.y)
+	for i in range(seg_count):
+		var a0: float = TAU * float(i) / float(seg_count)
+		var a1: float = TAU * float(i + 1) / float(seg_count)
+		var p0 := Vector3(WF_BASIN_CENTER.x + cos(a0) * WF_BASIN_RADII.x * pool_extent, pool_level, WF_BASIN_CENTER.y + sin(a0) * WF_BASIN_RADII.y * pool_extent)
+		var p1 := Vector3(WF_BASIN_CENTER.x + cos(a1) * WF_BASIN_RADII.x * pool_extent, pool_level, WF_BASIN_CENTER.y + sin(a1) * WF_BASIN_RADII.y * pool_extent)
+		for v in [centre, p1, p0]:
+			pool_st.set_normal(Vector3.UP)
+			# Slow drift: UVs scaled down so the flow streaks barely move on the calm pool.
+			pool_st.set_uv(Vector2((v.x - WF_BASIN_CENTER.x) * 0.05 + 0.5, (v.z - WF_BASIN_CENTER.y) * 0.05 + 0.5))
+			pool_st.add_vertex(v)
+	var pool_inst := MeshInstance3D.new()
+	pool_inst.name = "WaterfallPlungePool"
+	pool_inst.mesh = pool_st.commit()
+	pool_inst.material_override = wf_mat
+	pool_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ctrl.env_root.add_child(pool_inst)
+
+	# 1c. Moon glint on the pool's front, the part visible from the pass: a shimmering streak
+	#     stretched towards the pass mouth, the way a reflection runs towards whoever watches.
+	var glint := MeshInstance3D.new()
+	glint.name = "PoolMoonGlint"
+	var glint_quad := QuadMesh.new()
+	glint_quad.size = Vector2(3.4, 5.6)
+	glint.mesh = glint_quad
+	var glint_mat := ShaderMaterial.new()
+	glint_mat.shader = MOON_GLINT_SHADER
+	# Both are transparent: draw the glint after the pool water, never under it.
+	glint_mat.render_priority = 2
+	glint.material_override = glint_mat
+	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var to_pass := Vector2(10.5 - WF_BASIN_CENTER.x, -68.5 - WF_BASIN_CENTER.y).normalized()
+	var glint_yaw: float = atan2(to_pass.x, to_pass.y)
+	glint.transform = Transform3D(
+		Basis(Vector3.UP, glint_yaw) * Basis(Vector3.RIGHT, -PI * 0.5),
+		Vector3(GLINT_POS.x, pool_level + 0.03, GLINT_POS.y)
+	)
+	ctrl.env_root.add_child(glint)
+
 	# 2. Limestone cliff shoulders framing both sides of the waterfall notch & rocky plunge pool
 	var wf_rocks: Array[Dictionary] = [
 		{"pos": Vector3(river_x - 3.6, lip_y - 3.4, z_lip + 0.8),  "rot":  28.0, "sc": Vector3(2.5, 3.2, 2.2)},
@@ -879,13 +930,17 @@ static func _build_plateau_river_and_waterfall(ctrl: PrologueController) -> void
 	spray.draw_pass_1 = OrganicFX.soft_puff_mesh(1.5)
 	ctrl.env_root.add_child(spray)
 
-	# Cool subtle moonlit catchlight on the cascade so the white water reads clearly from the pass
+	# Cool subtle moonlit catchlight on the cascade so the white water reads clearly from the pass.
+	# Hung high out in front of the pool (towards the pass): close to the rock face it painted a
+	# bright round hotspot on the stone instead of lighting the water.
 	var wf_light := OmniLight3D.new()
 	wf_light.name = "WaterfallMoonGlint"
 	wf_light.light_color = Color("#A8C4DC")
-	wf_light.light_energy = 2.1
-	wf_light.omni_range = 14.0
-	wf_light.position = Vector3(river_x + 0.8, lerpf(lip_y, pool_y, 0.45) + 1.5, lerpf(z_lip, z_pool, 0.45) + 2.2)
+	wf_light.light_energy = 1.1
+	wf_light.omni_range = 16.0
+	wf_light.omni_attenuation = 0.6
+	wf_light.light_specular = 0.25
+	wf_light.position = Vector3(river_x + 5.5, lip_y + 3.5, z_pool + 4.0)
 	ctrl.env_root.add_child(wf_light)
 
 	# Soft distant mountain-water rush audible as Avîn steps out of the limestone pass
