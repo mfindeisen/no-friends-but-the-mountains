@@ -31,8 +31,8 @@ const BED_FADE: float = 0.8
 const MUSIC_SILENT_DB: float = -42.0
 const MUSIC_FADE_STOP_DB: float = -38.0
 const MUSIC_PATHS: Dictionary = {
-	"menu": "res://assets/audio/theme_maqam_kurd.wav",
-	"prologue": "res://assets/audio/theme_prologue_village.wav",
+	"menu": "res://assets/audio/theme_maqam_kurd.ogg",
+	"prologue": "res://assets/audio/theme_prologue_village.ogg",
 	## Act I after the Prologue: blûr over a drone (Chapter I ridge, Chapter II trail).
 	"ridge": "res://assets/audio/theme_ridge_dawn.ogg",
 }

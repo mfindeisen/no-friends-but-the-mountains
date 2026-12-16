@@ -1,0 +1,94 @@
+name: Deploy Web App (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      godot_version:
+        description: "Godot version (e.g. 4.7.2-stable)"
+        required: false
+        default: "4.7.2-stable"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: ${{ inputs.godot_version || '4.7.2-stable' }}
+
+jobs:
+  build-web-pages:
+    name: Build HTML5 / WebGL 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          lfs: true
+
+      - name: Cache Godot Linux binary & export templates
+        id: godot-web-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/godot-linux
+            ~/.local/share/godot/export_templates
+          key: godot-linux-templates-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot & export templates
+        if: steps.godot-web-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-linux
+          TEMPLATE_DIR_NAME="${GODOT_VERSION//-/.}"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o ~/godot-linux/godot.zip
+          unzip -q -o ~/godot-linux/godot.zip -d ~/godot-linux
+          mv ~/godot-linux/Godot_v*_linux.x86_64 ~/godot-linux/godot
+          chmod +x ~/godot-linux/godot
+          rm -f ~/godot-linux/godot.zip
+
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o ~/godot-linux/templates.tpz
+          mkdir -p ~/godot-linux/templates_tmp "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}"
+          unzip -q -o ~/godot-linux/templates.tpz -d ~/godot-linux/templates_tmp
+          mv ~/godot-linux/templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}/"
+          rm -rf ~/godot-linux/templates.tpz ~/godot-linux/templates_tmp
+
+      - name: Import & export Web (HTML5)
+        run: |
+          set -euo pipefail
+          mkdir -p build/web
+          ~/godot-linux/godot --headless --path . --import
+          ~/godot-linux/godot --headless --path . --export-release "Web" "build/web/index.html"
+          touch build/web/.nojekyll
+          ls -lh build/web/
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build-web-pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

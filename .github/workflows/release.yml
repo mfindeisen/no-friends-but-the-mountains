@@ -1,4 +1,4 @@
-name: Build & Release (Windows, macOS, iOS, Android)
+name: Build & Release (Windows, macOS, iOS, Android, Web)
 
 on:
   push:
@@ -506,9 +506,66 @@ jobs:
           path: release/*.apk
           retention-days: 14
 
+  build-web:
+    name: Build Web (HTML5 / WebGL 2)
+    needs: prepare-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          lfs: true
+
+      - name: Cache Godot Linux binary & export templates
+        id: godot-web-cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/godot-linux
+            ~/.local/share/godot/export_templates
+          key: godot-linux-templates-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot & export templates
+        if: steps.godot-web-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-linux
+          TEMPLATE_DIR_NAME="${GODOT_VERSION//-/.}"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o ~/godot-linux/godot.zip
+          unzip -q -o ~/godot-linux/godot.zip -d ~/godot-linux
+          mv ~/godot-linux/Godot_v*_linux.x86_64 ~/godot-linux/godot
+          chmod +x ~/godot-linux/godot
+          rm -f ~/godot-linux/godot.zip
+
+          curl -fSL "${BASE_URL}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o ~/godot-linux/templates.tpz
+          mkdir -p ~/godot-linux/templates_tmp "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}"
+          unzip -q -o ~/godot-linux/templates.tpz -d ~/godot-linux/templates_tmp
+          mv ~/godot-linux/templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}/"
+          rm -rf ~/godot-linux/templates.tpz ~/godot-linux/templates_tmp
+
+      - name: Import & export Web (HTML5)
+        env:
+          GAME_VER: ${{ needs.prepare-and-test.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/web release
+          ~/godot-linux/godot --headless --path . --import
+          ~/godot-linux/godot --headless --path . --export-release "Web" "build/web/index.html"
+          (cd build/web && zip -qr "../../release/${EXPORT_NAME}-v${GAME_VER}-web.zip" .)
+          ls -lh release/
+
+      - name: Upload Web artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-web
+          path: release/*.zip
+          retention-days: 14
+
   publish-release:
     name: Publish GitHub Release
-    needs: [prepare-and-test, build-windows, build-macos, build-ios, build-android]
+    needs: [prepare-and-test, build-windows, build-macos, build-ios, build-android, build-web]
     if: github.event_name == 'push' || inputs.create_release == true
     runs-on: ubuntu-latest
     timeout-minutes: 15

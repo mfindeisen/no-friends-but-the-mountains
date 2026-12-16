@@ -72,7 +72,11 @@ void fragment() {
 
 	// --- Water depth below this pixel (vertical metres to whatever is underneath)
 	float raw = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 vpos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw * 2.0 - 1.0, 1.0);
+#else
 	vec4 vpos = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, raw, 1.0);
+#endif
 	vpos.xyz /= vpos.w;
 	vec3 under = (INV_VIEW_MATRIX * vec4(vpos.xyz, 1.0)).xyz;
 	float depth = max(v_wp.y - under.y, 0.0);

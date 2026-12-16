@@ -25,7 +25,11 @@ void fragment() {
 	float rim = pow(facing, edge_softness);
 
 	float depth = texture(depth_tex, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+#else
 	vec4 scene = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+#endif
 	float scene_z = scene.z / scene.w;
 	float fade = clamp((VERTEX.z - scene_z) / depth_fade, 0.0, 1.0);
 

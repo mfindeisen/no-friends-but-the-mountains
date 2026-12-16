@@ -17,12 +17,16 @@ uniform float fade_start = 26.0;
 uniform float fade_end = 55.0;
 
 void vertex() {
-	POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0);
+	POSITION = vec4(VERTEX.xy * 2.0, 0.0, 1.0);
 }
 
 float linear_depth(vec2 uv, mat4 inv_proj) {
 	float d = texture(depth_tex, uv).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 view = inv_proj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+#else
 	vec4 view = inv_proj * vec4(uv * 2.0 - 1.0, d, 1.0);
+#endif
 	return -view.z / view.w;
 }
 

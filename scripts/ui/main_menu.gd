@@ -67,6 +67,8 @@ func _ready() -> void:
 		_btn_quit.visible = false
 		_apply_safe_area()
 		get_viewport().size_changed.connect(_apply_safe_area)
+	elif OS.has_feature("web"):
+		_btn_quit.visible = false
 	_refresh_language_button()
 	_setup_menu_items()
 	AudioManager.start_menu_music()

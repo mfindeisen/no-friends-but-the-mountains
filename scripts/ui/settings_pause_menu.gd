@@ -48,6 +48,8 @@ func _ready() -> void:
 		_btn_fullscreen.visible = false
 	else:
 		_close_btn.text = "Resume  Esc" if in_game_mode else "Back  Esc"
+		if OS.has_feature("web"):
+			_btn_quit.visible = false
 
 	_close_btn.pressed.connect(close_menu)
 	_btn_resume.pressed.connect(close_menu)

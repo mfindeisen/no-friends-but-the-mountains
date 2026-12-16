@@ -13,8 +13,8 @@ link to the original page.
 | `theme_ridge_dawn.ogg` | Synthesised, `tools/gen_audio.py music` | Own work |
 | `sfx/step_*.wav` | Synthesised, `tools/gen_audio.py steps` | Own work |
 | `sfx/foley_*.wav` | Synthesised, `tools/gen_audio.py foley` | Own work |
-| `theme_maqam_kurd.wav` | Not documented (added with the main menu, Dec 2026) | **To fill in** |
-| `theme_prologue_village.wav` | Not documented | **To fill in** |
+| `theme_maqam_kurd.ogg` | Not documented (added with the main menu, Dec 2026) | **To fill in** |
+| `theme_prologue_village.ogg` | Not documented | **To fill in** |
 
 ## Still wanted (PLAN.md 4.1)
 
