@@ -8,6 +8,18 @@ class_name FireEmitter
 
 const EMBER_BED_SHADER: Shader = preload("res://assets/shaders/pixel_ember_bed.gdshader")
 
+## Shared immutable textures/meshes/curves across every fire emitter (avoids regenerating
+## dozens of identical seamless cellular noise textures and particle ramps per chapter).
+static var _window_noise_tex: NoiseTexture2D = null
+static var _ember_noise_tex: NoiseTexture2D = null
+static var _burst_grad_tex: GradientTexture1D = null
+static var _burst_mesh: BoxMesh = null
+static var _flame_taper_curve: CurveTexture = null
+static var _flame_grad_tex: GradientTexture1D = null
+static var _ember_mesh: BoxMesh = null
+static var _smoke_billow_curve: CurveTexture = null
+static var _smoke_grad_tex: GradientTexture1D = null
+
 @export var base_energy: float = 6.5
 @export var light_range: float = 16.0
 @export var fire_scale: float = 1.0
@@ -61,19 +73,21 @@ func trigger_collapse_flare(boost: float = 1.75) -> void:
 
 ## Pulsing fire-lit interior pane tucked inside a recessed window opening.
 func _build_window_glow() -> void:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	noise.frequency = 0.045
-	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	var tex := NoiseTexture2D.new()
-	tex.width = 64
-	tex.height = 64
-	tex.seamless = true
-	tex.normalize = true
-	tex.noise = noise
+	if _window_noise_tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+		noise.frequency = 0.045
+		noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		var tex := NoiseTexture2D.new()
+		tex.width = 64
+		tex.height = 64
+		tex.seamless = true
+		tex.normalize = true
+		tex.noise = noise
+		_window_noise_tex = tex
 	var mat := ShaderMaterial.new()
 	mat.shader = EMBER_BED_SHADER
-	mat.set_shader_parameter("noise_tex", tex)
+	mat.set_shader_parameter("noise_tex", _window_noise_tex)
 	mat.set_shader_parameter("seed", randf())
 	mat.set_shader_parameter("pixels", 18.0)
 	mat.set_shader_parameter("char_color", Color(0.26, 0.08, 0.03))
@@ -98,19 +112,21 @@ func _build_window_glow() -> void:
 ## Charcoal bed with pulsing cracks under the flames, so the fire sits on something
 ## that is burning instead of floating over the roof.
 func _build_ember_bed() -> void:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
-	noise.frequency = 0.03
-	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
-	var tex := NoiseTexture2D.new()
-	tex.width = 128
-	tex.height = 128
-	tex.seamless = true
-	tex.normalize = true
-	tex.noise = noise
+	if _ember_noise_tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+		noise.frequency = 0.03
+		noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		var tex := NoiseTexture2D.new()
+		tex.width = 128
+		tex.height = 128
+		tex.seamless = true
+		tex.normalize = true
+		tex.noise = noise
+		_ember_noise_tex = tex
 	var mat := ShaderMaterial.new()
 	mat.shader = EMBER_BED_SHADER
-	mat.set_shader_parameter("noise_tex", tex)
+	mat.set_shader_parameter("noise_tex", _ember_noise_tex)
 	mat.set_shader_parameter("seed", randf())
 	mat.set_shader_parameter("pixels", 22.0 * fire_scale + 6.0)
 	var quad := QuadMesh.new()
@@ -147,23 +163,25 @@ func _build_burst() -> void:
 	proc.damping_max = 1.6
 	proc.scale_min = 0.05
 	proc.scale_max = 0.11
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
-	grad.colors = PackedColorArray([Color(1.0, 0.92, 0.6), Color(1.0, 0.55, 0.2), Color(0.6, 0.15, 0.05, 0.0)])
-	var grad_tex := GradientTexture1D.new()
-	grad_tex.gradient = grad
-	proc.color_ramp = grad_tex
+	if _burst_grad_tex == null:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+		grad.colors = PackedColorArray([Color(1.0, 0.92, 0.6), Color(1.0, 0.55, 0.2), Color(0.6, 0.15, 0.05, 0.0)])
+		_burst_grad_tex = GradientTexture1D.new()
+		_burst_grad_tex.gradient = grad
+	proc.color_ramp = _burst_grad_tex
 	_burst.process_material = proc
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.55, 0.55, 0.55)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.emission_enabled = true
-	mat.emission = Color("#F2A93B")
-	mat.emission_energy_multiplier = 3.0
-	mesh.material = mat
-	_burst.draw_pass_1 = mesh
+	if _burst_mesh == null:
+		_burst_mesh = BoxMesh.new()
+		_burst_mesh.size = Vector3(0.55, 0.55, 0.55)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		mat.emission_enabled = true
+		mat.emission = Color("#F2A93B")
+		mat.emission_energy_multiplier = 3.0
+		_burst_mesh.material = mat
+	_burst.draw_pass_1 = _burst_mesh
 	_burst.position = Vector3(0.0, 0.5 * fire_scale, 0.0)
 	add_child(_burst)
 
@@ -211,20 +229,23 @@ func _build_flames() -> void:
 		proc.gravity = Vector3(0.4, 0.8, -0.3)
 	proc.scale_min = 0.55
 	proc.scale_max = 1.0
-	proc.scale_curve = OrganicFX.taper_curve(0.18)
+	if _flame_taper_curve == null:
+		_flame_taper_curve = OrganicFX.taper_curve(0.18)
+	proc.scale_curve = _flame_taper_curve
 
 	# The sprite sheet carries the fire palette; the ramp only cools and dissolves it.
-	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.45, 0.8, 1.0])
-	grad.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 1.0),
-		Color(1.0, 0.86, 0.72, 0.95),
-		Color(0.78, 0.42, 0.32, 0.55),
-		Color(0.45, 0.18, 0.16, 0.0),
-	])
-	var grad_tex := GradientTexture1D.new()
-	grad_tex.gradient = grad
-	proc.color_ramp = grad_tex
+	if _flame_grad_tex == null:
+		var grad := Gradient.new()
+		grad.offsets = PackedFloat32Array([0.0, 0.45, 0.8, 1.0])
+		grad.colors = PackedColorArray([
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 0.86, 0.72, 0.95),
+			Color(0.78, 0.42, 0.32, 0.55),
+			Color(0.45, 0.18, 0.16, 0.0),
+		])
+		_flame_grad_tex = GradientTexture1D.new()
+		_flame_grad_tex.gradient = grad
+	proc.color_ramp = _flame_grad_tex
 	particles.process_material = proc
 
 	# Pixel-art flame tongues (16x16 sheet, nearest filtered, dithered fade).
@@ -264,16 +285,17 @@ func _build_embers() -> void:
 	proc.color = Color("#F2A93B")
 	particles.process_material = proc
 
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.55, 0.55, 0.55)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color("#F2A93B")
-	mat.emission_enabled = true
-	mat.emission = Color("#E85D22")
-	mat.emission_energy_multiplier = 2.5
-	mesh.material = mat
-	particles.draw_pass_1 = mesh
+	if _ember_mesh == null:
+		_ember_mesh = BoxMesh.new()
+		_ember_mesh.size = Vector3(0.55, 0.55, 0.55)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("#F2A93B")
+		mat.emission_enabled = true
+		mat.emission = Color("#E85D22")
+		mat.emission_energy_multiplier = 2.5
+		_ember_mesh.material = mat
+	particles.draw_pass_1 = _ember_mesh
 	add_child(particles)
 
 
@@ -311,21 +333,24 @@ func _build_smoke() -> void:
 	# towards it would cover the alley.
 	proc.scale_min = (0.38 if window_mode else 0.5) * fire_scale
 	proc.scale_max = (0.78 if window_mode else 1.05) * fire_scale
-	proc.scale_curve = OrganicFX.billow_curve()
+	if _smoke_billow_curve == null:
+		_smoke_billow_curve = OrganicFX.billow_curve()
+	proc.scale_curve = _smoke_billow_curve
 
-	var grad := Gradient.new()
-	# Underside lit orange by the flames, cooling to soot grey as it climbs.
-	grad.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.75, 1.0])
-	grad.colors = PackedColorArray([
-		Color("#B0562C", 0.0),
-		Color("#8A4A30", 0.85),
-		Color("#4E4240", 0.8),
-		Color("#30313A", 0.55),
-		Color("#1C2029", 0.0),
-	])
-	var grad_tex := GradientTexture1D.new()
-	grad_tex.gradient = grad
-	proc.color_ramp = grad_tex
+	if _smoke_grad_tex == null:
+		var grad := Gradient.new()
+		# Underside lit orange by the flames, cooling to soot grey as it climbs.
+		grad.offsets = PackedFloat32Array([0.0, 0.12, 0.3, 0.75, 1.0])
+		grad.colors = PackedColorArray([
+			Color("#B0562C", 0.0),
+			Color("#8A4A30", 0.85),
+			Color("#4E4240", 0.8),
+			Color("#30313A", 0.55),
+			Color("#1C2029", 0.0),
+		])
+		_smoke_grad_tex = GradientTexture1D.new()
+		_smoke_grad_tex.gradient = grad
+	proc.color_ramp = _smoke_grad_tex
 	particles.process_material = proc
 
 	# Pixel-art smoke puffs (four 16x16 variants) that erode from the rim as they thin.

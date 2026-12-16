@@ -115,6 +115,7 @@ func play_opening_card(kicker: String = "Prologue", title: String = "The Village
 func play_prologue_ending(choice: String) -> void:
 	GameState.is_transitioning = true
 	GameState.prologue_completed = true
+	SceneFader.prewarm_scene("res://scenes/chapter1/Chapter1.tscn")
 	_kicker.text = "Into the mist"
 	_title.text = "Dawn above the Valley"
 	match choice:
@@ -142,6 +143,7 @@ func play_prologue_ending(choice: String) -> void:
 func play_chapter1_ending() -> void:
 	GameState.is_transitioning = true
 	GameState.chapter1_completed = true
+	SceneFader.prewarm_scene("res://scenes/chapter2/Chapter2.tscn")
 	_kicker.text = "End of Chapter I"
 	_title.text = "The Ridge"
 	# One image, not a list of what was gathered; it only follows what came up from the doorstep.
@@ -170,6 +172,7 @@ func play_chapter1_ending() -> void:
 func play_chapter2_ending(choice: String) -> void:
 	GameState.is_transitioning = true
 	GameState.chapter2_completed = true
+	SceneFader.prewarm_scene("res://scenes/chapter3/Chapter3.tscn")
 	_kicker.text = "End of Act I"
 	_title.text = "No Friends but the Mountains"
 	if choice == "wait_neighbors":

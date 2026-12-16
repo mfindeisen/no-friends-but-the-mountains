@@ -33,6 +33,7 @@ func _ready() -> void:
 	if _pages.is_empty():
 		_leave()
 		return
+	SceneFader.prewarm_scene(NEXT_SCENE)
 	_show_page(0)
 
 

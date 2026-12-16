@@ -14,11 +14,10 @@ extends CanvasLayer
 const DEFAULT_COLOR := Color(0.0, 0.0, 0.0, 1.0)
 const SLIDER_TRACK_TEX: Texture2D = preload("res://assets/ui/pixel/slider_track.png")
 
-const SETTLE_FRAMES: int = 3
-const CHAPTER_SETTLE_FRAMES: int = 4
-## Minimum time (in seconds, including fade-in) a new chapter's title card stays up so fast
-## machines still give the player the full reading beat from ChapterTransition.play_opening_card.
-const MIN_CARD_READ_SECONDS: float = 2.55
+const SETTLE_FRAMES: int = 2
+const CHAPTER_SETTLE_FRAMES: int = 2
+## Minimum time (in seconds) a new chapter's title card stays readable when loading is very fast.
+const MIN_CARD_READ_SECONDS: float = 1.85
 
 ## Progress bar weights across the three real loading stages.
 const WEIGHT_RESOURCE_LOAD: float = 0.55
@@ -44,6 +43,7 @@ var _target_progress: float = 0.0
 var _display_progress: float = 0.0
 var _card_elapsed: float = 0.0
 var _counting_card_time: bool = false
+var _prewarmed_paths: Dictionary = {}
 
 
 func _ready() -> void:
@@ -124,7 +124,7 @@ func _build_ui() -> void:
 
 	var bar_frame := Control.new()
 	bar_frame.name = "ProgressFrame"
-	bar_frame.custom_minimum_size = Vector2(360.0, 12.0)
+	bar_frame.custom_minimum_size = Vector2(360.0, 16.0)
 	bar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_vbox.add_child(bar_frame)
 
@@ -141,17 +141,18 @@ func _build_ui() -> void:
 
 	var bar_inner := Control.new()
 	bar_inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bar_inner.offset_left = 2.0
-	bar_inner.offset_top = 2.0
-	bar_inner.offset_right = -2.0
-	bar_inner.offset_bottom = -2.0
+	bar_inner.offset_left = 4.0
+	bar_inner.offset_top = 4.0
+	bar_inner.offset_right = -4.0
+	bar_inner.offset_bottom = -4.0
 	bar_inner.clip_contents = true
 	bar_inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_frame.add_child(bar_inner)
 
+	# Ember Gold (#F2A93B) matching the Intro heading Kicker color, with crisp pixel shading.
 	_bar_fill = ColorRect.new()
 	_bar_fill.name = "ProgressFill"
-	_bar_fill.color = Color(0.76, 0.49, 0.25, 1.0)
+	_bar_fill.color = Color(0.94902, 0.662745, 0.231373, 1.0)
 	_bar_fill.anchor_left = 0.0
 	_bar_fill.anchor_top = 0.0
 	_bar_fill.anchor_right = 0.0
@@ -160,7 +161,7 @@ func _build_ui() -> void:
 	bar_inner.add_child(_bar_fill)
 
 	var fill_hi := ColorRect.new()
-	fill_hi.color = Color(0.95, 0.69, 0.35, 0.85)
+	fill_hi.color = Color(1.0, 0.792157, 0.431373, 0.92)
 	fill_hi.anchor_left = 0.0
 	fill_hi.anchor_top = 0.0
 	fill_hi.anchor_right = 1.0
@@ -169,10 +170,29 @@ func _build_ui() -> void:
 	fill_hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_fill.add_child(fill_hi)
 
+	var fill_lo := ColorRect.new()
+	fill_lo.color = Color(0.760784, 0.478431, 0.129412, 0.95)
+	fill_lo.anchor_left = 0.0
+	fill_lo.anchor_top = 1.0
+	fill_lo.anchor_right = 1.0
+	fill_lo.anchor_bottom = 1.0
+	fill_lo.offset_top = -2.0
+	fill_lo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bar_fill.add_child(fill_lo)
+
+	# Subtle pixel segment notches over the inner track so the bar reads as chunky pixel blocks.
+	for x_px in range(12, 352, 12):
+		var notch := ColorRect.new()
+		notch.color = Color(0.078, 0.055, 0.086, 0.34)
+		notch.position = Vector2(float(x_px), 0.0)
+		notch.size = Vector2(2.0, 8.0)
+		notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar_inner.add_child(notch)
+
 	_loading_label = Label.new()
-	_loading_label.theme_type_variation = &"HintLabel"
-	_loading_label.add_theme_font_size_override("font_size", 20)
-	_loading_label.add_theme_color_override("font_color", Color(0.678431, 0.627451, 0.588235, 0.82))
+	_loading_label.theme_type_variation = &"SectionLabel"
+	_loading_label.add_theme_font_size_override("font_size", 22)
+	_loading_label.add_theme_color_override("font_color", Color(0.94902, 0.662745, 0.231373, 0.9))
 	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_loading_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_vbox.add_child(_loading_label)
@@ -194,21 +214,33 @@ func _process(delta: float) -> void:
 	if _counting_card_time:
 		_card_elapsed += delta
 	if _progress_active:
-		var dt: float = minf(delta, 0.05)
-		var speed: float = 3.2 if _target_progress >= 0.999 else 1.85
+		var dt: float = minf(delta, 0.08)
+		var speed: float = 6.0 if _target_progress >= 0.999 else 2.8
 		_display_progress = move_toward(_display_progress, _target_progress, dt * speed)
 		_update_loading_visuals()
 
 
 func _update_loading_visuals() -> void:
 	var p: float = clampf(_display_progress, 0.0, 1.0)
-	_bar_fill.anchor_right = p
+	# Snap fill width to 4px pixel increments inside the 352px inner bar.
+	var stepped: float = floor(p * 88.0) / 88.0
+	_bar_fill.anchor_right = stepped
 	var pct: int = clampi(int(round(p * 100.0)), 0, 100)
 	_loading_label.text = "%s  %d%%" % [tr("Loading"), pct]
 
 
 func is_busy() -> bool:
 	return _busy
+
+
+## Starts streaming a chapter scene on a background loader thread while the player is
+## reading an intro or end-of-chapter card (skipped on single-threaded Web builds).
+func prewarm_scene(path: String) -> void:
+	if path == "" or OS.has_feature("web") or _prewarmed_paths.has(path):
+		return
+	var err: Error = ResourceLoader.load_threaded_request(path, "", false)
+	if err == OK:
+		_prewarmed_paths[path] = true
 
 
 ## True while SceneFader is actively streaming and building a chapter scene.
@@ -271,29 +303,27 @@ func _change_chapter_scene(path: String, card_info: Dictionary, color: Color, fa
 		tw_in.tween_property(_veil, "color:a", 1.0, fade_in * (1.0 - start_a))
 		await tw_in.finished
 
-	# Show the chapter title card + bottom loading bar immediately while loading begins.
+	# Show the chapter title card and bottom loading bar immediately at full opacity
+	# so the title is readable right away and never stutters while resources stream in.
 	_kicker.text = String(card_info.get("kicker", ""))
 	_title.text = String(card_info.get("title", ""))
 	_subtitle.text = String(card_info.get("subtitle", ""))
 	_apply_safe_area()
 
 	_display_progress = 0.0
-	_target_progress = 0.03
+	_target_progress = 0.04
 	_update_loading_visuals()
 	_progress_active = true
 	_card_elapsed = 0.0
 	_counting_card_time = true
 
 	_card_center.visible = true
-	_card_center.modulate.a = 0.0
+	_card_center.modulate.a = 1.0
 	_loading_margin.visible = true
-	_loading_margin.modulate.a = 0.0
+	_loading_margin.modulate.a = 1.0
 
-	var card_tw := create_tween()
-	card_tw.tween_property(_card_center, "modulate:a", 1.0, 0.85)
-	card_tw.parallel().tween_property(_loading_margin, "modulate:a", 1.0, 0.45)
-
-	# Render one frame of the card before starting the threaded loader.
+	# Present two frames so the title and initial bar are visibly drawn before heavy loading begins.
+	await get_tree().process_frame
 	await get_tree().process_frame
 
 	# Phase 1: Stream the chapter scene and its preloaded 3D models on a loader thread.
@@ -317,7 +347,7 @@ func _change_chapter_scene(path: String, card_info: Dictionary, color: Color, fa
 		await get_tree().process_frame
 		wait_guard += 0.016
 
-	# Phase 3: Settle a few rendered frames behind the black veil so GPU shaders warm up.
+	# Phase 3: Settle rendered frames behind the black veil so GPU shaders warm up.
 	_loading_chapter = false
 	for i in range(CHAPTER_SETTLE_FRAMES):
 		var settle_frac: float = float(i + 1) / float(CHAPTER_SETTLE_FRAMES)
@@ -333,12 +363,9 @@ func _change_chapter_scene(path: String, card_info: Dictionary, color: Color, fa
 
 	# Fade out the loading bar quietly once everything is ready.
 	var bar_out := create_tween()
-	bar_out.tween_property(_loading_margin, "modulate:a", 0.0, 0.3)
+	bar_out.tween_property(_loading_margin, "modulate:a", 0.0, 0.22)
 	await bar_out.finished
 	_loading_margin.visible = false
-
-	if card_tw.is_valid() and card_tw.is_running():
-		await card_tw.finished
 
 	# Hold a new chapter's title card long enough to read if loading finished quickly.
 	if not is_save_load:
@@ -346,7 +373,7 @@ func _change_chapter_scene(path: String, card_info: Dictionary, color: Color, fa
 		if remaining > 0.05:
 			await get_tree().create_timer(remaining).timeout
 		else:
-			await get_tree().create_timer(0.25).timeout
+			await get_tree().create_timer(0.15).timeout
 
 	_counting_card_time = false
 
@@ -371,17 +398,20 @@ func _change_chapter_scene(path: String, card_info: Dictionary, color: Color, fa
 
 
 func _load_packed_threaded(path: String) -> PackedScene:
-	var err: Error = ResourceLoader.load_threaded_request(path, "", false)
-	if err != OK:
-		return load(path) as PackedScene
 	var progress: Array = []
 	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path, progress)
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var err: Error = ResourceLoader.load_threaded_request(path, "", false)
+		if err != OK:
+			return load(path) as PackedScene
+		status = ResourceLoader.load_threaded_get_status(path, progress)
 	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		if not progress.is_empty():
 			var p: float = clampf(float(progress[0]), 0.0, 1.0)
-			_target_progress = maxf(_target_progress, 0.03 + p * (WEIGHT_RESOURCE_LOAD - 0.03))
+			_target_progress = maxf(_target_progress, 0.04 + p * (WEIGHT_RESOURCE_LOAD - 0.04))
 		await get_tree().process_frame
 		status = ResourceLoader.load_threaded_get_status(path, progress)
+	_prewarmed_paths.erase(path)
 	if status == ResourceLoader.THREAD_LOAD_LOADED:
 		return ResourceLoader.load_threaded_get(path) as PackedScene
 	return load(path) as PackedScene

@@ -19,6 +19,12 @@ const ROCK_TEX: Texture2D = preload("res://assets/textures/style/rock_detail.png
 enum Tuft { GRASS, DRY_GRASS, FLOWERS, THORN }
 const TUFT_FRAMES: int = 4
 
+## Shared immutable procedural resources cached across chapters (0 visual change).
+static var _macro_noise_cache: Dictionary = {}
+static var _tuft_quad_cache: QuadMesh = null
+static var _pebble_mat_cache: StandardMaterial3D = null
+static var _pebble_meshes_cache: Array[ArrayMesh] = []
+
 
 ## Regular terrain grid as the chapters build it: (cols + 1) x (rows + 1) vertices,
 ## row 0 at z_max, column 0 at x_min.
@@ -80,7 +86,7 @@ class Grid:
 		return clampf(Vector2(dx, dz).length() / (2.0 * e), 0.0, 1.0)
 
 
-## Builds a triangulated terrain MeshInstance3D + StaticBody3D trimesh collider from a
+## Builds an indexed terrain MeshInstance3D + HeightMapShape3D collider from a
 ## vertex/color grid (same diagonal split as Grid._sample) and returns its GroundKit.Grid.
 static func build_terrain(
 	parent: Node3D,
@@ -96,25 +102,69 @@ static func build_terrain(
 	mesh_name: String = "Terrain",
 	collider_name: String = "TerrainCollider"
 ) -> Grid:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var stride: int = cols + 1
+	var vert_count: int = verts.size()
+	var packed_verts := PackedVector3Array()
+	var packed_colors := PackedColorArray()
+	var packed_normals := PackedVector3Array()
+	var hm_data := PackedFloat32Array()
+	packed_verts.resize(vert_count)
+	packed_colors.resize(vert_count)
+	packed_normals.resize(vert_count)
+	hm_data.resize(vert_count)
+
+	var dx: float = (x_max - x_min) / float(cols)
+	var dz_step: float = (z_max - z_min) / float(rows)
+
+	for r in range(rows + 1):
+		var r_prev: int = maxi(r - 1, 0)
+		var r_next: int = mini(r + 1, rows)
+		var sz: float = dz_step * float(r_next - r_prev)
+		var row_off: int = r * stride
+		var prev_off: int = r_prev * stride
+		var next_off: int = r_next * stride
+		var hm_off: int = (rows - r) * stride
+		for c in range(cols + 1):
+			var idx: int = row_off + c
+			var v: Vector3 = verts[idx]
+			packed_verts[idx] = v
+			packed_colors[idx] = colors[idx]
+			hm_data[hm_off + c] = v.y
+
+			var c_prev: int = maxi(c - 1, 0)
+			var c_next: int = mini(c + 1, cols)
+			var sx: float = dx * float(c_next - c_prev)
+			var dhx: float = verts[row_off + c_next].y - verts[row_off + c_prev].y
+			var dhz: float = verts[prev_off + c].y - verts[next_off + c].y
+			packed_normals[idx] = Vector3(-dhx * sz, sx * sz, -dhz * sx).normalized()
+
+	var indices := PackedInt32Array()
+	indices.resize(cols * rows * 6)
+	var out_i: int = 0
 	for r in range(rows):
+		var row_off: int = r * stride
 		for c in range(cols):
-			var i0: int = r * stride + c
+			var i0: int = row_off + c
 			var i1: int = i0 + 1
 			var i2: int = i0 + stride
 			var i3: int = i2 + 1
-			st.set_color(colors[i0]); st.add_vertex(verts[i0])
-			st.set_color(colors[i2]); st.add_vertex(verts[i2])
-			st.set_color(colors[i1]); st.add_vertex(verts[i1])
+			indices[out_i] = i0
+			indices[out_i + 1] = i2
+			indices[out_i + 2] = i1
+			indices[out_i + 3] = i1
+			indices[out_i + 4] = i2
+			indices[out_i + 5] = i3
+			out_i += 6
 
-			st.set_color(colors[i1]); st.add_vertex(verts[i1])
-			st.set_color(colors[i2]); st.add_vertex(verts[i2])
-			st.set_color(colors[i3]); st.add_vertex(verts[i3])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = packed_verts
+	arrays[Mesh.ARRAY_NORMAL] = packed_normals
+	arrays[Mesh.ARRAY_COLOR] = packed_colors
+	arrays[Mesh.ARRAY_INDEX] = indices
 
-	st.generate_normals()
-	var mesh: ArrayMesh = st.commit()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
 
 	var ground_inst := MeshInstance3D.new()
@@ -127,9 +177,13 @@ static func build_terrain(
 	body.collision_layer = CollisionLayers.GROUND
 	body.collision_mask = CollisionLayers.NONE
 	var col_shape := CollisionShape3D.new()
-	var tri_shape: ConcavePolygonShape3D = mesh.create_trimesh_shape()
-	tri_shape.backface_collision = true
-	col_shape.shape = tri_shape
+	var hm := HeightMapShape3D.new()
+	hm.map_width = cols + 1
+	hm.map_depth = rows + 1
+	hm.map_data = hm_data
+	col_shape.shape = hm
+	col_shape.position = Vector3((x_min + x_max) * 0.5, 0.0, (z_min + z_max) * 0.5)
+	col_shape.scale = Vector3(dx, 1.0, dz_step)
 	body.add_child(col_shape)
 	ground_inst.add_child(body)
 
@@ -140,17 +194,21 @@ static func build_terrain(
 ## opts: grass_color (Color), grass_amount, patch_amount, dark_mul / light_mul
 ## (Vector3 multipliers), macro_size (m), texel_m.
 static func terrain_material(opts: Dictionary = {}) -> ShaderMaterial:
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.012
-	noise.fractal_octaves = 3
-	noise.seed = int(opts.get("seed", 1988))
-	var tex := NoiseTexture2D.new()
-	tex.width = 256
-	tex.height = 256
-	tex.seamless = true
-	tex.normalize = true
-	tex.noise = noise
+	var seed_val: int = int(opts.get("seed", 1988))
+	var tex: NoiseTexture2D = _macro_noise_cache.get(seed_val) as NoiseTexture2D
+	if tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.frequency = 0.012
+		noise.fractal_octaves = 3
+		noise.seed = seed_val
+		tex = NoiseTexture2D.new()
+		tex.width = 256
+		tex.height = 256
+		tex.seamless = true
+		tex.normalize = true
+		tex.noise = noise
+		_macro_noise_cache[seed_val] = tex
 
 	var m := ShaderMaterial.new()
 	m.shader = TERRAIN_SHADER
@@ -177,14 +235,17 @@ static func terrain_material(opts: Dictionary = {}) -> ShaderMaterial:
 ## grid's wildness. Tufts skip steep slopes. Plants grow in clumps: every accepted
 ## spot gets 1..`clump` tufts of the same kind within `clump_radius` metres.
 static func scatter_tufts(parent: Node3D, grid: Grid, rng: RandomNumberGenerator, count: int, kinds: Array, density: Callable = Callable(), size_range: Vector2 = Vector2(0.38, 0.62), max_slope: float = 0.75, clump: int = 5, clump_radius: float = 0.7) -> MultiMeshInstance3D:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1.0, 1.0)
-	quad.center_offset = Vector3(0.0, 0.5, 0.0)
-	var mat := ShaderMaterial.new()
-	mat.shader = TUFT_SHADER
-	mat.set_shader_parameter("sheet", TUFT_SHEET)
-	mat.set_shader_parameter("frames", float(TUFT_FRAMES))
-	quad.material = mat
+	if _tuft_quad_cache == null:
+		var q := QuadMesh.new()
+		q.size = Vector2(1.0, 1.0)
+		q.center_offset = Vector3(0.0, 0.5, 0.0)
+		var mat := ShaderMaterial.new()
+		mat.shader = TUFT_SHADER
+		mat.set_shader_parameter("sheet", TUFT_SHEET)
+		mat.set_shader_parameter("frames", float(TUFT_FRAMES))
+		q.material = mat
+		_tuft_quad_cache = q
+	var quad: QuadMesh = _tuft_quad_cache
 
 	var total_w: float = 0.0
 	for k in kinds:
@@ -250,18 +311,28 @@ static func scatter_pebbles(parent: Node3D, grid: Grid, rng: RandomNumberGenerat
 	root.name = "GroundPebbles"
 	parent.add_child(root)
 
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = ROCK_TEX
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	var s: float = 1.0 / (64.0 * 0.04)
-	mat.uv1_scale = Vector3(s, s, s)
-	mat.roughness = 1.0
+	if _pebble_mat_cache == null:
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_texture = ROCK_TEX
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		mat.uv1_triplanar = true
+		mat.uv1_world_triplanar = true
+		var s: float = 1.0 / (64.0 * 0.04)
+		mat.uv1_scale = Vector3(s, s, s)
+		mat.roughness = 1.0
+		_pebble_mat_cache = mat
 
-	# A few distinct stone shapes, each one MultiMesh.
+	# A few distinct stone shapes, each one MultiMesh (cached once across chapters).
 	var variants: int = 4
+	if _pebble_meshes_cache.is_empty():
+		var shape_rng := RandomNumberGenerator.new()
+		shape_rng.seed = 4242
+		for _v in variants:
+			var pm: ArrayMesh = OrganicFX.flagstone_mesh(shape_rng, Vector2(1.0, shape_rng.randf_range(0.7, 1.0)), shape_rng.randf_range(0.35, 0.6))
+			pm.surface_set_material(0, _pebble_mat_cache)
+			_pebble_meshes_cache.append(pm)
+
 	var buckets: Array = []
 	for v in variants:
 		buckets.append([])
@@ -283,18 +354,14 @@ static func scatter_pebbles(parent: Node3D, grid: Grid, rng: RandomNumberGenerat
 		buckets[rng.randi() % variants].append([Transform3D(basis, Vector3(x, grid.height(x, z) + 0.01, z)), Color(col.r * v, col.g * v, col.b * v)])
 		placed += 1
 
-	var shape_rng := RandomNumberGenerator.new()
-	shape_rng.seed = 4242
 	for v in variants:
 		var list: Array = buckets[v]
 		if list.is_empty():
 			continue
-		var mesh: ArrayMesh = OrganicFX.flagstone_mesh(shape_rng, Vector2(1.0, shape_rng.randf_range(0.7, 1.0)), shape_rng.randf_range(0.35, 0.6))
-		mesh.surface_set_material(0, mat)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = mesh
+		mm.mesh = _pebble_meshes_cache[v]
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i][0])
