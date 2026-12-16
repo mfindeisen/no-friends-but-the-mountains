@@ -288,6 +288,7 @@ static func _build_camp_and_environment(ctrl: Chapter1Controller) -> void:
 	ctrl._caydan_steam.draw_pass_1 = OrganicFX.soft_puff_mesh(0.6)
 	ctrl._caydan_steam.emitting = false
 	ctrl.env_root.add_child(ctrl._caydan_steam)
+	ctrl._shader_warmup_nodes.append_array([ctrl._revived_fire, ctrl._caydan_steam])
 
 	# --- Northern Beru Dwarf Oak Grove & Far-Bank Oaks ---
 	var oak_spots: Array[Dictionary] = [
@@ -336,7 +337,7 @@ static func _build_camp_and_environment(ctrl: Chapter1Controller) -> void:
 		{"pos": Vector3(-5.8, Chapter1Controller.ridge_y(-5.8, 10.5), 10.5),   "rot": 40.0,  "sc": Vector3(1.4, 1.2, 1.3)},
 	]
 	for rp in rock_spots:
-		ctrl._place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"], Vector3(2.4, 2.0, 2.0))
+		ctrl._place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"])
 
 	# Windbreak along the east bank, south of Dayê's shelter: out of the way of the ford
 	# (it used to stand right across the approach to the stepping stones at z = 1.5).
@@ -405,20 +406,20 @@ static func _build_ridge_details(ctrl: Chapter1Controller) -> void:
 	ctrl._place_prop(CAMP_TARP_SCENE, Vector3(7.1, Chapter1Controller.ridge_y(7.1, -7.8), -7.8), -32.0, Vector3(1.0, 1.0, 1.0), Vector3(3.0, 1.9, 2.0))
 	ctrl._place_prop(HANGING_KELIM_SCENE, Vector3(8.55, Chapter1Controller.ridge_y(8.55, -7.3), -7.3), -122.0, Vector3(1.0, 1.0, 1.0))
 	ctrl._place_prop(FLEEING_BUNDLES_SCENE, Vector3(6.2, Chapter1Controller.ridge_y(6.2, -6.2), -6.2), 38.0, Vector3(1.0, 1.0, 1.0))
-	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(10.0, Chapter1Controller.ridge_y(10.0, -5.8), -5.8), -108.0, Vector3(1.08, 1.08, 1.08), Vector3(1.8, 1.2, 1.2))
-	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(7.4, Chapter1Controller.ridge_y(7.4, 8.2), 8.2), 28.0, Vector3(1.05, 1.0, 1.05), Vector3(1.8, 1.2, 1.2))
-	ctrl._place_prop(ROCK_SCENE, Vector3(-8.4, Chapter1Controller.ridge_y(-8.4, 5.2), 5.2), 34.0, Vector3(1.15, 1.05, 1.10), Vector3(1.4, 1.4, 1.4))
+	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(10.0, Chapter1Controller.ridge_y(10.0, -5.8), -5.8), -108.0, Vector3(1.08, 1.08, 1.08))
+	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(7.4, Chapter1Controller.ridge_y(7.4, 8.2), 8.2), 28.0, Vector3(1.05, 1.0, 1.05))
+	ctrl._place_prop(ROCK_SCENE, Vector3(-8.4, Chapter1Controller.ridge_y(-8.4, 5.2), 5.2), 34.0, Vector3(1.15, 1.05, 1.10))
 	var south_oak: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, Vector3(-5.2, Chapter1Controller.ridge_y(-5.2, 9.4), 9.4), 45.0, Vector3(0.92, 0.92, 0.92))
 	ctrl._sway_nodes.append(south_oak)
 
 	# West Bank Terrace: Wild Cehter Thyme, Shepherd's Ruin & Tizbî Keepsake
-	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(-21.2, Chapter1Controller.ridge_y(-21.2, -5.4), -5.4), 52.0, Vector3(1.12, 1.12, 1.12), Vector3(1.8, 1.2, 1.2))
+	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(-21.2, Chapter1Controller.ridge_y(-21.2, -5.4), -5.4), 52.0, Vector3(1.12, 1.12, 1.12))
 	ctrl._tizbi_prop = ctrl._place_prop(TIZBI_SCENE, Vector3(-20.15, Chapter1Controller.ridge_y(-20.15, -4.85) + 0.06, -4.85), 35.0, Vector3(1.45, 1.45, 1.45))
 	ctrl._cehter_prop = ctrl._place_prop(CEHTER_SCENE, Vector3(-20.2, Chapter1Controller.ridge_y(-20.2, 4.4), 4.4), 22.0, Vector3(1.45, 1.45, 1.45))
 	ctrl._place_prop(SHRUB_THYME_SCENE, Vector3(-20.9, Chapter1Controller.ridge_y(-20.9, 4.9), 4.9), -30.0, Vector3(1.1, 1.1, 1.1))
 	ctrl._place_prop(SHRUB_THYME_SCENE, Vector3(-19.5, Chapter1Controller.ridge_y(-19.5, 5.2), 5.2), 68.0, Vector3(0.95, 0.95, 0.95))
 	ctrl._place_prop(SHRUB_THYME_SCENE, Vector3(-18.6, Chapter1Controller.ridge_y(-18.6, -2.6), -2.6), 115.0, Vector3(1.05, 1.05, 1.05))
-	ctrl._place_prop(ROCK_SCENE, Vector3(-22.2, Chapter1Controller.ridge_y(-22.2, 0.4), 0.4), -24.0, Vector3(1.3, 1.2, 1.2), Vector3(1.6, 1.4, 1.4))
+	ctrl._place_prop(ROCK_SCENE, Vector3(-22.2, Chapter1Controller.ridge_y(-22.2, 0.4), 0.4), -24.0, Vector3(1.3, 1.2, 1.2))
 
 	# Spare brass çira near Mam Rostem's lookout (stays dark)
 	_add_unlit_lamp(ctrl, Vector3(9.45, Chapter1Controller.ridge_y(9.45, -0.75), -0.75), -40.0, 1.05, 0.0, 0.0, false)

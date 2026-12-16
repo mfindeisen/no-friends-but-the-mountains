@@ -477,7 +477,7 @@ func _test_click_pathfinding() -> void:
 		print("    NavGrid Ch1: %d cells baked in %.1f ms" % [grid.cell_count(), grid.bake_usec / 1000.0])
 		var crossings: Array = [
 			[Vector2(-3.0, 1.5), Vector2(-20.0, 0.0)],
-			[Vector2(-7.5, -6.0), Vector2(-18.0, -6.0)],
+			[Vector2(-7.5, -6.0), Vector2(-20.5, -7.0)],   # (-18, -6) is inside the river boulder
 			[Vector2(-7.5, -12.0), Vector2(-18.0, -8.0)],   # far north: the old local search failed here
 			[Vector2(-7.5, -14.0), Vector2(-19.0, -6.0)],
 			[Vector2(-19.0, -2.0), Vector2(-7.5, -13.0)],   # and back again

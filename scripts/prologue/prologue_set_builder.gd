@@ -258,11 +258,11 @@ static func _build_corridor_boundaries(ctrl: PrologueController) -> void:
 
 static func _build_village_props(ctrl: PrologueController) -> void:
 	# --- Beat 1: Family Courtyard (z = 10 to 2) ---
-	ctrl._place_prop(HOUSE_EYWAN, Vector3(-6.8, PrologueController.slope_y(4.5), 4.5), -90.0, Vector3.ONE, Vector3(6.0, 4.4, 4.8))
-	var courtyard_hut: Node3D = ctrl._place_prop(HOUSE_HUT_BURNED, Vector3(6.6, PrologueController.slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05), Vector3(4.6, 3.0, 3.6))
+	ctrl._place_prop(HOUSE_EYWAN, Vector3(-6.8, PrologueController.slope_y(4.5), 4.5), -90.0, Vector3.ONE)
+	var courtyard_hut: Node3D = ctrl._place_prop(HOUSE_HUT_BURNED, Vector3(6.6, PrologueController.slope_y(6.4), 6.4), 102.0, Vector3(1.05, 1.05, 1.05))
 	ctrl._burning_houses["courtyard_hut"] = courtyard_hut
 	ctrl._setup_house_cutaway(courtyard_hut)
-	ctrl._place_prop(TANUR_SCENE, Vector3(3.5, PrologueController.slope_y(5.8), 5.8), -25.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
+	ctrl._place_prop(TANUR_SCENE, Vector3(3.5, PrologueController.slope_y(5.8), 5.8), -25.0, Vector3.ONE)
 	ctrl._place_prop(WALL_SCENE, Vector3(4.2, PrologueController.slope_y(9.2), 9.2), 18.0)
 	ctrl._place_prop(WALL_SCENE, Vector3(-3.8, PrologueController.slope_y(9.6), 9.6), -12.0)
 	ctrl._place_prop(WALL_SCENE, Vector3(4.5, PrologueController.slope_y(2.4), 2.4), 88.0)
@@ -292,24 +292,24 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 
 	# --- Beat 2: Varied Hawraman Stepped Amphitheater Alley ---
 	var house_placements: Array[Dictionary] = [
-		{"key": "alley_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-7.0, PrologueController.slope_y(-3.8) + 0.4, -3.8), "rot": -82.0, "sc": Vector3(1.0, 1.0, 1.0), "blk": Vector3(4.3, 5.4, 4.0)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(7.6, PrologueController.slope_y(-2.8) + 0.5, -2.8), "rot": 94.0, "sc": Vector3(0.98, 1.0, 0.98), "blk": Vector3(6.4, 4.8, 4.8)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(-7.8, PrologueController.slope_y(-12.5) + 0.6, -12.5), "rot": -94.0, "sc": Vector3(1.02, 1.05, 1.0), "blk": Vector3(6.4, 4.8, 4.8)},
-		{"key": "mid_hut", "scene": HOUSE_HUT_BURNED, "pos": Vector3(6.8, PrologueController.slope_y(-11.0) + 0.4, -11.0), "rot": 82.0, "sc": Vector3(1.08, 1.05, 1.0), "blk": Vector3(4.8, 3.0, 3.8)},
-		{"key": "upper_eywan", "scene": HOUSE_EYWAN, "pos": Vector3(-7.6, PrologueController.slope_y(-21.5) + 0.5, -21.5), "rot": -86.0, "sc": Vector3(0.95, 1.02, 0.95), "blk": Vector3(6.0, 4.4, 4.8)},
-		{"scene": HOUSE_TOWER, "pos": Vector3(7.2, PrologueController.slope_y(-19.5) + 0.5, -19.5), "rot": 98.0, "sc": Vector3(1.04, 1.08, 1.04), "blk": Vector3(4.4, 5.6, 4.2)},
-		{"scene": HOUSE_HUT, "pos": Vector3(-6.8, PrologueController.slope_y(-29.5) + 0.4, -29.5), "rot": -78.0, "sc": Vector3(1.0, 1.0, 1.0), "blk": Vector3(4.6, 3.0, 3.6)},
+		{"key": "alley_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-7.0, PrologueController.slope_y(-3.8) + 0.4, -3.8), "rot": -82.0, "sc": Vector3(1.0, 1.0, 1.0)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(7.6, PrologueController.slope_y(-2.8) + 0.5, -2.8), "rot": 94.0, "sc": Vector3(0.98, 1.0, 0.98)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(-7.8, PrologueController.slope_y(-12.5) + 0.6, -12.5), "rot": -94.0, "sc": Vector3(1.02, 1.05, 1.0)},
+		{"key": "mid_hut", "scene": HOUSE_HUT_BURNED, "pos": Vector3(6.8, PrologueController.slope_y(-11.0) + 0.4, -11.0), "rot": 82.0, "sc": Vector3(1.08, 1.05, 1.0)},
+		{"key": "upper_eywan", "scene": HOUSE_EYWAN, "pos": Vector3(-7.6, PrologueController.slope_y(-21.5) + 0.5, -21.5), "rot": -86.0, "sc": Vector3(0.95, 1.02, 0.95)},
+		{"scene": HOUSE_TOWER, "pos": Vector3(7.2, PrologueController.slope_y(-19.5) + 0.5, -19.5), "rot": 98.0, "sc": Vector3(1.04, 1.08, 1.04)},
+		{"scene": HOUSE_HUT, "pos": Vector3(-6.8, PrologueController.slope_y(-29.5) + 0.4, -29.5), "rot": -78.0, "sc": Vector3(1.0, 1.0, 1.0)},
 
-		{"scene": HOUSE_EYWAN, "pos": Vector3(-13.8, PrologueController.slope_y(-1.0) + 3.6, -1.0), "rot": -85.0, "sc": Vector3(1.0, 1.05, 1.0), "blk": Vector3.ZERO},
-		{"key": "hill_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-14.2, PrologueController.slope_y(-10.0) + 4.0, -10.0), "rot": -92.0, "sc": Vector3(1.05, 1.1, 1.05), "blk": Vector3.ZERO},
-		{"scene": HOUSE_HUT, "pos": Vector3(-13.5, PrologueController.slope_y(-18.5) + 3.8, -18.5), "rot": -80.0, "sc": Vector3(1.1, 1.05, 1.1), "blk": Vector3.ZERO},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(14.0, PrologueController.slope_y(-7.5) + 3.7, -7.5), "rot": 96.0, "sc": Vector3(1.05, 1.05, 1.05), "blk": Vector3.ZERO},
-		{"scene": HOUSE_EYWAN, "pos": Vector3(14.5, PrologueController.slope_y(-17.0) + 4.1, -17.0), "rot": 88.0, "sc": Vector3(1.0, 1.0, 1.0), "blk": Vector3.ZERO},
-		{"scene": HOUSE_TOWER, "pos": Vector3(-20.5, PrologueController.slope_y(-13.0) + 7.2, -13.0), "rot": -84.0, "sc": Vector3(1.1, 1.15, 1.1), "blk": Vector3.ZERO},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(20.5, PrologueController.slope_y(-12.5) + 7.0, -12.5), "rot": 92.0, "sc": Vector3(1.08, 1.1, 1.08), "blk": Vector3.ZERO},
+		{"scene": HOUSE_EYWAN, "pos": Vector3(-13.8, PrologueController.slope_y(-1.0) + 3.6, -1.0), "rot": -85.0, "sc": Vector3(1.0, 1.05, 1.0)},
+		{"key": "hill_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-14.2, PrologueController.slope_y(-10.0) + 4.0, -10.0), "rot": -92.0, "sc": Vector3(1.05, 1.1, 1.05)},
+		{"scene": HOUSE_HUT, "pos": Vector3(-13.5, PrologueController.slope_y(-18.5) + 3.8, -18.5), "rot": -80.0, "sc": Vector3(1.1, 1.05, 1.1)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(14.0, PrologueController.slope_y(-7.5) + 3.7, -7.5), "rot": 96.0, "sc": Vector3(1.05, 1.05, 1.05)},
+		{"scene": HOUSE_EYWAN, "pos": Vector3(14.5, PrologueController.slope_y(-17.0) + 4.1, -17.0), "rot": 88.0, "sc": Vector3(1.0, 1.0, 1.0)},
+		{"scene": HOUSE_TOWER, "pos": Vector3(-20.5, PrologueController.slope_y(-13.0) + 7.2, -13.0), "rot": -84.0, "sc": Vector3(1.1, 1.15, 1.1)},
+		{"scene": HOUSE_TERRACE, "pos": Vector3(20.5, PrologueController.slope_y(-12.5) + 7.0, -12.5), "rot": 92.0, "sc": Vector3(1.08, 1.1, 1.08)},
 	]
 	for hp in house_placements:
-		var inst: Node3D = ctrl._place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"], hp["blk"])
+		var inst: Node3D = ctrl._place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"])
 		if hp.has("key"):
 			ctrl._burning_houses[String(hp["key"])] = inst
 		var hpos: Vector3 = hp["pos"] as Vector3
@@ -321,8 +321,8 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 		ctrl._place_prop(WALL_SCENE, Vector3(4.5, PrologueController.slope_y(z_wall + 1.4), z_wall + 1.4), 90.0)
 
 	# --- Beat 3: Overturned Cart Bottleneck (z = -27) ---
-	ctrl._place_prop(CART_SCENE, Vector3(-1.35, PrologueController.slope_y(-27.0), -27.0), 28.0, Vector3.ONE, Vector3(2.2, 1.6, 2.8))
-	ctrl._place_prop(TANUR_SCENE, Vector3(3.4, PrologueController.slope_y(-29.5), -29.5), 40.0, Vector3.ONE, Vector3(1.2, 1.0, 1.2))
+	ctrl._place_prop(CART_SCENE, Vector3(-1.35, PrologueController.slope_y(-27.0), -27.0), 28.0, Vector3.ONE)
+	ctrl._place_prop(TANUR_SCENE, Vector3(3.4, PrologueController.slope_y(-29.5), -29.5), 40.0, Vector3.ONE)
 
 	# --- Beat 4 & 5: Searchlight Ridge & Long Rocky Limestone Mountain Passage (z = -37 to -92) ---
 	# Tier 1: continuous flanking angular limestone walls forming a genuine mountain defile
@@ -432,7 +432,7 @@ static func _build_village_details(ctrl: PrologueController) -> void:
 	ctrl._place_prop(HANGING_KELIM_SCENE, Vector3(-5.55, PrologueController.slope_y(-12.5) + 1.50, -11.75), 86.0, Vector3(1.0, 1.0, 1.0))
 
 	# 3. Arched carved limestone village spring (kanî) with copper jugs & spîndar poplars
-	ctrl._place_prop(STONE_KANI_SCENE, Vector3(4.35, PrologueController.slope_y(0.25), 0.25), -84.0, Vector3(1.0, 1.0, 1.0), Vector3(1.4, 1.6, 1.8))
+	ctrl._place_prop(STONE_KANI_SCENE, Vector3(4.35, PrologueController.slope_y(0.25), 0.25), -84.0, Vector3(1.0, 1.0, 1.0))
 	ctrl._place_prop(KUZE_JUGS_SCENE, Vector3(3.65, PrologueController.slope_y(1.15), 1.15), 40.0, Vector3(0.95, 0.95, 0.95))
 	ctrl._place_prop(CIRA_LAMP_SCENE, Vector3(3.95, PrologueController.slope_y(0.25) + 0.50, 0.25), -40.0, Vector3(1.05, 1.05, 1.05))
 	var village_trees: Array[Dictionary] = [

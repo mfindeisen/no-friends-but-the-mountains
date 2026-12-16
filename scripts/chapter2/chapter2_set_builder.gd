@@ -529,6 +529,7 @@ static func _build_sikeft_cave_sanctuary(ctrl: Chapter2Controller) -> void:
 	ctrl._cave_fire.visible = false
 	ctrl._cave_fire.set_process(false)
 	ctrl.env_root.add_child(ctrl._cave_fire)
+	ctrl._shader_warmup_nodes.append_array([ctrl._cave_warm_light, ctrl._cave_fire])
 
 
 ## Places a small stray herd of Kurdish mountain goats (bizin) grazing quietly along the

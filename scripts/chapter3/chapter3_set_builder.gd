@@ -155,15 +155,15 @@ static func _build_pass_landmarks(ctrl: Chapter3Controller) -> void:
 
 	# Starting pass cover boulders (flanking the path, never blocking the camera from +Z)
 	var s0_y: float = Chapter3Controller.pass_y(6.2)
-	ctrl._place_prop(ROCK_SCENE, Vector3(3.1, s0_y - 0.15, 6.0), -22.0, Vector3(0.95, 0.72, 0.90), Vector3(1.8, 1.6, 1.5))
-	ctrl._place_prop(ROCK_SCENE, Vector3(-3.1, s0_y - 0.15, 5.8), 28.0, Vector3(0.90, 0.68, 0.85), Vector3(1.7, 1.5, 1.4))
+	ctrl._place_prop(ROCK_SCENE, Vector3(3.1, s0_y - 0.15, 6.0), -22.0, Vector3(0.95, 0.72, 0.90))
+	ctrl._place_prop(ROCK_SCENE, Vector3(-3.1, s0_y - 0.15, 5.8), 28.0, Vector3(0.90, 0.68, 0.85))
 
 	# Shelter 1 (z = -16.0): limestone cover boulders on the north-right flank (camera-clear from +Z)
 	var s1_z: float = Chapter3Controller.SHELTER1_Z
 	var s1_cx: float = Chapter3Controller.pass_center_x(s1_z)
 	var s1_y: float = Chapter3Controller.pass_y(s1_z)
-	ctrl._place_prop(ROCK_SCENE, Vector3(s1_cx + 3.2, s1_y - 0.15, s1_z - 1.5), -28.0, Vector3(1.15, 0.92, 1.05), Vector3(2.1, 1.9, 1.8))
-	ctrl._place_prop(ROCK_SCENE, Vector3(s1_cx + 1.5, s1_y - 0.22, s1_z - 2.1), 16.0, Vector3(0.92, 0.62, 0.78), Vector3(1.7, 1.4, 1.4))
+	ctrl._place_prop(ROCK_SCENE, Vector3(s1_cx + 3.2, s1_y - 0.15, s1_z - 1.5), -28.0, Vector3(1.15, 0.92, 1.05))
+	ctrl._place_prop(ROCK_SCENE, Vector3(s1_cx + 1.5, s1_y - 0.22, s1_z - 2.1), 16.0, Vector3(0.92, 0.62, 0.78))
 	var oak1: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, Vector3(s1_cx - 4.2, s1_y - 0.1, s1_z - 1.5), 24.0, Vector3(1.0, 1.0, 1.0))
 	ctrl._sway_nodes.append(oak1)
 
@@ -171,8 +171,8 @@ static func _build_pass_landmarks(ctrl: Chapter3Controller) -> void:
 	var s2_z: float = Chapter3Controller.SHELTER2_Z
 	var s2_cx: float = Chapter3Controller.pass_center_x(s2_z)
 	var s2_y: float = Chapter3Controller.pass_y(s2_z)
-	ctrl._place_prop(ROCK_SCENE, Vector3(s2_cx - 3.2, s2_y - 0.15, s2_z - 1.5), 34.0, Vector3(1.15, 0.96, 1.05), Vector3(2.1, 1.9, 1.8))
-	ctrl._place_prop(ROCK_SCENE, Vector3(s2_cx - 1.5, s2_y - 0.22, s2_z - 2.1), -18.0, Vector3(0.92, 0.64, 0.78), Vector3(1.7, 1.4, 1.4))
+	ctrl._place_prop(ROCK_SCENE, Vector3(s2_cx - 3.2, s2_y - 0.15, s2_z - 1.5), 34.0, Vector3(1.15, 0.96, 1.05))
+	ctrl._place_prop(ROCK_SCENE, Vector3(s2_cx - 1.5, s2_y - 0.22, s2_z - 2.1), -18.0, Vector3(0.92, 0.64, 0.78))
 	var oak2: Node3D = ctrl._place_prop(OAK_SCENE, Vector3(s2_cx + 4.3, s2_y - 0.2, s2_z - 1.2), -55.0, Vector3(0.95, 0.95, 0.95))
 	ctrl._sway_nodes.append(oak2)
 
@@ -180,7 +180,7 @@ static func _build_pass_landmarks(ctrl: Chapter3Controller) -> void:
 	var sc_pos: Vector3 = Chapter3Controller.scarf_world_pos()
 	var bush: Node3D = ctrl._place_prop(PISTACHIO_SCENE, sc_pos + Vector3(-0.25, -0.05, -0.15), 32.0, Vector3(0.85, 0.85, 0.85))
 	ctrl._sway_nodes.append(bush)
-	ctrl._place_prop(ROCK_SCENE, sc_pos + Vector3(-0.75, -0.20, 0.35), 18.0, Vector3(0.65, 0.45, 0.60), Vector3(1.1, 0.9, 1.0))
+	ctrl._place_prop(ROCK_SCENE, sc_pos + Vector3(-0.75, -0.20, 0.35), 18.0, Vector3(0.65, 0.45, 0.60))
 	ctrl._scarf_node = _build_red_scarf_prop(ctrl, sc_pos + Vector3(0.05, 0.72, 0.05))
 
 	# Sparse windswept flora & angular limestone cairns marking the Derbend saddle
@@ -206,7 +206,7 @@ static func _build_pass_landmarks(ctrl: Chapter3Controller) -> void:
 	var crest_cx: float = Chapter3Controller.pass_center_x(crest_z)
 	var crest_y: float = Chapter3Controller.pass_y(crest_z)
 	for side in [-1.0, 1.0]:
-		ctrl._place_prop(ROCK_SCENE, Vector3(crest_cx + side * 3.8, crest_y - 0.15, crest_z - 1.2), side * 42.0, Vector3(1.1, 0.95, 1.0), Vector3(1.8, 1.6, 1.6))
+		ctrl._place_prop(ROCK_SCENE, Vector3(crest_cx + side * 3.8, crest_y - 0.15, crest_z - 1.2), side * 42.0, Vector3(1.1, 0.95, 1.0))
 
 
 ## Scatters small, reflective rain puddles with animated raindrop ripples in shallow
