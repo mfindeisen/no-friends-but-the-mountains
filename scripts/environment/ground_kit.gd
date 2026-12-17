@@ -187,7 +187,9 @@ static func build_terrain(
 	body.add_child(col_shape)
 	ground_inst.add_child(body)
 
-	return Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
+	var grid := Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
+	ground_inst.set_meta(VoxelWorld.HEIGHTFIELD_META, grid)
+	return grid
 
 
 ## Pixel terrain material (assets/shaders/pixel_terrain.gdshader).

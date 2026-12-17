@@ -24,6 +24,9 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_pixel_style"):
 		GameState.cycle_pixel_style()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_voxel_world"):
+		GameState.cycle_voxel_world()
+		get_viewport().set_input_as_handled()
 
 
 func _apply_mode(mode: int) -> void:

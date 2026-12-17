@@ -68,6 +68,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 8)
 [node name="CameraRig" type="Node3D" parent="."]
 script = ExtResource("3_cam")
 target_path = NodePath("../Avin")
+follow_offset = Vector3(11.05, 13.65, 14.95)
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig"]
 fov = 38.0

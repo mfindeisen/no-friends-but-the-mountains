@@ -24,6 +24,24 @@ const HULL_COLLIDER_SCENES: PackedStringArray = [
 	"res://assets/models/kurdish_house_terrace.glb",
 ]
 
+## Sun/moon shadows (see tools/perf_probe.gd: shadow passes were most of the draw calls).
+## Two cascades over this distance from the camera cover everything the follow camera
+## frames; farther shadows are lost in the pixel look anyway.
+const SUN_SHADOW_MAX_DISTANCE: float = 60.0
+## Set meshes smaller than this (longest side of their world box, metres) cast no shadow:
+## at the art resolution their shadow is a pixel or two, but each one costs a draw call
+## per cascade. Characters (group "characters", the player) always keep theirs.
+const SMALL_CASTER_SIZE: float = 1.0
+
+## Omni/spot lights fade out between these distances from the camera and are skipped
+## beyond: the follow camera frames about 25 m around Avîn from ~18 m away, so farther
+## lights only light ground off screen (their flames and glow meshes stay visible).
+const LIGHT_FADE_BEGIN: float = 40.0
+const LIGHT_FADE_LENGTH: float = 12.0
+## Light shadows (each omni shadow renders six cube faces) only this close to the camera
+## (Forward+ / Mobile; the browser build has none, see _tune_light).
+const LIGHT_SHADOW_FADE: float = 30.0
+
 ## Convex hull points per Mesh, shared across chapters (prop meshes are cached resources).
 static var _hull_cache: Dictionary = {}
 
@@ -48,16 +66,25 @@ var _shader_warmup_nodes: Array[Node3D] = []
 
 
 func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_tune_light):
+		get_tree().node_added.disconnect(_tune_light)
 	WorldStyle.clear_cache()
+	VoxelWorld.clear_cache()
 
 
 ## Runs the chapter's build steps synchronously (direct launch / tests) or across frames
 ## while SceneFader displays the chapter title card and loading bar.
 func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
+	steps.append(func() -> void:
+		if GameState.voxel_world_mode > 0:
+			VoxelWorld.apply(self, GameState.get_voxel_size()))
+	if not GameState.voxel_world_changed.is_connected(_on_voxel_world_changed):
+		GameState.voxel_world_changed.connect(_on_voxel_world_changed)
 	if not SceneFader.is_loading_chapter():
 		for step in steps:
 			step.call()
 		on_complete.call(false)
+		_tune_shadows()
 		_bake_nav_grid()
 		return
 	set_process(false)
@@ -77,6 +104,7 @@ func _run_chapter_setup_async(steps: Array[Callable], on_complete: Callable) -> 
 	if not is_inside_tree():
 		return
 	on_complete.call(true)
+	_tune_shadows()
 	await _warm_up_hidden_nodes()
 	if not is_inside_tree():
 		return
@@ -86,6 +114,57 @@ func _run_chapter_setup_async(steps: Array[Callable], on_complete: Callable) -> 
 		avin.set_physics_process(true)
 	set_process(true)
 	SceneFader.notify_chapter_ready(chapter_transition)
+
+
+func _tune_shadows() -> void:
+	for n in find_children("*", "DirectionalLight3D", true, false):
+		var dl := n as DirectionalLight3D
+		dl.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		dl.directional_shadow_max_distance = SUN_SHADOW_MAX_DISTANCE
+	_drop_small_casters(self)
+	for n in find_children("*", "Light3D", true, false):
+		_tune_light(n)
+	# Lights built later (a fire rekindled mid-scene, carried lanterns) get the same.
+	if not get_tree().node_added.is_connected(_tune_light):
+		get_tree().node_added.connect(_tune_light)
+
+
+func _tune_light(node: Node) -> void:
+	if not (node is OmniLight3D or node is SpotLight3D):
+		return
+	if not is_ancestor_of(node) or node.get_viewport() != get_viewport():
+		return
+	var l := node as Light3D
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = LIGHT_FADE_BEGIN
+	l.distance_fade_length = LIGHT_FADE_LENGTH
+	l.distance_fade_shadow = LIGHT_SHADOW_FADE
+	# Browser build (Compatibility renderer): omni/spot shadows were ~13 ms of a ~60 ms
+	# Prologue frame (tools/perf_probe.gd --ablate) for shadows barely visible in the
+	# pixel look, so lights there go without, as the searchlight already does.
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		l.shadow_enabled = false
+
+
+func _drop_small_casters(node: Node) -> void:
+	if node is CharacterBody3D or node.is_in_group("characters") or node is SubViewport:
+		return
+	if node is GeometryInstance3D and not (node is MultiMeshInstance3D):
+		var gi := node as GeometryInstance3D
+		if gi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			var box: AABB = gi.global_transform * gi.get_aabb()
+			if box.size[box.get_longest_axis_index()] < SMALL_CASTER_SIZE:
+				gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in node.get_children():
+		_drop_small_casters(c)
+
+
+## Live switch of the voxel test look (Settings "World" or [V]).
+func _on_voxel_world_changed(mode: int) -> void:
+	if mode == 0:
+		VoxelWorld.revert(self)
+	else:
+		VoxelWorld.apply(self, GameState.get_voxel_size())
 
 
 ## Bakes the click-to-move grid over the playable area in small slices per physics frame

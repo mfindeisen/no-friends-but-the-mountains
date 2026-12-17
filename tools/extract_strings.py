@@ -23,13 +23,13 @@ LOCALES = ["de", "ckb", "ku"]
 # Single-word UI strings that the "has a space" heuristic misses.
 EXTRA = [
     "Gentle", "Fast", "Normal", "Fullscreen", "Windowed", "Prologue", "Language",
-    "Afterwards", "Keepsakes", "Carried", "Loading",
+    "Afterwards", "Keepsakes", "Carried", "Loading", "Smooth",
 ]
 
 # Scene placeholders that code always overwrites before they are shown.
 IGNORE = {
     "I  Carried  0", "Visual Style:  Cozy Pixel", "Display:  Windowed",
-    "Dialogue Speed:  Normal", "E   Examine",
+    "Dialogue Speed:  Normal", "World:  Smooth", "E   Examine",
     "Language  ‹ English ›", "Kurdî (Kurmancî)",
 }
 
