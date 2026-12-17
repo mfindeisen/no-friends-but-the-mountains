@@ -5,8 +5,6 @@ class_name Chapter3SetBuilder
 ## exposed double-sided drop-offs, three natural rock shelters, angular limestone cairns,
 ## Nesrîn's red scarf caught on a thorn bush, and distant valley smoke plumes.
 
-const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
-const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
 const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
@@ -291,19 +289,40 @@ static func _build_red_scarf_prop(ctrl: Chapter3Controller, pos: Vector3) -> Nod
 
 
 static func _build_backdrop_mountains(ctrl: Chapter3Controller) -> void:
-	# Note: zagros_mountain_peak.glb spans X [-33, +33], Z [-19, +19];
-	# zagros_cliff_wall.glb spans X [-18, +18], Z [-10.4, +9.6].
-	# Keep every backdrop piece far outside the pass corridor (x in [-12, +12], z in [-65, +14]).
-	var peaks: Array[Dictionary] = [
-		{"scene": MTN_PEAK,   "pos": Vector3(-108.0, -20.0, -45.0), "rot": 18.0,  "sc": Vector3(2.0, 2.0, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(110.0, -22.0, -38.0),  "rot": -22.0, "sc": Vector3(2.0, 2.1, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-62.0, -14.0, -142.0), "rot": 12.0,  "sc": Vector3(2.4, 2.2, 1.9)},
-		{"scene": MTN_PEAK,   "pos": Vector3(68.0, -16.0, -148.0),  "rot": -15.0, "sc": Vector3(2.4, 2.3, 1.9)},
-		{"scene": CLIFF_WALL, "pos": Vector3(-44.0, -24.0, -18.0),  "rot": 84.0,  "sc": Vector3(1.8, 1.7, 1.5)},
-		{"scene": CLIFF_WALL, "pos": Vector3(46.0, -24.0, -24.0),   "rot": -84.0, "sc": Vector3(1.8, 1.7, 1.5)},
-	]
-	for p in peaks:
-		ctrl._place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
+	# The pass is a high saddle: continuous ranges (MountainRange) stand across the deep
+	# valleys on either side and close the view north toward the border. Each foot line
+	# runs with the valley on its left, far outside the corridor (x in [-12, +12]).
+	var mat: ShaderMaterial = MountainRange.default_material()
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(-70.0, -34.0, -190.0), Vector3(-82.0, -34.0, -80.0), Vector3(-78.0, -34.0, 20.0),
+		Vector3(-60.0, -34.0, 120.0),
+	]), {
+		"seed": 3301, "material": mat, "ground_color": Color("#9C9488"), "name": "WestRange", "shadows": false, "step": 3.0,
+		"talus": Vector2(16.0, 8.0),
+		"bands": [Vector3(18.0, 12.0, 6.0), Vector3(30.0, 16.0, 8.0), Vector3(20.0, 0.0, 0.0)],
+		"crest": Vector2(26.0, 14.0), "taper": Vector2(30.0, 40.0), "valley_floor": Vector2(58.0, 12.0),
+		"block": 1.4, "fold": 10.0, "scatter_scale": 1.3,
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(60.0, -34.0, 120.0), Vector3(80.0, -34.0, 20.0), Vector3(84.0, -34.0, -80.0),
+		Vector3(72.0, -34.0, -190.0),
+	]), {
+		"seed": 3302, "material": mat, "ground_color": Color("#9C9488"), "name": "EastRange", "shadows": false, "step": 3.0,
+		"talus": Vector2(16.0, 8.0),
+		"bands": [Vector3(16.0, 12.0, 6.0), Vector3(28.0, 16.0, 8.0), Vector3(22.0, 0.0, 0.0)],
+		"crest": Vector2(26.0, 14.0), "taper": Vector2(40.0, 30.0), "valley_floor": Vector2(58.0, 12.0),
+		"block": 1.4, "fold": 10.0, "scatter_scale": 1.3,
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(240.0, -40.0, -280.0), Vector3(100.0, -40.0, -250.0), Vector3(-20.0, -40.0, -245.0),
+		Vector3(-200.0, -40.0, -275.0),
+	]), {
+		"seed": 3303, "material": mat, "ground_color": Color("#9C9488"), "name": "FarNorthRange", "shadows": false, "step": 6.0,
+		"talus": Vector2(30.0, 12.0),
+		"bands": [Vector3(30.0, 24.0, 12.0), Vector3(46.0, 26.0, 14.0), Vector3(30.0, 0.0, 0.0)],
+		"crest": Vector2(40.0, 24.0), "taper": 0.0, "valley_floor": Vector2(140.0, 0.0),
+		"block": 2.6, "fold": 20.0, "scatter_scale": 2.4,
+	}))
 
 
 static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
