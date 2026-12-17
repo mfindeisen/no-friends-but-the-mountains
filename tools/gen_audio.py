@@ -4,7 +4,7 @@
 Deterministic (fixed seeds), so the files can be rebuilt at any time:
 
     python tools/gen_audio.py                 # everything
-    python tools/gen_audio.py foley steps     # only the named parts (steps, foley, music,
+    python tools/gen_audio.py foley steps     # only the named parts (steps, foley, flare,
                                               # ambience)
 
 Writes:
@@ -16,6 +16,7 @@ Writes:
   assets/audio/sfx/step_gravel_N.wav      Steps on limestone scree (ridge, trail, cave).
   assets/audio/sfx/foley_<kind>.wav       Things in Avîn's hands: cloth, herb, wood, water,
                                           beads, glass, fire (AudioManager.play_foley).
+  assets/audio/sfx/flare_thump.wav        A distant illumination flare launch (Prologue).
   assets/audio/amb_<layer>.ogg            Ambience loops (wind, wind_soft, fire, river,
                                           rotor) until there are field recordings.
 
@@ -257,6 +258,35 @@ def make_foley():
         data = fn(np.random.default_rng(seed))
         data = data / max(np.abs(data).max(), 1e-9) * 0.7
         write_wav(SFX / f"foley_{name}.wav", data, STEP_SR)
+
+
+def flare_thump(rng):
+    """An illumination flare fired far down the valley: a dull mortar thump, two softer
+    echoes off the limestone walls, and a faint airy hiss of the round climbing."""
+    n = int(STEP_SR * 2.6)
+    t = np.arange(n) / STEP_SR
+    out = np.zeros(n)
+    # The launch: a low pitch-dropping thud with a muffled noise body.
+    dt = t
+    freq = 46.0 * (1.0 + 0.9 * np.exp(-dt / 0.05))
+    tone = np.sin(2 * np.pi * np.cumsum(freq) / STEP_SR)
+    body = coloured_noise(rng, n, hi=260)
+    out += (0.7 * tone + 0.5 * body) * _env(t, 0.006, 0.22)
+    # Valley echoes: later, softer, darker.
+    for delay, gain in ((0.48, 0.32), (1.05, 0.14)):
+        k = int(delay * STEP_SR)
+        echo = lowpass(out[: n - k], 160)
+        out[k:] += echo * gain
+    # The round climbing away: a thin hiss swelling and fading.
+    hiss_env = np.clip((t - 0.12) / 0.4, 0.0, 1.0) * np.exp(-np.clip(t - 0.52, 0.0, None) / 0.45)
+    out += coloured_noise(rng, n, 900, 2600) * hiss_env * 0.05
+    return _fade(lowpass(out, 3200), 60)
+
+
+def make_flare():
+    data = flare_thump(np.random.default_rng(61))
+    data = data / max(np.abs(data).max(), 1e-9) * 0.8
+    write_wav(SFX / "flare_thump.wav", data, STEP_SR)
 
 
 def make_ui_chime():
@@ -653,8 +683,8 @@ def make_ambience():
 
 if __name__ == "__main__":
     import sys
-    # Optional: name the parts to rebuild (steps, foley, ui, music, ambience); default is all.
-    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "music", "ambience"}
+    # Optional: name the parts to rebuild (steps, foley, ui, flare, music, ambience); default is all.
+    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "flare", "music", "ambience"}
     if "steps" in parts:
         make_footsteps()
         print("wrote", (SFX / "step_*.wav").relative_to(ROOT))
@@ -664,6 +694,9 @@ if __name__ == "__main__":
     if "ui" in parts:
         make_ui_chime()
         print("wrote", (SFX / "ui_chime.wav").relative_to(ROOT))
+    if "flare" in parts:
+        make_flare()
+        print("wrote", (SFX / "flare_thump.wav").relative_to(ROOT))
     if "music" in parts:
         make_music()
     if "ambience" in parts:

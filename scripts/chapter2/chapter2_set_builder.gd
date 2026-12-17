@@ -8,8 +8,6 @@ const CAVE_SCENE: PackedScene = preload("res://assets/models/zagros_sikeft_cave.
 const HEARTH_SCENE: PackedScene = preload("res://assets/models/cave_hearth_blankets.glb")
 const WINDBREAK_SCENE: PackedScene = preload("res://assets/models/sikeft_shepherd_windbreak.glb")
 const CUTAWAY_SHADER: Shader = preload("res://assets/shaders/occlusion_cutaway.gdshader")
-const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
-const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
 const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
@@ -283,16 +281,50 @@ static func _build_goat_trail_environment(ctrl: Chapter2Controller) -> void:
 	# Crumbling old shepherd stone windbreak near the searchlight crouch ledge
 	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(Chapter2Controller.trail_center_x(-29.5) - 2.6, Chapter2Controller.trail_y(-29.5), -29.5), 22.0, Vector3(1.05, 1.05, 1.05))
 
-	# Layered Zagros limestone cliff escarpments & broad folded ridges in the twilight mist
-	var peaks: Array[Dictionary] = [
-		{"scene": CLIFF_WALL, "pos": Vector3(-24.0, 3.0, -18.0),  "rot": 82.0,  "sc": Vector3(1.9, 1.8, 1.5)},
-		{"scene": CLIFF_WALL, "pos": Vector3(-22.0, 7.0, -48.0),  "rot": 78.0,  "sc": Vector3(2.0, 2.0, 1.6)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-20.0, 6.0, -100.0), "rot": 14.0,  "sc": Vector3(2.6, 2.2, 2.0)},
-		{"scene": MTN_PEAK,   "pos": Vector3(28.0, 3.0, -108.0),  "rot": -18.0, "sc": Vector3(2.8, 2.4, 2.1)},
-		{"scene": CLIFF_WALL, "pos": Vector3(48.0, -14.0, -24.0), "rot": -88.0, "sc": Vector3(2.4, 2.0, 1.7)},
-	]
-	for p in peaks:
-		ctrl._place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
+	# Continuous valley walls (MountainRange): the high western flank the trail climbs
+	# along, wrapping round above the cave, and the far side of the eastern gorge.
+	# Each foot line runs with the valley on its left.
+	var foot_y := func(x: float, z: float) -> float:
+		return ctrl._ground.height(x, z) - 0.4
+	var mat: ShaderMaterial = MountainRange.default_material()
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(150.0, -30.0, -116.0), Vector3(80.0, -24.0, -102.0), Vector3(24.0, 0.0, -92.0), Vector3(-14.0, 0.0, -88.0),
+		Vector3(-60.0, 0.0, -86.0),
+	]), {
+		"seed": 3204, "foot_y": foot_y, "material": mat, "ground_color": Color("#978B7B"), "name": "NorthMassif",
+		"talus": Vector2(10.0, 6.0),
+		"bands": [Vector3(16.0, 8.0, 4.0), Vector3(26.0, 12.0, 6.0), Vector3(16.0, 0.0, 0.0)],
+		"crest": Vector2(20.0, 10.0), "taper": Vector2(30.0, 6.0),
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(-26.0, 0.0, -120.0), Vector3(-26.0, 0.0, -62.0), Vector3(-26.0, 0.0, -24.0),
+		Vector3(-25.0, 0.0, 16.0), Vector3(-24.0, 0.0, 60.0),
+	]), {
+		"seed": 3201, "foot_y": foot_y, "material": mat, "ground_color": Color("#978B7B"), "name": "WestValleyWall",
+		"talus": Vector2(10.0, 6.0),
+		"bands": [Vector3(16.0, 8.0, 4.0), Vector3(24.0, 12.0, 6.0), Vector3(16.0, 0.0, 0.0)],
+		"crest": Vector2(20.0, 10.0), "taper": Vector2(6.0, 30.0),
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(96.0, -40.0, 80.0), Vector3(88.0, -40.0, -20.0), Vector3(80.0, -40.0, -120.0),
+		Vector3(40.0, -40.0, -190.0),
+	]), {
+		"seed": 3202, "material": mat, "ground_color": Color("#978B7B"), "name": "FarEastRange", "shadows": false, "step": 4.0,
+		"talus": Vector2(20.0, 8.0),
+		"bands": [Vector3(20.0, 14.0, 8.0), Vector3(34.0, 18.0, 10.0), Vector3(24.0, 0.0, 0.0)],
+		"crest": Vector2(30.0, 14.0), "taper": Vector2(10.0, 50.0), "valley_floor": Vector2(72.0, 18.0),
+		"block": 1.8, "fold": 12.0, "scatter_scale": 1.6,
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(260.0, -20.0, -250.0), Vector3(120.0, -20.0, -225.0), Vector3(0.0, -20.0, -215.0),
+		Vector3(-140.0, -20.0, -240.0),
+	]), {
+		"seed": 3203, "material": mat, "ground_color": Color("#978B7B"), "name": "FarNorthRange", "shadows": false, "step": 6.0,
+		"talus": Vector2(30.0, 12.0),
+		"bands": [Vector3(30.0, 24.0, 12.0), Vector3(46.0, 26.0, 14.0), Vector3(30.0, 0.0, 0.0)],
+		"crest": Vector2(40.0, 24.0), "taper": 0.0, "valley_floor": Vector2(140.0, -10.0),
+		"block": 2.6, "fold": 20.0, "scatter_scale": 2.4,
+	}))
 
 	# Drifting cold dusk mist wisps floating up out of the eastern gorge
 	var mist := GPUParticles3D.new()

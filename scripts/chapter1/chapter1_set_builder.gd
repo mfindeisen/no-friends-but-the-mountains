@@ -13,8 +13,6 @@ const KELIM_SCENE: PackedScene = preload("res://assets/models/kelim_rolled.glb")
 const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
 const WALL_SCENE: PackedScene = preload("res://assets/models/dry_stone_wall.glb")
-const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
-const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 const TUFT_SCENE: PackedScene = preload("res://assets/models/cozy_foliage_tuft.glb")
 const FLOWER_SCENE: PackedScene = preload("res://assets/models/mountain_flowers.glb")
 const STEPPING_STONES_SCENE: PackedScene = preload("res://assets/models/river_stepping_stones.glb")
@@ -628,16 +626,48 @@ static func _build_mountain_river(ctrl: Chapter1Controller) -> void:
 
 
 static func _build_zagros_mountains(ctrl: Chapter1Controller) -> void:
-	var formations: Array[Dictionary] = [
-		{"scene": CLIFF_WALL, "pos": Vector3(-36.0, 1.5, -14.0),  "rot": 84.0,   "sc": Vector3(1.9, 1.7, 1.5)},
-		{"scene": CLIFF_WALL, "pos": Vector3(-34.0, 0.0, 14.0),   "rot": 92.0,   "sc": Vector3(1.7, 1.5, 1.4)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-22.0, 1.5, -72.0),  "rot": 12.0,   "sc": Vector3(2.2, 2.0, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(26.0, -1.0, -82.0),  "rot": -14.0,  "sc": Vector3(2.4, 2.1, 1.9)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-64.0, 3.0, -56.0),  "rot": 38.0,   "sc": Vector3(2.1, 1.9, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-4.0, 3.0, -144.0),  "rot": -6.0,   "sc": Vector3(3.2, 2.6, 2.4)},
-		{"scene": MTN_PEAK,   "pos": Vector3(78.0, -6.0, -124.0), "rot": -24.0,  "sc": Vector3(2.9, 2.4, 2.2)},
-		{"scene": CLIFF_WALL, "pos": Vector3(64.0, -15.0, -24.0), "rot": -88.0,  "sc": Vector3(2.3, 1.9, 1.7)},
-		{"scene": CLIFF_WALL, "pos": Vector3(68.0, -17.0, 12.0),  "rot": -94.0,  "sc": Vector3(2.2, 1.8, 1.6)},
-	]
-	for fm in formations:
-		ctrl._place_prop(fm["scene"], fm["pos"], fm["rot"], fm["sc"])
+	# The same valley walls the Prologue shows around this plateau (MountainRange), in
+	# Chapter I's coordinates: the western wall wrapping round behind the ridge as the
+	# northern massif, the far side of the open eastern valley, and distant ranges north.
+	# Each foot line runs with the valley on its left.
+	var foot_y := func(x: float, z: float) -> float:
+		return ctrl._ground.height(x, z) - 0.4
+	var mat: ShaderMaterial = MountainRange.default_material()
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(84.0, 0.0, -54.0), Vector3(34.0, 0.0, -44.0), Vector3(-4.0, 0.0, -40.0),
+		Vector3(-60.0, 0.0, -36.0),
+	]), {
+		"seed": 3105, "foot_y": foot_y, "material": mat, "ground_color": Color("#A0968A"), "name": "NorthMassif",
+		"talus": Vector2(12.0, 6.0),
+		"bands": [Vector3(16.0, 8.0, 4.0), Vector3(28.0, 14.0, 6.0), Vector3(18.0, 10.0, 6.0), Vector3(14.0, 0.0, 0.0)],
+		"crest": Vector2(22.0, 10.0), "taper": Vector2(30.0, 6.0),
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(-37.0, 0.0, -68.0), Vector3(-37.0, 0.0, -12.0), Vector3(-34.0, 0.0, 20.0),
+		Vector3(-35.0, 0.0, 60.0), Vector3(-30.0, 0.0, 110.0),
+	]), {
+		"seed": 3101, "foot_y": foot_y, "material": mat, "ground_color": Color("#A0968A"), "name": "WestValleyWall",
+		"talus": Vector2(12.0, 6.0),
+		"bands": [Vector3(14.0, 8.0, 4.0), Vector3(26.0, 14.0, 6.0), Vector3(18.0, 10.0, 6.0), Vector3(14.0, 0.0, 0.0)],
+		"crest": Vector2(22.0, 10.0), "taper": Vector2(6.0, 30.0),
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(154.0, -30.0, 156.0), Vector3(144.0, -30.0, 76.0), Vector3(132.0, -30.0, -4.0),
+		Vector3(114.0, -30.0, -84.0), Vector3(64.0, -30.0, -134.0),
+	]), {
+		"seed": 3103, "material": mat, "ground_color": Color("#A0968A"), "name": "FarEastRange", "shadows": false, "step": 4.0,
+		"talus": Vector2(20.0, 8.0),
+		"bands": [Vector3(20.0, 14.0, 8.0), Vector3(34.0, 18.0, 10.0), Vector3(24.0, 0.0, 0.0)],
+		"crest": Vector2(30.0, 14.0), "taper": Vector2(10.0, 50.0), "valley_floor": Vector2(112.0, 16.0),
+		"block": 1.8, "fold": 12.0, "scatter_scale": 1.6,
+	}))
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(304.0, -32.0, -214.0), Vector3(164.0, -32.0, -184.0), Vector3(44.0, -32.0, -174.0),
+		Vector3(-76.0, -32.0, -184.0), Vector3(-196.0, -32.0, -214.0),
+	]), {
+		"seed": 3104, "material": mat, "ground_color": Color("#A0968A"), "name": "FarNorthRange", "shadows": false, "step": 6.0,
+		"talus": Vector2(30.0, 12.0),
+		"bands": [Vector3(30.0, 24.0, 12.0), Vector3(46.0, 26.0, 14.0), Vector3(30.0, 0.0, 0.0)],
+		"crest": Vector2(40.0, 24.0), "taper": 0.0, "valley_floor": Vector2(140.0, 0.0),
+		"block": 2.6, "fold": 20.0, "scatter_scale": 2.4,
+	}))

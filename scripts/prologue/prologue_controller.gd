@@ -4,15 +4,12 @@ class_name PrologueController
 ## Act 0 — Prologue: The Village (1988)
 ## Authentic stepped Hawraman / Zagros mountain village escape corridor using
 ## 4 distinct Kurdish house types, towering Zagros mountain ranges, burning roofs,
-## sweeping searchlight, fleeing villagers, and the Doorstep Choice.
+## illumination flares over the gorge, fleeing villagers, and the Doorstep Choice.
 
 const CUTAWAY_SHADER: Shader = preload("res://assets/shaders/occlusion_cutaway.gdshader")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 const VILLAGER_SCENE: PackedScene = preload("res://scenes/characters/FleeingVillager.tscn")
-const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
-
-## Avîn's pace while she supports Dapîr Gulê (a share of her walking speed).
-const ESCORT_SPEED: float = 0.46
+const FLARE_SCRIPT: Script = preload("res://scripts/prologue/illumination_flare.gd")
 ## Where Mam Rostem's burning roof comes down across the lane once Avîn has passed
 ## (AlleyFireTrigger): from then on the doorstep is out of reach.
 const COLLAPSE_Z: float = -7.4
@@ -22,6 +19,23 @@ const GULE_SIT := Vector2(-4.25, -15.6)
 const GULE_KIDS: Array[Vector2] = [Vector2(-3.95, -14.75), Vector2(-2.55, -16.35)]
 ## Deep inside the rocky mountain passage, the three climb up the spur toward the high plateau ahead.
 const GULE_CREST: Array[Vector2] = [Vector2(0.1, -65.0), Vector2(0.0, -74.0), Vector2(0.2, -84.0), Vector2(-1.4, -95.0)]
+## Where Dapîr's own climb ends (z): just short of the pass exit.
+const GULE_ROUTE_END: float = -73.5
+## The farewell below the crest: Avîn past FAREWELL_Z with Dapîr Gulê within FAREWELL_RANGE.
+const FAREWELL_Z: float = -62.5
+const FAREWELL_RANGE: float = 4.0
+## At the pass exit the three count as with Avîn within this distance (flat metres).
+const WAIT_RANGE: float = 7.0
+## Illumination flares: when Avîn climbs past `trigger_z`, a flare is fired and ignites
+## above `at` (x off the route, height above the trail, z), drifting with `drift`.
+const FLARES: Array[Dictionary] = [
+	{"trigger_z": -36.0, "at": Vector3(-6.0, 30.0, -50.0), "drift": Vector3(0.5, -1.05, 0.2)},
+	{"trigger_z": -54.0, "at": Vector3(7.0, 32.0, -68.0), "drift": Vector3(-0.35, -1.15, 0.25)},
+]
+## The helicopter, never seen: its rotors circle high over the gorge, echoing off the walls.
+const HELI_ORBIT_CENTER := Vector3(-14.0, 26.0, -52.0)
+const HELI_ORBIT_RADIUS: float = 22.0
+const HELI_ORBIT_SPEED: float = 0.05
 
 @onready var moon_light: DirectionalLight3D = $MoonLight
 @onready var fires_root: Node3D = $FiresRoot
@@ -34,9 +48,9 @@ var _doorstep_light: OmniLight3D = null
 var _doorstep_zone: InteractableZone = null
 var _pass_reached: bool = false
 var _escort: GrandmotherEscort = null
-## Caught in the searchlight below the pass: Avîn crouches until the beam moves on.
-var _searchlight: SearchlightSweep = null
-var _hiding_from_beam: bool = false
+var _farewell_done: bool = false
+var _helicopter: Node3D = null
+var _heli_t: float = 0.0
 var _way_back_closed: bool = false
 ## Burning house nodes kept so roof/window fires and the animated roof collapse align
 ## directly in each house's local space.
@@ -57,7 +71,7 @@ func _ready() -> void:
 	var steps: Array[Callable] = PrologueSetBuilder.build_steps(self)
 	steps.append(func() -> void:
 		_build_fires()
-		_build_searchlight())
+		_build_helicopter())
 	steps.append(func() -> void:
 		_build_fleeing_villagers()
 		_build_stranded_villagers())
@@ -123,11 +137,10 @@ func _restore_escort_state() -> void:
 	match GameState.prologue_escort:
 		"escorting":
 			_escort.resume_escort()
-			avin.set_supporting_left(true)
-			GameState.set_movement_weight(ESCORT_SPEED)
 			if _doorstep_zone != null:
 				_doorstep_zone.available = false
 		"done":
+			_farewell_done = true
 			_escort.queue_free()
 			_escort = null
 		_:
@@ -490,19 +503,45 @@ func _collapse_tower_roof(animate: bool) -> void:
 			wf.trigger_collapse_flare(1.5)
 
 
-func _build_searchlight() -> void:
-	var sl := SEARCHLIGHT_SCRIPT.new() as SearchlightSweep
-	sl.name = "HelicopterSearchlight"
-	sl.position = Vector3(-16.0, slope_y(-45.0) + 18.0, -40.0)
-	sl.sweep_center = Vector3(path_x(-46.0), slope_y(-46.0), -46.0)
-	sl.sweep_span_x = 8.5
-	sl.sweep_span_z = 6.0
-	sl.target = avin
-	sl.is_target_exposed = func() -> bool:
-		return not _hiding_from_beam and GameState.can_player_move()
-	sl.target_spotted.connect(_on_searchlight_spotted)
-	env_root.add_child(sl)
-	_searchlight = sl
+## The helicopter is only ever heard: its rotors circle high over the gorge (moved in
+## _process), sent through the ValleyEcho bus so they ring off the limestone walls.
+func _build_helicopter() -> void:
+	_helicopter = Node3D.new()
+	_helicopter.name = "HelicopterRotors"
+	env_root.add_child(_helicopter)
+	var rotor: AudioStreamPlayer3D = AudioManager.make_spatial_loop("rotor", 4.0, 110.0)
+	rotor.bus = AudioManager.VALLEY_ECHO_BUS
+	rotor.unit_size = 6.0
+	_helicopter.add_child(rotor)
+	_update_helicopter(0.0)
+
+
+func _update_helicopter(delta: float) -> void:
+	if _helicopter == null:
+		return
+	_heli_t += delta * HELI_ORBIT_SPEED
+	var c := HELI_ORBIT_CENTER
+	_helicopter.position = Vector3(
+		c.x + cos(_heli_t * TAU) * HELI_ORBIT_RADIUS,
+		slope_y(c.z) + c.y + sin(_heli_t * TAU * 2.0) * 2.0,
+		c.z + sin(_heli_t * TAU) * HELI_ORBIT_RADIUS * 0.6
+	)
+
+
+## Fires illumination flare `index` of FLARES (once each). Dapîr Gulê stops to catch her
+## breath under the first one, if she has not already.
+func _fire_flare(index: int) -> void:
+	var spec: Dictionary = FLARES[index]
+	var at: Vector3 = spec["at"]
+	var flare := FLARE_SCRIPT.new() as IlluminationFlare
+	flare.name = "IlluminationFlare%d" % index
+	flare.drift = spec["drift"]
+	flare.position = Vector3(at.x + path_x(at.z), slope_y(at.z) + at.y, at.z)
+	env_root.add_child(flare)
+	if index == 0:
+		flare.ignited.connect(func() -> void:
+			if _escort != null and _escort.pause_for_breath():
+				_trigger_whisper("gule_breath", 3.5))
 
 
 # Uphill escape line through the alley (x, z): weaves past the bundles, threads the
@@ -658,6 +697,18 @@ func _build_grandmother_escort() -> void:
 	for k in GULE_KIDS:
 		spots.append(_flee_point(k.x + path_x(k.y), k.y))
 	_escort.kid_spots = spots
+	# Her own way up: out from the wall into the lane, then the villagers' line through
+	# the cart/tanûr gap and up the defile, ending just short of the pass exit.
+	var route := PackedVector3Array()
+	var help: Vector3 = _escort.help_spot()
+	route.append(_flee_point(help.x + 0.6, help.z - 0.3))
+	for sk in FLEE_SKELETON:
+		if sk.y < GULE_SIT.y - 0.3 and sk.y > GULE_ROUTE_END:
+			route.append(_flee_point(sk.x + path_x(sk.y), sk.y))
+	route.append(_flee_point(path_x(GULE_ROUTE_END), GULE_ROUTE_END))
+	_escort.route = route
+	_escort.called_out.connect(func(index: int) -> void:
+		_trigger_whisper("gule_call_%d" % (index + 1), 2.8))
 	villagers_root.add_child(_escort)
 
 
@@ -696,21 +747,20 @@ func _build_story_triggers() -> void:
 		_trigger_whisper("alley_fire")
 	)
 	_add_corridor_trigger("GrandmotherPleaTrigger", -13.8, 11.0, _on_grandmother_plea)
-	_add_corridor_trigger("GrandmotherFarewellTrigger", -62.5, 12.0, func() -> void:
-		if GameState.prologue_escort == "escorting" and _escort != null:
-			_escort.relax_for_farewell()
-			dialogue_box.start_dialogue("grandmother_farewell")
-	)
+	# The farewell below the crest is not a trigger: it waits for Dapîr Gulê to be there
+	# too (see _check_farewell).
 	_add_corridor_trigger("CartBottleneckTrigger", -25.0, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.75, 0.72)
 		_trigger_whisper("cart_bottleneck")
 	)
-	_add_corridor_trigger("SearchlightRidgeTrigger", -40.0, 11.0, func() -> void:
+	for f in range(FLARES.size()):
+		_add_corridor_trigger("FlareTrigger%d" % f, FLARES[f]["trigger_z"], 11.0, _fire_flare.bind(f))
+	_add_corridor_trigger("GorgeRidgeTrigger", -40.0, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.35, 0.95)
 		AudioManager.set_prologue_music_swell(-10.0)
-		_trigger_whisper("searchlight_ridge")
+		_trigger_whisper("gorge_ridge")
 		if GameState.prologue_escort == "escorting":
-			GameState.set_objective("Lead Dapîr Gulê and the children past the berû oaks to the pass.")
+			GameState.set_objective("Climb past the berû oaks to the pass. Dapîr Gulê and the children follow at their own pace.")
 		else:
 			GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	)
@@ -718,6 +768,8 @@ func _build_story_triggers() -> void:
 		if _pass_reached:
 			return
 		_pass_reached = true
+		# No gate: Avîn may cross alone. Chapter I reads whether she waited for them.
+		GameState.prologue_waited_for_dapir_gule = _crossing_with_gule()
 		if GameState.prologue_choice == "":
 			GameState.set_prologue_choice("nothing")
 		AudioManager.set_prologue_mix(0.10, 0.22)
@@ -731,6 +783,8 @@ func _process(delta: float) -> void:
 	_update_fleeing_villagers()
 	_update_foliage_sway(_env_time, 1.45, 0.7, 0.025)
 	_update_alley_cutaway()
+	_update_helicopter(delta)
+	_check_farewell()
 	if _drifting_ash != null and avin != null:
 		_drifting_ash.position = Vector3(avin.global_position.x, avin.global_position.y + 3.6, avin.global_position.z - 2.0)
 		_drifting_ash.emitting = avin.global_position.z > -44.0
@@ -802,7 +856,31 @@ func _update_alley_cutaway() -> void:
 		mat.set_shader_parameter("cut_target_pos", target_pos)
 
 
-func _trigger_whisper(node_id: String) -> void:
+## At the pass exit: did Avîn wait for Dapîr Gulê and the children? Yes if they parted
+## below the crest, or if the three are close behind her now.
+func _crossing_with_gule() -> bool:
+	if _farewell_done:
+		return true
+	return _escort != null and _escort.group_distance_to(avin.global_position) <= WAIT_RANGE
+
+
+## Below the crest, once Avîn is past FAREWELL_Z and before the exit, with Dapîr Gulê
+## close by: they stop and part (the "grandmother_farewell" dialogue).
+func _check_farewell() -> void:
+	if _farewell_done or _pass_reached or _escort == null or avin == null:
+		return
+	if GameState.prologue_escort != "escorting" or not GameState.can_player_move():
+		return
+	if avin.global_position.z > FAREWELL_Z or not _escort.is_climbing():
+		return
+	if _escort.group_distance_to(avin.global_position) > FAREWELL_RANGE:
+		return
+	_farewell_done = true
+	_escort.relax_for_farewell()
+	dialogue_box.start_dialogue("grandmother_farewell")
+
+
+func _trigger_whisper(node_id: String, duration: float = 5.5) -> void:
 	var line: Dictionary = dialogue_box.get_first_line(node_id)
 	if line.is_empty():
 		return
@@ -810,7 +888,7 @@ func _trigger_whisper(node_id: String) -> void:
 		String(line.get("speaker", "")),
 		String(line.get("accent", "#C98D38")),
 		String(line.get("text", "")),
-		5.5
+		duration
 	)
 
 
@@ -1162,8 +1240,7 @@ func _begin_help_up() -> void:
 		false,
 		true,
 		func() -> void:
-			_escort.stand_up_beside_avin()
-			avin.set_supporting_left(true),
+			_escort.stand_up_beside_avin(),
 		_start_escort_walk
 	)
 
@@ -1171,17 +1248,16 @@ func _begin_help_up() -> void:
 func _start_escort_walk() -> void:
 	GameState.is_transitioning = false
 	GameState.prologue_escort = "escorting"
-	GameState.set_movement_weight(ESCORT_SPEED)
 	if _doorstep_zone != null:
 		_doorstep_zone.available = false
-	GameState.set_objective("Walk Dapîr Gulê and her grandchildren up to the mountain pass.")
+	GameState.set_objective("Climb to the mountain pass. Dapîr Gulê and her grandchildren follow at their own pace.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
 ## Below the crest Dapîr and the children go on alone; Avîn watches them go.
 func _part_from_grandmother() -> void:
 	GameState.is_transitioning = true
-	avin.set_supporting_left(false)
+	_farewell_done = true
 	var crest: Array[Vector2] = []
 	for c in GULE_CREST:
 		crest.append(Vector2(c.x + path_x(c.y), c.y))
@@ -1196,34 +1272,6 @@ func _part_from_grandmother() -> void:
 	GameState.is_transitioning = false
 	GameState.set_objective("Cross the limestone pass past the berû oaks.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
-
-
-## Whoever stands in the beam stops; Mam Rostem calls her down, she drops low where she
-## is and waits until the light moves on. No game over.
-func _on_searchlight_spotted() -> void:
-	if _hiding_from_beam or GameState.is_dialogue_active or GameState.is_transitioning:
-		return
-	_hiding_from_beam = true
-	GameState.is_transitioning = true
-	hud.hide_interact_prompt()
-	avin.stop_cinematic_walk()
-	hud.show_whisper("Mam Rostem", "#8E9683", "Avîn! Down—out of the light!", 4.0)
-	if not await _wait_sec(0.35):
-		return
-	# With Dapîr Gulê on her arm she can only stand still and wait.
-	if not avin.is_supporting():
-		avin.play_interaction("duck_low", avin.global_position + Vector3(0.0, 0.0, -2.0), true, true)
-	if _searchlight != null and _searchlight.is_holding():
-		await _searchlight.target_lost
-		if not is_inside_tree():
-			return
-	if not await _wait_sec(1.6):
-		return
-	avin.release_interaction_hold()
-	GameState.is_transitioning = false
-	if not await _wait_sec(2.0):
-		return
-	_hiding_from_beam = false
 
 
 func _begin_cinematic_pass_exit() -> void:

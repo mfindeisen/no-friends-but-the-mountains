@@ -10,8 +10,6 @@ const HOUSE_TOWER_BURNED: PackedScene = preload("res://assets/models/kurdish_hou
 const HOUSE_HUT: PackedScene = preload("res://assets/models/kurdish_house_low_hut.glb")
 const HOUSE_HUT_BURNED: PackedScene = preload("res://assets/models/kurdish_house_low_hut_burned.glb")
 const HOUSE_TERRACE: PackedScene = preload("res://assets/models/kurdish_house_terrace.glb")
-const MTN_PEAK: PackedScene = preload("res://assets/models/zagros_mountain_peak.glb")
-const CLIFF_WALL: PackedScene = preload("res://assets/models/zagros_cliff_wall.glb")
 
 const WALL_SCENE: PackedScene = preload("res://assets/models/dry_stone_wall.glb")
 const TANUR_SCENE: PackedScene = preload("res://assets/models/tanur_oven.glb")
@@ -1273,50 +1271,72 @@ static func _build_plateau_river_and_waterfall(ctrl: PrologueController) -> void
 
 
 static func _build_zagros_backdrop_mountains(ctrl: PrologueController) -> void:
-	# Multi-tiered limestone cliff walls bridging the rocky passage into Chapter I's exact Zagros horizon:
-	# western escarpments framing the stream cliff, open eastern valley drop-off, and towering northern ridges.
-	var pass_mid_y: float = PrologueController.slope_y(-74.0)
-	var plat_y: float = PrologueController.slope_y(-84.0) + PLATEAU_HEIGHT_ABOVE_PASS
-	var px: float = PLATEAU_X_OFFSET
-	var pz: float = PLATEAU_Z_OFFSET
-	# The near flanks of the village and the gorge: stepped, bedded limestone (LimestoneStrata)
-	# with talus at the foot, standing on the terraced slopes and facing the lane.
-	# [world x of the foot, z, yaw, length, height, depth, tiers, seed, dip]
-	var strata: Array = [
-		[-35.0, -28.0, -84.0, 64.0, 15.0, 24.0, 5, 3101, 4.5],
-		[34.0, -34.0, 97.0, 60.0, 13.0, 22.0, 5, 3102, -5.5],
-		[-23.0, -68.0, -78.0, 36.0, 12.0, 18.0, 4, 3103, 6.0],
-		[21.0, -64.0, 100.0, 32.0, 9.0, 16.0, 3, 3104, -4.0],
-	]
-	var scree_rng := RandomNumberGenerator.new()
-	scree_rng.seed = 7744
-	for st in strata:
-		var cliff: Node3D = LimestoneStrata.build(st[3], st[4], st[5], st[6], st[7], st[8])
-		var fx: float = st[0]
-		var fz: float = st[1]
-		cliff.position = Vector3(fx, ctrl._ground.height(fx, fz) - 0.6, fz)
-		cliff.rotation_degrees.y = st[2]
-		ctrl.env_root.add_child(cliff)
-		_build_cliff_scree(ctrl, cliff, scree_rng)
-	var peaks: Array[Dictionary] = [
-		# Chapter I's exact western & far-eastern valley cliffs (translated to the elevated plateau)
-		{"scene": CLIFF_WALL, "pos": Vector3(px - 36.0, plat_y + 1.5,  pz - 14.0), "rot": 84.0,  "sc": Vector3(1.9, 1.7, 1.5)},
-		{"scene": CLIFF_WALL, "pos": Vector3(px + 64.0, plat_y - 16.0, pz - 24.0), "rot": -88.0, "sc": Vector3(2.3, 1.9, 1.7)},
-		{"scene": CLIFF_WALL, "pos": Vector3(px + 68.0, plat_y - 18.0, pz + 12.0), "rot": -94.0, "sc": Vector3(2.2, 1.8, 1.6)},
-		# Chapter I's exact towering folded Zagros ridges rising directly behind the elevated plateau
-		{"scene": MTN_PEAK,   "pos": Vector3(px - 22.0, plat_y + 1.5,  pz - 72.0), "rot": 12.0,  "sc": Vector3(2.2, 2.0, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(px + 26.0, plat_y - 1.0,  pz - 82.0), "rot": -14.0, "sc": Vector3(2.4, 2.1, 1.9)},
-		{"scene": MTN_PEAK,   "pos": Vector3(px - 64.0, plat_y + 3.0,  pz - 56.0), "rot": 38.0,  "sc": Vector3(2.1, 1.9, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(px - 4.0,  plat_y + 3.0,  pz - 144.0),"rot": -6.0,  "sc": Vector3(3.2, 2.6, 2.4)},
-		{"scene": MTN_PEAK,   "pos": Vector3(px + 78.0, plat_y - 6.0,  pz - 124.0),"rot": -24.0, "sc": Vector3(2.9, 2.4, 2.2)},
-		{"scene": MTN_PEAK,   "pos": Vector3(-84.0, pass_mid_y - 2.0, -76.0),      "rot": 52.0,  "sc": Vector3(2.1, 2.0, 1.8)},
-		{"scene": MTN_PEAK,   "pos": Vector3(86.0,  pass_mid_y - 4.0, -74.0),      "rot": -48.0, "sc": Vector3(2.2, 2.0, 1.8)},
-	]
-	var warm_cache: Dictionary = {}
-	for i in range(peaks.size()):
-		var p: Dictionary = peaks[i]
-		var inst: Node3D = ctrl._place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
-		_warm_limestone(inst, warm_cache)
+	# Continuous valley walls (MountainRange) instead of single peak models: the village and the
+	# gorge sit in a deep valley between talus slopes and stacked limestone cliff bands, the
+	# eastern wall falls back past the pass mouth to open the valley, and farther ranges
+	# recede beyond it. Each foot line runs with the valley on its left.
+	var foot_y := func(x: float, z: float) -> float:
+		return ctrl._ground.height(x, z) - 0.4
+	var mat: ShaderMaterial = MountainRange.default_material()
+	# Northern massif behind Chapter I's plateau; its western end runs on into the west
+	# wall's mass, so the two meet like real ranges instead of bending round a corner.
+	ctrl.env_root.add_child(MountainRange.build(PackedVector3Array([
+		Vector3(80.0, 0.0, -170.0), Vector3(30.0, 0.0, -160.0), Vector3(-8.0, 0.0, -156.0),
+		Vector3(-64.0, 0.0, -152.0),
+	]), {
+		"seed": 3105, "foot_y": foot_y, "material": mat, "name": "NorthMassif",
+		"talus": Vector2(12.0, 6.0),
+		"bands": [Vector3(16.0, 8.0, 4.0), Vector3(28.0, 14.0, 6.0), Vector3(18.0, 10.0, 6.0), Vector3(14.0, 0.0, 0.0)],
+		"crest": Vector2(22.0, 10.0), "taper": Vector2(30.0, 6.0),
+	}))
+	# West wall above the village and the gorge, from behind the northern massif southward.
+	var west := MountainRange.build(PackedVector3Array([
+		Vector3(-41.0, 0.0, -184.0), Vector3(-41.0, 0.0, -128.0), Vector3(-36.0, 0.0, -96.0),
+		Vector3(-31.0, 0.0, -66.0), Vector3(-36.0, 0.0, -36.0), Vector3(-39.0, 0.0, -4.0),
+		Vector3(-38.0, 0.0, 30.0), Vector3(-34.0, 0.0, 80.0),
+	]), {
+		"seed": 3101, "foot_y": foot_y, "material": mat, "name": "WestValleyWall",
+		"talus": Vector2(12.0, 6.0),
+		"bands": [Vector3(14.0, 8.0, 4.0), Vector3(26.0, 14.0, 6.0), Vector3(18.0, 10.0, 6.0), Vector3(14.0, 0.0, 0.0)],
+		"crest": Vector2(22.0, 10.0), "taper": Vector2(6.0, 30.0),
+	})
+	ctrl.env_root.add_child(west)
+	# East wall above the village and the gorge, falling back east past the pass mouth.
+	var east := MountainRange.build(PackedVector3Array([
+		Vector3(34.0, 0.0, 80.0), Vector3(37.0, 0.0, 30.0), Vector3(36.0, 0.0, -6.0),
+		Vector3(34.0, 0.0, -40.0), Vector3(28.0, 0.0, -66.0), Vector3(36.0, 0.0, -84.0),
+		Vector3(60.0, 0.0, -96.0), Vector3(84.0, 0.0, -100.0),
+	]), {
+		"seed": 3102, "foot_y": foot_y, "material": mat, "name": "EastValleyWall",
+		"talus": Vector2(12.0, 5.0),
+		"bands": [Vector3(12.0, 9.0, 4.0), Vector3(22.0, 12.0, 6.0), Vector3(16.0, 0.0, 0.0)],
+		"crest": Vector2(20.0, 8.0), "taper": Vector2(30.0, 45.0),
+	})
+	ctrl.env_root.add_child(east)
+	# Far side of the open eastern valley, below the plateau's drop-off.
+	var far_east := MountainRange.build(PackedVector3Array([
+		Vector3(150.0, -26.0, 40.0), Vector3(140.0, -26.0, -40.0), Vector3(128.0, -26.0, -120.0),
+		Vector3(110.0, -26.0, -200.0), Vector3(60.0, -26.0, -250.0),
+	]), {
+		"seed": 3103, "material": mat, "name": "FarEastRange", "shadows": false, "step": 4.0,
+		"talus": Vector2(20.0, 8.0),
+		"bands": [Vector3(20.0, 14.0, 8.0), Vector3(34.0, 18.0, 10.0), Vector3(24.0, 0.0, 0.0)],
+		"crest": Vector2(30.0, 14.0), "taper": Vector2(10.0, 50.0), "valley_floor": Vector2(110.0, 0.0),
+		"block": 1.8, "fold": 12.0, "scatter_scale": 1.6,
+	})
+	ctrl.env_root.add_child(far_east)
+	# Distant ridges closing the valley far to the north, seen past the plateau and the gap east.
+	var far_north := MountainRange.build(PackedVector3Array([
+		Vector3(300.0, -10.0, -330.0), Vector3(160.0, -10.0, -300.0), Vector3(40.0, -10.0, -290.0),
+		Vector3(-80.0, -10.0, -300.0), Vector3(-200.0, -10.0, -330.0),
+	]), {
+		"seed": 3104, "material": mat, "name": "FarNorthRange", "shadows": false, "step": 6.0,
+		"talus": Vector2(30.0, 12.0),
+		"bands": [Vector3(30.0, 24.0, 12.0), Vector3(46.0, 26.0, 14.0), Vector3(30.0, 0.0, 0.0)],
+		"crest": Vector2(40.0, 24.0), "taper": 0.0, "valley_floor": Vector2(140.0, -10.0),
+		"block": 2.6, "fold": 20.0, "scatter_scale": 2.4,
+	})
+	ctrl.env_root.add_child(far_north)
 
 
 ## Moonlight turned the pale limestone of the big backdrop cliffs a cold blue-grey that
@@ -1342,82 +1362,3 @@ static func _warm_limestone(node: Node, cache: Dictionary, mix: float = WARM_LIM
 				mi.set_surface_override_material(s_idx, cache[key])
 	for c in node.get_children():
 		_warm_limestone(c, cache, mix)
-
-
-## Loose limestone talus banked against the cliff's inner foot (the side facing the trail),
-## so the rock wall runs out into the slope instead of standing on it like a box.
-## Purely decorative: no colliders (it lies outside the walkable corridor).
-static func _build_cliff_scree(ctrl: PrologueController, cliff: Node3D, rng: RandomNumberGenerator) -> void:
-	if ctrl._ground == null:
-		return
-	# Find the foot: per 1 m strip of z, the cliff vertex nearest the trail that sits down at
-	# ground level (the bounding box of a turned cliff says little about where it meets the slope).
-	var foot: Dictionary = {} # int z -> innermost x
-	var toward_trail: float = -signf(cliff.global_position.x) # +1 for a western cliff
-	for node in cliff.find_children("*", "MeshInstance3D", true, false):
-		var m := node as MeshInstance3D
-		if m.mesh == null:
-			continue
-		var xf: Transform3D = m.global_transform
-		for s_idx in m.mesh.get_surface_count():
-			var verts: PackedVector3Array = m.mesh.surface_get_arrays(s_idx)[Mesh.ARRAY_VERTEX]
-			for v in verts:
-				var w: Vector3 = xf * v
-				if w.x < -43.5 or w.x > 41.5 or w.z < -140.0 or w.z > 16.0:
-					continue
-				if w.y > ctrl._ground.height(w.x, w.z) + 1.5:
-					continue
-				var zi: int = int(floor(w.z))
-				if not foot.has(zi) or (w.x - float(foot[zi])) * toward_trail > 0.0:
-					foot[zi] = w.x
-	if foot.size() < 3:
-		return
-	var foot_z: Array = foot.keys()
-	var tones: Array[Color] = [Color("#A8987E"), Color("#97876E"), Color("#B5A487"), Color("#8A7B66")]
-	var base_mat := StandardMaterial3D.new()
-	base_mat.roughness = 0.97
-	base_mat.resource_name = "Mat_LimestoneScree"
-	OrganicFX.apply_ground_detail(base_mat, 0.05)
-	var shapes: Array[Mesh] = []
-	for k in range(3):
-		shapes.append(OrganicFX.flagstone_mesh(rng, Vector2(1.0, rng.randf_range(0.7, 1.0)), rng.randf_range(0.45, 0.7)))
-	var count: int = foot_z.size() * 3
-	for t_idx in range(tones.size()):
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = shapes[t_idx % shapes.size()]
-		var xforms: Array[Transform3D] = []
-		for _n in range(count / tones.size()):
-			var zi: int = foot_z[rng.randi() % foot_z.size()]
-			var z: float = float(zi) + rng.randf()
-			# Densest right at the foot, thinning out a few metres into the slope.
-			var reach: float = pow(rng.randf(), 1.8) * 6.5
-			var x: float = float(foot[zi]) + toward_trail * (reach - 0.8)
-			if x < -43.5 or x > 41.5:
-				continue
-			var sz: float = lerpf(1.1, 0.35, reach / 6.5) * rng.randf_range(0.6, 1.3)
-			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, TAU), rng.randf_range(-0.4, 0.4))).scaled(Vector3(sz, sz, sz))
-			xforms.append(Transform3D(basis, Vector3(x, ctrl._ground.height(x, z) - sz * 0.12, z)))
-		mm.instance_count = xforms.size()
-		for j in range(xforms.size()):
-			mm.set_instance_transform(j, xforms[j])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "CliffScree"
-		mmi.multimesh = mm
-		var mat := base_mat.duplicate() as StandardMaterial3D
-		mat.albedo_color = tones[t_idx]
-		mmi.material_override = mat
-		ctrl.env_root.add_child(mmi)
-	# A few bigger fallen blocks among the talus.
-	for _b in range(foot_z.size() / 8):
-		var bzi: int = foot_z[rng.randi() % foot_z.size()]
-		var bz: float = float(bzi) + rng.randf()
-		var bx: float = float(foot[bzi]) + toward_trail * rng.randf_range(-0.4, 1.8)
-		if bx < -43.0 or bx > 41.0:
-			continue
-		var block := ROCK_SCENE.instantiate() as Node3D
-		block.position = Vector3(bx, ctrl._ground.height(bx, bz) - 0.3, bz)
-		block.rotation.y = rng.randf_range(0.0, TAU)
-		var bs: float = rng.randf_range(0.9, 1.6)
-		block.scale = Vector3(bs, bs * rng.randf_range(0.7, 1.0), bs)
-		ctrl.env_root.add_child(block)

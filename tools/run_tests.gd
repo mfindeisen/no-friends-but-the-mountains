@@ -203,7 +203,7 @@ func _test_prologue_flow() -> void:
 	_assert(not GameState.is_dialogue_active, "Prologue opening dialogue closed")
 
 	# The winding escape route stays walkable between the compounds, orchards and rocks:
-	# courtyard -> pass mouth, and arm in arm (wide capsule) from Dapîr Gulê's wall to the
+	# courtyard -> pass mouth, and with the wide capsule from Dapîr Gulê's wall to the
 	# farewell below the crest.
 	await _wait_until(func() -> bool: return p.avin.nav_grid != null and p.avin.nav_grid.baked, 8.0)
 	var pg: NavGrid = p.avin.nav_grid
@@ -213,7 +213,7 @@ func _test_prologue_flow() -> void:
 			return Vector3(PrologueController.path_x(z), PrologueController.slope_y(z) + 0.15, z)
 		for leg in [[8.0, -84.0, false], [-16.0, -62.0, true], [-6.0, -36.0, false]]:
 			var res: Dictionary = pg.find_path(route_pt.call(leg[0]), route_pt.call(leg[1]), leg[2])
-			_assert(not res.is_empty() and bool(res["reached"]), "Prologue route walkable from z %.0f to z %.0f%s" % [leg[0], leg[1], " (arm in arm)" if leg[2] else ""])
+			_assert(not res.is_empty() and bool(res["reached"]), "Prologue route walkable from z %.0f to z %.0f%s" % [leg[0], leg[1], " (wide)" if leg[2] else ""])
 
 	# Doorstep interaction -> pick kelîm (index 0)
 	p._doorstep_zone.trigger_interact()
@@ -232,11 +232,25 @@ func _test_prologue_flow() -> void:
 	await _finish_dialogue(p.dialogue_box)
 	await _wait_until(func() -> bool: return GameState.prologue_escort == "escorting", 2.0)
 	_assert(GameState.prologue_escort == "escorting", "Dapîr Gulê escort started")
+	# Free movement: no arm-in-arm lock, Avîn may run ahead.
+	_assert(not p.avin.is_supporting(), "Escort: Avîn is not tethered to Dapîr Gulê")
+	_assert(is_equal_approx(GameState.player_speed_multiplier, 0.76), "Escort: Avîn keeps her own pace (kelîm weight only)")
+	_assert(p._escort.route.size() >= 4, "Escort: Dapîr Gulê has her own route up to the pass")
+	_assert(p._escort.is_climbing(), "Escort: Dapîr Gulê is climbing on her own")
+	# The pass-exit flag: far ahead counts as leaving them behind, close by as waiting.
+	var gule_at: Vector3 = p._escort._gran.global_position
+	p.avin.global_position = Vector3(PrologueController.path_x(-74.0), PrologueController.slope_y(-74.0) + 0.15, -74.0)
+	_assert(not p._crossing_with_gule(), "Exit flag: crossing far ahead of Dapîr Gulê = left behind")
+	p.avin.global_position = gule_at + Vector3(0.0, 0.15, -1.5)
+	_assert(p._crossing_with_gule(), "Exit flag: crossing with Dapîr Gulê close behind = waited")
+	_assert(p._escort.pause_for_breath(), "Escort: Dapîr Gulê stops once to catch her breath")
+	_assert(not p._escort.pause_for_breath(), "Escort: the breath pause happens only once")
 
 	# Farewell below the crest
 	p._part_from_grandmother()
 	await _finish_dialogue(p.dialogue_box)
 	_assert(GameState.prologue_escort == "done", "Dapîr Gulê escort completed")
+	_assert(p._crossing_with_gule(), "Exit flag: parting below the crest counts as waiting")
 
 	# Mountain pass exit -> end card
 	p._begin_cinematic_pass_exit()

@@ -11,6 +11,9 @@ const MUSIC_BUS: String = "Music"
 const AMBIENCE_BUS: String = "Ambience"
 ## Footsteps, hand foley, and UI chime; follows the ambience/SFX slider without low-pass.
 const SFX_BUS: String = "SFX"
+## The distant helicopter's rotors, smeared by a long reverb as if thrown back by the
+## valley walls; sends into Ambience, so the ambience slider still governs it.
+const VALLEY_ECHO_BUS: String = "ValleyEcho"
 ## Takes the last hiss off the synthesised loops.
 const AMBIENCE_LOWPASS_HZ: float = 5500.0
 
@@ -190,6 +193,19 @@ func _ensure_audio_buses() -> void:
 		lp.resonance = 0.5
 		lp.db = AudioEffectFilter.FILTER_12DB
 		AudioServer.add_bus_effect(amb_idx, lp)
+	var echo_idx: int = _ensure_bus(VALLEY_ECHO_BUS)
+	AudioServer.set_bus_send(echo_idx, AMBIENCE_BUS)
+	if AudioServer.get_bus_effect_count(echo_idx) == 0:
+		var verb := AudioEffectReverb.new()
+		verb.predelay_msec = 140.0
+		verb.predelay_feedback = 0.35
+		verb.room_size = 0.9
+		verb.damping = 0.72
+		verb.spread = 0.85
+		verb.hipass = 0.12
+		verb.dry = 0.75
+		verb.wet = 0.45
+		AudioServer.add_bus_effect(echo_idx, verb)
 
 
 func _gain_to_db(linear_gain: float) -> float:

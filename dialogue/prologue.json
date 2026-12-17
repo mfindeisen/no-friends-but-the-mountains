@@ -100,7 +100,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Of course, Dapîr. Put your arm across my shoulders and lean on me. Azad, Hêvî—stay right behind us, close enough to hold her hem."
+        "text": "Of course, Dapîr. Up you come—slowly. Climb at your own pace; I'll keep to the path ahead of you. Azad, Hêvî—hold on to her dress and stay with her."
       }
     ]
   },
@@ -109,16 +109,52 @@
       {
         "speaker": "Fleeing Villager",
         "accent": "#8F9485",
-        "text": "Don't look back at the tanûr, girl! Keep low along the wall—their searchlight's sweeping the upper lane!"
+        "text": "Don't look back at the tanûr, girl! Keep moving along the wall—when they come, they light up the whole gorge with flares!"
       }
     ]
   },
-  "searchlight_ridge": {
+  "gorge_ridge": {
     "lines": [
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Just past the berû oaks—out of the glare. Up there the rock swallows the sound."
+        "text": "Just past the berû oaks. When the flare burns out, the dark will hide us again."
+      }
+    ]
+  },
+  "gule_breath": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Wait... let an old woman breathe. Only a moment, keça min."
+      }
+    ]
+  },
+  "gule_call_1": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Avîn… keça min, wait."
+      }
+    ]
+  },
+  "gule_call_2": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Hêdî, Avîn… hêdî."
+      }
+    ]
+  },
+  "gule_call_3": {
+    "lines": [
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Not so far ahead, keça min…"
       }
     ]
   },
