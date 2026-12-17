@@ -4,9 +4,10 @@ class_name IlluminationFlare
 ## A parachute illumination flare, fired from somewhere far down the valley.
 ##
 ## A dull launch thump; a few seconds of nothing while the shell climbs; a small pop and a
-## spray of sparks as the shell bursts open; then a hard, cold white light flares up under
-## a little parachute. It swings on its line, so every shadow below sways with it, and
-## sinks slowly on the wind, smoke trailing above. Near the end it sputters, turns
+## spray of sparks as the shell bursts open; then a glaring yellow-white light flares up
+## under a little parachute. It swings on its line, so every shadow below sways with it,
+## and sinks slowly on the gusting wind, leaving a thick white smoke trail that winds up
+## the sky behind it and hangs there long after. Near the end it sputters, turns
 ## orange and drops away as an ember; `burnt_out` lets the chapter darken the night a
 ## little more than before, as eyes used to the glare would see it. Purely atmosphere: it
 ## sees no one. Place it where the parachute opens; it frees itself when done.
@@ -28,7 +29,7 @@ const POP_DB: float = -15.0
 @export var burn_time: float = 28.0
 ## Last seconds of the burn: uneven, dimming, turning orange.
 @export var sputter_time: float = 3.5
-@export var light_color: Color = Color("#EEF1F2")
+@export var light_color: Color = Color("#FFE4B0")
 @export var dying_color: Color = Color("#FF9A5A")
 @export var light_energy: float = 4.2
 @export var light_range: float = 60.0
@@ -36,18 +37,22 @@ const POP_DB: float = -15.0
 ## How the parachute moves while it burns (m/s): sinking, a little wind.
 @export var drift: Vector3 = Vector3(0.3, -0.2, 0.1)
 ## Line from the parachute to the flare (m) and how far it swings (degrees).
-@export var line_length: float = 3.6
+@export var line_length: float = 2.4
 ## Canopy radius and how many gores (alternating pale and olive panels) it is sewn from.
-@export var canopy_radius: float = 1.6
+## Seen from the valley it is barely there: a dim shape in the smoke above the glare.
+@export var canopy_radius: float = 0.85
 @export var canopy_gores: int = 12
 @export var swing_deg: float = 16.0
 @export var swing_period: float = 3.4
+## Gusts pushing the parachute about (m/s): what winds the smoke trail into curls.
+@export var gust: float = 0.75
 
 var _hanger: Node3D = null
 var _light: SpotLight3D = null
 var _point: Node3D = null
 var _core_mat: StandardMaterial3D = null
 var _halo_mat: StandardMaterial3D = null
+var _haze_mat: StandardMaterial3D = null
 var _chute: MeshInstance3D = null
 var _chute_mat: StandardMaterial3D = null
 var _line_mat: StandardMaterial3D = null
@@ -216,7 +221,7 @@ func _build_point() -> void:
 	# A soft glare around it, so it reads as a blinding light in the haze, not a dot.
 	var halo := MeshInstance3D.new()
 	var quad := QuadMesh.new()
-	quad.size = Vector2(2.6, 2.6)
+	quad.size = Vector2(4.2, 4.2)
 	halo.mesh = quad
 	_halo_mat = StandardMaterial3D.new()
 	_halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -228,6 +233,16 @@ func _build_point() -> void:
 	halo.material_override = _halo_mat
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_point.add_child(halo)
+	# And a wide, faint glow in the haze around it, as the night air scatters the glare.
+	var haze := MeshInstance3D.new()
+	var hq := QuadMesh.new()
+	hq.size = Vector2(11.0, 11.0)
+	haze.mesh = hq
+	_haze_mat = _halo_mat.duplicate() as StandardMaterial3D
+	_haze_mat.albedo_color = Color(light_color, 0.2)
+	haze.material_override = _haze_mat
+	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_point.add_child(haze)
 
 
 func _radial_texture(size: int) -> GradientTexture2D:
@@ -267,25 +282,37 @@ func _ramp(from: Color, to: Color) -> GradientTexture1D:
 
 
 func _build_trail() -> void:
-	# Smoke left hanging where the flare has been, rising a little, bright near the flare.
-	_smoke = _particles("SmokeTrail", 40, 6.0, AABB(Vector3(-20, -30, -20), Vector3(40, 50, 40)))
+	# The thick smoke trail left hanging where the flare has been: it barely moves, so as
+	# the flare sinks and the gusts push it about, the trail winds up the sky behind it.
+	# Bright near the flare, where its own glare lights it, greyer further up.
+	_smoke = _particles("SmokeTrail", 150, 20.0, AABB(Vector3(-40, -40, -40), Vector3(80, 80, 80)))
 	var smat := ParticleProcessMaterial.new()
+	smat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	smat.emission_sphere_radius = 0.12
 	smat.direction = Vector3(0, 1, 0)
-	smat.spread = 20.0
-	smat.initial_velocity_min = 0.15
-	smat.initial_velocity_max = 0.4
-	smat.gravity = Vector3(0.1, 0.1, 0.0)
-	smat.scale_min = 0.7
-	smat.scale_max = 1.2
+	smat.spread = 30.0
+	smat.initial_velocity_min = 0.03
+	smat.initial_velocity_max = 0.12
+	smat.gravity = Vector3(0.05, 0.04, 0.02)
+	smat.damping_min = 0.05
+	smat.damping_max = 0.1
+	smat.scale_min = 0.8
+	smat.scale_max = 1.15
 	var scurve := CurveTexture.new()
 	var sc := Curve.new()
-	sc.add_point(Vector2(0.0, 0.4))
-	sc.add_point(Vector2(1.0, 1.8))
+	sc.add_point(Vector2(0.0, 0.35))
+	sc.add_point(Vector2(0.15, 0.8))
+	sc.add_point(Vector2(1.0, 2.1))
 	scurve.curve = sc
 	smat.scale_curve = scurve
-	smat.color_ramp = _ramp(Color(0.86, 0.87, 0.86, 0.5), Color(0.36, 0.37, 0.4, 0.0))
+	var sg := Gradient.new()
+	sg.offsets = PackedFloat32Array([0.0, 0.08, 0.5, 1.0])
+	sg.colors = PackedColorArray([Color(1.0, 0.95, 0.82, 0.95), Color(0.9, 0.88, 0.82, 0.8), Color(0.62, 0.62, 0.62, 0.55), Color(0.4, 0.41, 0.44, 0.0)])
+	var sgt := GradientTexture1D.new()
+	sgt.gradient = sg
+	smat.color_ramp = sgt
 	_smoke.process_material = smat
-	_smoke.draw_pass_1 = _soft_quad(1.2, false)
+	_smoke.draw_pass_1 = _soft_quad(1.0, false)
 	add_child(_smoke)
 
 	# Burning flecks dropping off the flare.
@@ -351,8 +378,9 @@ func _process(delta: float) -> void:
 	if _done:
 		return
 
-	# Sinking under the chute, swinging on its line.
-	position += drift * delta
+	# Sinking under the chute, pushed about by gusts, swinging on its line.
+	var g := Vector3(sin(_t * 0.43 + _swing_phase) + 0.5 * sin(_t * 1.07), 0.0, cos(_t * 0.31 + _swing_phase * 0.7)) * gust
+	position += (drift + g) * delta
 	var w: float = TAU / swing_period
 	var swing: float = deg_to_rad(swing_deg) * (0.75 + 0.25 * sin(_t * 0.31))
 	_hanger.rotation = Vector3(sin(_t * w * 0.71 + _swing_phase) * swing * 0.45, 0.0, sin(_t * w + _swing_phase) * swing)
@@ -374,12 +402,15 @@ func _process(delta: float) -> void:
 	var col: Color = light_color.lerp(dying_color, dying)
 	_light.light_energy = light_energy * k
 	_light.light_color = col
-	_core_mat.albedo_color = Color(1.0, 1.0, 0.97).lerp(dying_color, dying)
-	_halo_mat.albedo_color = Color(col, 0.9 * clampf(k, 0.0, 1.2))
+	_core_mat.albedo_color = Color(1.0, 1.0, 0.95).lerp(dying_color, dying) * 2.2
+	# Over-bright (HDR) so the glare blooms like a flare, not a lamp.
+	var hot: Color = col * 1.8
+	_halo_mat.albedo_color = Color(hot.r, hot.g, hot.b, 0.9 * clampf(k, 0.0, 1.2))
+	_haze_mat.albedo_color = Color(col.r, col.g, col.b, 0.22 * clampf(k, 0.0, 1.2))
 	_point.scale = Vector3.ONE * clampf(sqrt(maxf(k, 0.0)), 0.3, 1.25)
 	# The canopy catches the glare from below: bright while the flare burns hard, warmer
 	# and dimmer as it dies; it never goes fully black against the night sky.
-	var lit: float = 0.12 + 0.78 * clampf(k, 0.0, 1.0)
+	var lit: float = 0.05 + 0.3 * clampf(k, 0.0, 1.0)
 	var glow: Color = Color(1.0, 1.0, 1.0).lerp(dying_color, dying * 0.7)
 	_chute_mat.albedo_color = glow * lit
 	_line_mat.albedo_color = glow * (lit * 0.45)
@@ -427,6 +458,7 @@ func _burn_out() -> void:
 	_ember_vel = Vector3(drift.x, -0.5, drift.z)
 	_t = 0.0
 	burnt_out.emit()
+	# The trail keeps hanging in the sky after the flare is gone, then thins away.
 	get_tree().create_timer(_smoke.lifetime + 0.5).timeout.connect(queue_free)
 
 

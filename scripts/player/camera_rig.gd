@@ -39,7 +39,7 @@ var _glance_point: Callable = Callable()
 var _glance_left: float = 0.0
 var _glance_w: float = 0.0
 ## Most the view may tilt up during a glance: Avîn stays at the bottom of the frame.
-const GLANCE_MAX_TILT_DEG: float = 12.0
+const GLANCE_MAX_TILT_DEG: float = 15.0
 
 
 func _ready() -> void:
@@ -143,8 +143,8 @@ func _apply_glance(delta: float) -> Vector3:
 	var p: Vector3 = _glance_point.call()
 	var to_p: Vector3 = p - global_position
 	var along: float = maxf(to_p.dot(fwd), 1.0)
-	# Halfway toward the target's height, no more than the cap above the normal view.
-	var want: float = lerpf(base_pitch, atan2(to_p.y, along), 0.5)
+	# Most of the way toward the target's height, no more than the cap above the normal view.
+	var want: float = lerpf(base_pitch, atan2(to_p.y, along), 0.6)
 	want = clampf(want, base_pitch, base_pitch + deg_to_rad(GLANCE_MAX_TILT_DEG))
 	var k: float = _glance_w * _glance_w * (3.0 - 2.0 * _glance_w)
 	var pitch: float = lerpf(base_pitch, want, k)

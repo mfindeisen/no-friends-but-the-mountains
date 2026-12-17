@@ -31,13 +31,14 @@ const WAIT_RANGE: float = 7.0
 ## Each opens FLARE_AHEAD metres ahead of Avîn, between the camera's view direction and
 ## straight uphill, at about the camera's own height: with the camera's upward glance,
 ## Avîn at the bottom of the frame and the flare at the top fit into the 38° view.
-const FLARE_TRIGGER_Z: float = -36.0
+const FLARE_TRIGGER_Z: float = -24.0
 const FLARE_COUNT: int = 2
 const FLARE_CHAIN_DELAY: float = 24.0
-const FLARE_AHEAD: Array[float] = [26.0, 30.0]
+const FLARE_AHEAD: Array[float] = [13.0, 25.0]
 const FLARE_GLANCE: Array[float] = [7.5, 5.0]
 ## Minimum height of the opening chute over the ground below it (m).
-const FLARE_MIN_CLEARANCE: float = 10.5
+## It sinks about 8 m while it burns and should still go out well above the ground.
+const FLARE_MIN_CLEARANCE: float = 14.0
 ## The helicopter, never seen: its rotors circle high over the gorge, echoing off the walls.
 const HELI_ORBIT_CENTER := Vector3(-14.0, 26.0, -52.0)
 const HELI_ORBIT_RADIUS: float = 22.0
@@ -545,7 +546,7 @@ func _fire_flare(index: int) -> void:
 	var flare := FLARE_SCRIPT.new() as IlluminationFlare
 	flare.name = "IlluminationFlare%d" % index
 	flare.position = _flare_spot(FLARE_AHEAD[index])
-	flare.drift = Vector3(0.3 if index == 0 else -0.3, -0.2, 0.1)
+	flare.drift = Vector3(0.3 if index == 0 else -0.3, -0.28, 0.1)
 	env_root.add_child(flare)
 	flare.ignited.connect(func() -> void:
 		camera_rig.glance_up(flare.flare_position, FLARE_GLANCE[index])
