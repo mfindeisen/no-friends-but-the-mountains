@@ -43,6 +43,7 @@ const STONE_RUIN_SCENE: PackedScene = preload("res://assets/models/stone_ruin_ar
 const SHELTER_SCENE: PackedScene = preload("res://assets/models/camp_tarp_shelter.glb")
 const CAMPFIRE_SCENE: PackedScene = preload("res://assets/models/campfire_caydan.glb")
 const RIVER_SHADER: Shader = preload("res://assets/shaders/alpine_river.gdshader")
+const MIZGEFT_SCENE: PackedScene = preload("res://scenes/prologue/Mizgeft.tscn")
 
 ## World offset of Chapter I's elevated ridge plateau perched higher up the mountainside
 ## beyond the Prologue stone pass (climbing up & slightly NW around the mountain spur so
@@ -72,7 +73,9 @@ static func build_steps(ctrl: PrologueController) -> Array[Callable]:
 		func() -> void:
 			_build_cobblestone_path(ctrl)
 			_build_wall_rubble(ctrl)
-			_build_global_embers(ctrl),
+			_build_global_embers(ctrl)
+			_build_1988_details(ctrl)
+			_build_slope_oaks(ctrl),
 		func() -> void: _build_chapter1_plateau_preview(ctrl),
 		func() -> void: _build_zagros_backdrop_mountains(ctrl),
 	]
@@ -145,6 +148,25 @@ static func plateau_y(x: float, z: float) -> float:
 	return base + north_rise * (0.45 if rx < -15.5 else 1.0) + river_cut + west_terrace
 
 
+## Levelled ground (dx off the route, z, radius across, radius along, height above the
+## lane there): the mizgeft's terrace.
+const TERRAIN_PADS: Array = [
+	[11.6, -33.0, 7.4, 6.6, 0.3],
+]
+
+
+## Terraced height for a smooth rise h: flat steps of step_h with a short steep riser.
+## Returns (height, riser weight 0..1).
+static func _terrace(h: float, step_h: float) -> Vector2:
+	var q: float = h / step_h
+	var k: float = floor(q)
+	var f: float = q - k
+	var riser_len: float = 0.32
+	var t: float = clampf((f - (1.0 - riser_len)) / riser_len, 0.0, 1.0)
+	var ts: float = t * t * (3.0 - 2.0 * t)
+	return Vector2((k + ts) * step_h, 4.0 * t * (1.0 - t))
+
+
 static func _build_terrain(ctrl: PrologueController) -> void:
 	var x_min: float = -44.0
 	var x_max: float = 42.0
@@ -163,15 +185,23 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 		var pt_raw: float = clampf((-vz - 82.0) / 22.0, 0.0, 1.0)
 		var plateau_t: float = pt_raw * pt_raw * (3.0 - 2.0 * pt_raw)
 		var rz: float = vz - PLATEAU_Z_OFFSET
+		var trail_x: float = PrologueController.path_x(vz)
 		for c in range(cols + 1):
 			var vx: float = lerpf(x_min, x_max, float(c) / float(cols))
 			var rx: float = vx - PLATEAU_X_OFFSET
-			var dist_from_road: float = absf(vx)
+			var dist_from_road: float = absf(vx - trail_x)
 			# Steeper amphitheater Zagros hillside rising on both flanks; deepens through the upper stone pass
 			var gorge_t: float = clampf((-vz - 42.0) / 36.0, 0.0, 1.0)
 			var corridor_half: float = lerpf(4.8, 3.8, gorge_t)
 			var flank_slope: float = lerpf(0.34, 0.62, gorge_t)
 			var edge_rise: float = maxf(0.0, dist_from_road - corridor_half) * flank_slope
+			# Stepped flanks: terraced fields above the village, tilted limestone benches up the
+			# gorge. Faded in from ~1 m up, so the lane edge and the houses beside it stay put.
+			var step_h: float = lerpf(1.3, 2.3, gorge_t)
+			var terr: Vector2 = _terrace(edge_rise + sin(vz * 0.07 + vx * 0.03) * 0.35 * gorge_t, step_h)
+			var terr_w: float = smoothstep(0.7, 1.6, edge_rise)
+			edge_rise = lerpf(edge_rise, terr.x, terr_w)
+			var riser: float = terr.y * terr_w
 			var rocky_noise: float = sin(vx * 0.55 + vz * 0.4) * 0.14 * clampf((dist_from_road - 3.5) / 6.0, 0.0, 1.0)
 			var vy_gorge: float = base_y + edge_rise + rocky_noise
 
@@ -186,9 +216,16 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 				vy_plat += (-17.5 - rz) * 0.72
 			var vy: float = lerpf(vy_gorge, vy_plat, plateau_t)
 			# On the East/South-East past the pass mouth, open the slope smoothly down toward the valley floor
-			if vz < -74.0 and vx > 8.5:
+			if vz < -74.0 and vx - trail_x > 8.5:
 				var east_open: float = clampf((-vz - 74.0) / 14.0, 0.0, 1.0) * (1.0 - plateau_t)
-				vy -= (vx - 8.5) * 0.95 * east_open
+				vy -= (vx - trail_x - 8.5) * 0.95 * east_open
+			for pad in TERRAIN_PADS:
+				var pc := Vector2(PrologueController.path_x(pad[1]) + float(pad[0]), float(pad[1]))
+				var pd: float = Vector2((vx - pc.x) / float(pad[2]), (vz - pc.y) / float(pad[3])).length()
+				if pd < 1.6:
+					var pad_y: float = PrologueController.slope_y(pc.y) + float(pad[4])
+					vy = lerpf(vy, pad_y, smoothstep(1.6, 1.0, pd) * (1.0 - plateau_t))
+					riser *= smoothstep(0.9, 1.4, pd)
 			vy = carve_waterfall_basin(vx, vz, vy)
 			verts.append(Vector3(vx, vy, vz))
 
@@ -199,6 +236,10 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 			var col_mix: float = clampf((dist_from_road - 2.6) / 4.0, 0.0, 1.0)
 			var col: Color = road_col.lerp(verge_col, col_mix)
 			var wild: float = col_mix
+			# Terrace risers: bare pale limestone and dry-stone facing, no grass on them.
+			if riser > 0.05 and plateau_t < 0.99:
+				col = col.lerp(Color("#8C8374").lerp(Color("#9A8F7C"), pass_t), riser * 0.85)
+				wild *= 1.0 - riser * 0.9
 			if plateau_t > 0.01:
 				var camp_dist: float = Vector2(rx - 0.5, rz - 2.0).length()
 				var camp_t: float = clampf(1.0 - camp_dist / 10.5, 0.0, 1.0)
@@ -230,7 +271,7 @@ static func _scatter_ground_life(ctrl: PrologueController) -> void:
 	rng.seed = 1988
 	var near_alley := func(x: float, z: float) -> float:
 		var half: float = 18.0 if z < -85.0 else 9.0
-		return clampf(1.0 - (absf(x) - half) / 8.0, 0.0, 1.0)
+		return clampf(1.0 - (absf(x - PrologueController.path_x(z)) - half) / 8.0, 0.0, 1.0)
 	GroundKit.scatter_tufts(ctrl.env_root, ctrl._ground, rng, 2200, [
 		[GroundKit.Tuft.DRY_GRASS, 6.0, Color("#A4946E")],
 		[GroundKit.Tuft.GRASS, 1.8, Color("#6C6B4B")],
@@ -241,19 +282,28 @@ static func _scatter_ground_life(ctrl: PrologueController) -> void:
 
 
 static func _build_corridor_boundaries(ctrl: PrologueController) -> void:
-	# Lower village alley (x = ±5.2) tapering smoothly into the upper limestone passage (x = ±4.1)
-	var walls: Array[Dictionary] = [
-		{"pos": Vector3(-5.2, 6.5, -17.0),  "size": Vector3(1.0, 18.0, 58.0), "rot": 0.0},
-		{"pos": Vector3(5.2, 6.5, -17.0),   "size": Vector3(1.0, 18.0, 58.0), "rot": 0.0},
-		{"pos": Vector3(-4.65, 11.0, -46.0),"size": Vector3(1.0, 18.0, 3.6),  "rot": -20.0},
-		{"pos": Vector3(4.65, 11.0, -46.0), "size": Vector3(1.0, 18.0, 3.6),  "rot": 20.0},
-		{"pos": Vector3(-4.1, 14.0, -68.5), "size": Vector3(1.0, 22.0, 45.0), "rot": 0.0},
-		{"pos": Vector3(4.1, 14.0, -68.5),  "size": Vector3(1.0, 22.0, 45.0), "rot": 0.0},
-		{"pos": Vector3(0.0, 2.0, 11.2),    "size": Vector3(14.0, 6.0, 1.0),  "rot": 0.0},
-		{"pos": Vector3(0.0, 18.0, -90.5),  "size": Vector3(14.0, 14.0, 1.0), "rot": 0.0},
-	]
-	for w in walls:
-		ctrl._add_boundary_wall("CorridorBoundary", w["pos"], w["size"], float(w["rot"]))
+	# End caps below the courtyard and beyond the pass mouth.
+	ctrl._add_boundary_wall("CorridorBoundary", Vector3(0.0, 2.0, 11.2), Vector3(14.0, 6.0, 1.0), 0.0)
+	ctrl._add_boundary_wall("CorridorBoundary", Vector3(0.0, 18.0, -90.5), Vector3(14.0, 14.0, 1.0), 0.0)
+	# Short overlapping wall pieces follow the winding route from the courtyard to the
+	# pass: ±5.2 m through the village, tapering into the limestone passage's ±4.1.
+	var half_at := func(z: float) -> float:
+		return lerpf(5.2, 4.1, clampf((-37.0 - z) / 11.0, 0.0, 1.0))
+	var z0: float = 11.2
+	while z0 > -91.0:
+		var z1: float = maxf(z0 - 2.5, -91.0)
+		var zm: float = (z0 + z1) * 0.5
+		for side in [-1.0, 1.0]:
+			var a := Vector2(PrologueController.path_x(z0) + side * half_at.call(z0), z0)
+			var b := Vector2(PrologueController.path_x(z1) + side * half_at.call(z1), z1)
+			var d: Vector2 = b - a
+			ctrl._add_boundary_wall(
+				"CorridorBoundary",
+				Vector3((a.x + b.x) * 0.5, PrologueController.slope_y(zm) + 6.0, zm),
+				Vector3(1.0, 22.0, d.length() + 0.7),
+				rad_to_deg(atan2(d.x, d.y))
+			)
+		z0 = z1
 
 
 static func _build_village_props(ctrl: PrologueController) -> void:
@@ -290,93 +340,163 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 		ctrl.triggers_root
 	)
 
-	# --- Beat 2: Varied Hawraman Stepped Amphitheater Alley ---
-	var house_placements: Array[Dictionary] = [
-		{"key": "alley_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-7.0, PrologueController.slope_y(-3.8) + 0.4, -3.8), "rot": -82.0, "sc": Vector3(1.0, 1.0, 1.0)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(7.6, PrologueController.slope_y(-2.8) + 0.5, -2.8), "rot": 94.0, "sc": Vector3(0.98, 1.0, 0.98)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(-7.8, PrologueController.slope_y(-12.5) + 0.6, -12.5), "rot": -94.0, "sc": Vector3(1.02, 1.05, 1.0)},
-		{"key": "mid_hut", "scene": HOUSE_HUT_BURNED, "pos": Vector3(6.8, PrologueController.slope_y(-11.0) + 0.4, -11.0), "rot": 82.0, "sc": Vector3(1.08, 1.05, 1.0)},
-		{"key": "upper_eywan", "scene": HOUSE_EYWAN, "pos": Vector3(-7.6, PrologueController.slope_y(-21.5) + 0.5, -21.5), "rot": -86.0, "sc": Vector3(0.95, 1.02, 0.95)},
-		{"scene": HOUSE_TOWER, "pos": Vector3(7.2, PrologueController.slope_y(-19.5) + 0.5, -19.5), "rot": 98.0, "sc": Vector3(1.04, 1.08, 1.04)},
-		{"scene": HOUSE_HUT, "pos": Vector3(-6.8, PrologueController.slope_y(-29.5) + 0.4, -29.5), "rot": -78.0, "sc": Vector3(1.0, 1.0, 1.0)},
-
-		{"scene": HOUSE_EYWAN, "pos": Vector3(-13.8, PrologueController.slope_y(-1.0) + 3.6, -1.0), "rot": -85.0, "sc": Vector3(1.0, 1.05, 1.0)},
-		{"key": "hill_tower", "scene": HOUSE_TOWER_BURNED, "pos": Vector3(-14.2, PrologueController.slope_y(-10.0) + 4.0, -10.0), "rot": -92.0, "sc": Vector3(1.05, 1.1, 1.05)},
-		{"scene": HOUSE_HUT, "pos": Vector3(-13.5, PrologueController.slope_y(-18.5) + 3.8, -18.5), "rot": -80.0, "sc": Vector3(1.1, 1.05, 1.1)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(14.0, PrologueController.slope_y(-7.5) + 3.7, -7.5), "rot": 96.0, "sc": Vector3(1.05, 1.05, 1.05)},
-		{"scene": HOUSE_EYWAN, "pos": Vector3(14.5, PrologueController.slope_y(-17.0) + 4.1, -17.0), "rot": 88.0, "sc": Vector3(1.0, 1.0, 1.0)},
-		{"scene": HOUSE_TOWER, "pos": Vector3(-20.5, PrologueController.slope_y(-13.0) + 7.2, -13.0), "rot": -84.0, "sc": Vector3(1.1, 1.15, 1.1)},
-		{"scene": HOUSE_TERRACE, "pos": Vector3(20.5, PrologueController.slope_y(-12.5) + 7.0, -12.5), "rot": 92.0, "sc": Vector3(1.08, 1.1, 1.08)},
+	# --- Beat 2: the winding lane up through four family compounds and two walled orchards ---
+	# Positions are (dx metres off the route, z): see PrologueController.path_x. Rotations are
+	# for a straight lane; _trail_rot adds the route's heading so fronts stay square to it
+	# as it bends. Buildings stand on the lowest ground under their footprint and are dug
+	# into the hillside behind, as village houses are.
+	# Burning beat houses: their fires, the tower's roof collapse and the hut whose roof
+	# closes the way back are staged on these models (PrologueController._build_fires).
+	var beat_houses: Array[Dictionary] = [
+		{"key": "alley_tower", "scene": HOUSE_TOWER_BURNED, "dx": -7.0, "z": -3.8, "rot": -71.0, "sc": Vector3.ONE, "r": 2.3},
+		{"key": "mid_hut", "scene": HOUSE_HUT_BURNED, "dx": 6.8, "z": -11.0, "rot": 82.0, "sc": Vector3(1.08, 1.05, 1.0), "r": 2.4},
+		{"key": "upper_hut", "scene": HOUSE_HUT_BURNED, "dx": -7.6, "z": -21.6, "rot": -107.0, "sc": Vector3(1.06, 1.04, 1.02), "r": 2.4},
+		{"key": "hill_hut", "scene": HOUSE_HUT_BURNED, "dx": -15.2, "z": -8.4, "rot": -82.0, "sc": Vector3(1.1, 1.08, 1.1), "r": 2.6},
 	]
-	for hp in house_placements:
-		var inst: Node3D = ctrl._place_prop(hp["scene"], hp["pos"], hp["rot"], hp["sc"])
-		if hp.has("key"):
-			ctrl._burning_houses[String(hp["key"])] = inst
-		var hpos: Vector3 = hp["pos"] as Vector3
-		if hpos.x > 0.0 and hpos.x < 10.0:
+	for hp in beat_houses:
+		var inst: Node3D = _place_house(ctrl, hp["scene"], hp["dx"], hp["z"], hp["rot"], hp["sc"], hp["r"])
+		ctrl._burning_houses[String(hp["key"])] = inst
+		if float(hp["dx"]) > 0.0 and float(hp["dx"]) < 11.0:
 			ctrl._setup_house_cutaway(inst)
 
-	for z_wall in [-0.5, -8.5, -17.5, -25.0, -33.0]:
-		ctrl._place_prop(WALL_SCENE, Vector3(-4.5, PrologueController.slope_y(z_wall), z_wall), 90.0)
-		ctrl._place_prop(WALL_SCENE, Vector3(4.5, PrologueController.slope_y(z_wall + 1.4), z_wall + 1.4), 90.0)
+	# Single-storey stone-and-mud homes (VillageKit), each with its axur stable or a
+	# cement-block annex. Door points (door_x) line up with the villagers' exits in
+	# PrologueController._build_fleeing_villagers.
+	var kit_houses: Array[Dictionary] = [
+		# East of the lane below the burning hut: the house the young man runs out of.
+		{"dx": 11.0, "z": -3.0, "rot": 112.0, "w": 6.2, "d": 4.6, "h": 2.95, "seed": 101, "kelim": true,
+			"opts": {"annex": "axur", "annex_side": -1.0, "annex_w": 2.6, "door_x": -0.6, "shutters": "shutter", "plaster": "plaster_ochre"}},
+		# West, between the tower and Dapîr Gulê's wall, with a cinder-block room added on.
+		{"dx": -10.4, "z": -12.8, "rot": -108.0, "w": 6.0, "d": 4.6, "h": 2.85, "seed": 102, "kelim": true,
+			"opts": {"annex": "cinder", "annex_side": 1.0, "annex_w": 2.7, "door_x": -0.7, "plaster": "plaster_tan"}},
+		# West, the last house before the cart: tin awning over the door, water tank on the roof.
+		{"dx": -8.2, "z": -29.6, "rot": -62.0, "w": 5.8, "d": 4.4, "h": 2.8, "seed": 103, "cans": true,
+			"opts": {"awning": true, "tank": true, "door_x": -1.2, "plaster": "plaster_buff", "shutters": ""}},
+		# Up the western slope: the family's own stable above the courtyard.
+		{"dx": -13.8, "z": 0.6, "rot": -95.0, "w": 4.8, "d": 3.8, "h": 2.5, "seed": 104,
+			"opts": {"annex": "axur", "annex_side": -1.0, "annex_w": 2.8, "windows": 1, "roller": true}},
+		{"dx": -13.4, "z": -19.6, "rot": -92.0, "w": 6.4, "d": 4.6, "h": 3.0, "seed": 105,
+			"opts": {"patches": 3, "roller": true, "plaster": "plaster_ochre"}},
+		{"dx": -21.8, "z": -13.6, "rot": -70.0, "w": 7.0, "d": 5.0, "h": 3.1, "seed": 106,
+			"opts": {"annex": "axur", "annex_side": 1.0, "annex_w": 3.2}},
+		{"dx": -21.2, "z": -26.6, "rot": -86.0, "w": 5.4, "d": 4.2, "h": 2.7, "seed": 107, "opts": {}},
+		# Up the eastern slope.
+		{"dx": 17.6, "z": -4.6, "rot": 84.0, "w": 6.6, "d": 4.8, "h": 3.0, "seed": 108,
+			"opts": {"annex": "cinder", "annex_side": -1.0, "annex_w": 2.6, "plaster": "plaster_tan"}},
+		# The orchard's house, looking down over its trees.
+		{"dx": 16.2, "z": -19.4, "rot": 98.0, "w": 6.0, "d": 4.6, "h": 2.9, "seed": 109,
+			"opts": {"annex": "axur", "annex_side": 1.0, "annex_w": 2.6, "shutters": "shutter"}},
+		{"dx": 20.4, "z": -10.8, "rot": 110.0, "w": 5.6, "d": 4.4, "h": 2.8, "seed": 110, "opts": {"roller": true}},
+		{"dx": 20.8, "z": -27.8, "rot": 94.0, "w": 5.4, "d": 4.2, "h": 2.7, "seed": 111, "opts": {"plaster": "plaster_ochre"}},
+	]
+	for kh in kit_houses:
+		var house: Node3D = VillageKit.house(kh["w"], kh["d"], kh["h"], kh["seed"], kh["opts"])
+		_place_kit(ctrl, house, kh["dx"], kh["z"], kh["rot"], maxf(kh["w"], kh["d"]) * 0.45)
+		if float(kh["dx"]) > 0.0 and float(kh["dx"]) < 11.0:
+			ctrl._setup_house_cutaway(house)
+		if kh.get("kelim", false):
+			# A woven kelîm left hanging over the front wall beside the door.
+			var kx: float = float(kh["opts"].get("door_x", 0.0)) + 1.3
+			var kp: Vector3 = house.transform * Vector3(kx, 1.5, -float(kh["d"]) * 0.5 - 0.06)
+			ctrl._place_prop(HANGING_KELIM_SCENE, kp, house.rotation_degrees.y - 180.0)
+		if kh.get("cans", false):
+			var door: Vector3 = house.transform * (house.get_meta("door_local") as Vector3)
+			var cans := VillageKit.jerrycans([[Vector3(0, 0, 0), 12.0, "yellow"], [Vector3(0.42, 0, 0.1), -20.0, "blue"], [Vector3(0.15, 0, 0.55), 70.0, "blue", true]])
+			cans.position = door + (house.transform.basis * Vector3(1.0, 0.0, 0.0)) + Vector3(0, -0.02, 0)
+			cans.rotation_degrees.y = house.rotation_degrees.y
+			ctrl.env_root.add_child(cans)
+
+	# The mizgeft on its levelled terrace above the lane (TERRAIN_PADS): untouched by the fire.
+	var mosque: Node3D = MIZGEFT_SCENE.instantiate() as Node3D
+	var mz: float = -33.0
+	var mpos: Vector3 = _on_trail(11.6, mz)
+	mpos.y = PrologueController.slope_y(mz) + float(TERRAIN_PADS[0][4]) - 0.03
+	mosque.position = mpos
+	mosque.rotation_degrees.y = _trail_rot(90.0, mz)
+	ctrl.env_root.add_child(mosque)
+	ctrl._setup_house_cutaway(mosque)
+	ctrl.set_meta("mizgeft", mosque)
+
+	# Courtyard walls fronting the lane, staggered in and out and a few degrees askew.
+	# (The ones carrying the çira lamps at z -8.5 / -16.1 and Dapîr Gulê's at z -17.5 only turn
+	# about their middle, so the lamps and her seat stay put.) The two at z -16.1 / -23.6 are
+	# the lane side of the eastern orchard.
+	var yard_walls: Array[Vector3] = [
+		Vector3(-4.4, -0.9, 84.0), Vector3(-4.55, -8.5, 95.0), Vector3(-4.45, -17.5, 87.0),
+		Vector3(-4.75, -25.6, 96.0), Vector3(-4.3, -32.4, 83.0),
+		Vector3(4.5, 0.9, 93.0), Vector3(4.3, -6.6, 85.0), Vector3(4.5, -16.1, 96.0),
+		Vector3(4.6, -23.6, 86.0),
+	]
+	for yw in yard_walls:
+		ctrl._place_prop(WALL_SCENE, _on_trail(yw.x, yw.y), _trail_rot(yw.z, yw.y))
+
+	_build_orchards_and_yards(ctrl)
 
 	# --- Beat 3: Overturned Cart Bottleneck (z = -27) ---
-	ctrl._place_prop(CART_SCENE, Vector3(-1.35, PrologueController.slope_y(-27.0), -27.0), 28.0, Vector3.ONE)
-	ctrl._place_prop(TANUR_SCENE, Vector3(3.4, PrologueController.slope_y(-29.5), -29.5), 40.0, Vector3.ONE)
+	ctrl._place_prop(CART_SCENE, _on_trail(-1.35, -27.0), _trail_rot(28.0, -27.0), Vector3.ONE)
+	ctrl._place_prop(TANUR_SCENE, _on_trail(3.4, -29.5), _trail_rot(40.0, -29.5), Vector3.ONE)
 
 	# --- Beat 4 & 5: Searchlight Ridge & Long Rocky Limestone Mountain Passage (z = -37 to -92) ---
-	# Tier 1: continuous flanking angular limestone walls forming a genuine mountain defile
-	# flush along the walkable corridor edge (|x| >= 3.55 + sc.x * 1.65 -> zero rock clipping),
-	# rising taller as the trail climbs and widening past z = -84 toward the high Zagros ridges.
+	# Positions here are (dx from the S-curved trail, z): see PrologueController.path_x.
+	# Tier 1: angular limestone blocks flanking the walkable corridor, kept clear of it
+	# (|dx| >= 3.6 + sc.x * 1.65, plus a little for the curve). Not paired across the trail:
+	# tight clusters stand on the outside of each bend (east around z -50, west around
+	# z -68), the inside of a bend stays open, with scattered blocks and the oak groves.
 	var rock_placements: Array[Dictionary] = [
-		{"pos": Vector3(-6.8, PrologueController.slope_y(-37.0), -37.0), "rot": 15.0,  "sc": Vector3(1.4, 1.3, 1.3)},
-		{"pos": Vector3(6.8,  PrologueController.slope_y(-39.5), -39.5), "rot": -35.0, "sc": Vector3(1.4, 1.4, 1.3)},
-		{"pos": Vector3(-6.9, PrologueController.slope_y(-46.5), -46.5), "rot": 60.0,  "sc": Vector3(1.7, 1.7, 1.6)},
-		{"pos": Vector3(7.0,  PrologueController.slope_y(-48.0), -48.0), "rot": -20.0, "sc": Vector3(1.7, 1.8, 1.6)},
-		{"pos": Vector3(-6.8, PrologueController.slope_y(-52.5), -52.5), "rot": 32.0,  "sc": Vector3(1.9, 2.1, 1.8)},
-		{"pos": Vector3(6.9,  PrologueController.slope_y(-54.0), -54.0), "rot": -52.0, "sc": Vector3(1.9, 2.2, 1.8)},
-		{"pos": Vector3(-7.0, PrologueController.slope_y(-58.5), -58.5), "rot": 12.0,  "sc": Vector3(2.0, 2.4, 2.0)},
-		{"pos": Vector3(7.1,  PrologueController.slope_y(-60.0), -60.0), "rot": -38.0, "sc": Vector3(2.1, 2.5, 2.0)},
-		{"pos": Vector3(-7.2, PrologueController.slope_y(-64.5), -64.5), "rot": 48.0,  "sc": Vector3(2.2, 2.7, 2.1)},
-		{"pos": Vector3(7.3,  PrologueController.slope_y(-66.0), -66.0), "rot": -24.0, "sc": Vector3(2.2, 2.8, 2.1)},
-		{"pos": Vector3(-7.5, PrologueController.slope_y(-71.0), -71.0), "rot": 22.0,  "sc": Vector3(2.3, 3.0, 2.2)},
-		{"pos": Vector3(7.6,  PrologueController.slope_y(-72.5), -72.5), "rot": -44.0, "sc": Vector3(2.4, 3.1, 2.2)},
-		{"pos": Vector3(-7.9, PrologueController.slope_y(-78.0), -78.0), "rot": 58.0,  "sc": Vector3(2.5, 3.3, 2.4)},
-		{"pos": Vector3(8.0,  PrologueController.slope_y(-79.5), -79.5), "rot": -30.0, "sc": Vector3(2.6, 3.2, 2.4)},
+		# West flank
+		{"dx": -7.6,  "z": -44.5, "rot": 60.0,  "sc": Vector3(1.6, 1.5, 1.5)},
+		{"dx": -6.4,  "z": -56.5, "rot": 32.0,  "sc": Vector3(1.2, 1.4, 1.2)},
+		{"dx": -7.6,  "z": -61.5, "rot": 12.0,  "sc": Vector3(2.0, 2.4, 2.0)},
+		{"dx": -8.7,  "z": -64.5, "rot": 48.0,  "sc": Vector3(2.4, 2.9, 2.2)},
+		{"dx": -7.9,  "z": -67.8, "rot": -15.0, "sc": Vector3(2.1, 2.6, 2.0)},
+		{"dx": -8.4,  "z": -71.2, "rot": 22.0,  "sc": Vector3(2.3, 3.0, 2.2)},
+		{"dx": -10.2, "z": -73.8, "rot": 75.0,  "sc": Vector3(1.7, 2.0, 1.6)},
+		{"dx": -8.5,  "z": -79.0, "rot": 58.0,  "sc": Vector3(2.5, 3.3, 2.4)},
+		# East flank
+		{"dx": 9.0,   "z": -47.6, "rot": -70.0, "sc": Vector3(2.2, 2.6, 2.0)},
+		{"dx": 7.7,   "z": -51.0, "rot": -52.0, "sc": Vector3(2.0, 2.3, 1.9)},
+		{"dx": 9.6,   "z": -53.6, "rot": 10.0,  "sc": Vector3(1.6, 1.8, 1.6)},
+		{"dx": 8.2,   "z": -56.0, "rot": -38.0, "sc": Vector3(2.1, 2.5, 2.0)},
+		{"dx": 6.4,   "z": -65.0, "rot": -24.0, "sc": Vector3(1.4, 1.6, 1.4)},
+		{"dx": 8.5,   "z": -75.0, "rot": -44.0, "sc": Vector3(2.4, 3.1, 2.2)},
+		{"dx": 8.6,   "z": -80.5, "rot": -30.0, "sc": Vector3(2.6, 3.2, 2.4)},
 		# Pass mouth opens asymmetrically: west wall curves out toward the plateau cliff while the east opens to the valley
-		{"pos": Vector3(-10.4, PrologueController.slope_y(-85.5), -85.5), "rot": 18.0,  "sc": Vector3(2.6, 3.1, 2.4)},
-		{"pos": Vector3(10.6,  PrologueController.slope_y(-85.0) - 0.5, -85.0), "rot": -36.0, "sc": Vector3(2.1, 2.0, 2.0)},
+		{"dx": -10.4, "z": -85.5, "rot": 18.0,  "sc": Vector3(2.6, 3.1, 2.4)},
+		{"dx": 10.6,  "z": -85.0, "rot": -36.0, "sc": Vector3(2.1, 2.0, 2.0), "y": -0.5},
 		# Tier 2: upper stepped limestone benches rising along both gorge flanks into the cliff walls
-		{"pos": Vector3(-12.2, PrologueController.slope_y(-54.0) + 3.4, -54.0), "rot": 70.0,  "sc": Vector3(2.6, 2.9, 2.3)},
-		{"pos": Vector3(12.5,  PrologueController.slope_y(-56.0) + 3.6, -56.0), "rot": -65.0, "sc": Vector3(2.6, 3.0, 2.3)},
-		{"pos": Vector3(-12.8, PrologueController.slope_y(-64.0) + 4.3, -64.0), "rot": 35.0,  "sc": Vector3(2.9, 3.4, 2.6)},
-		{"pos": Vector3(13.2,  PrologueController.slope_y(-66.0) + 4.5, -66.0), "rot": -42.0, "sc": Vector3(3.0, 3.5, 2.6)},
-		{"pos": Vector3(-13.6, PrologueController.slope_y(-74.0) + 5.0, -74.0), "rot": 52.0,  "sc": Vector3(3.2, 3.8, 2.8)},
-		{"pos": Vector3(14.0,  PrologueController.slope_y(-75.5) + 4.4, -75.5), "rot": -55.0, "sc": Vector3(3.0, 3.3, 2.6)},
-		{"pos": Vector3(-16.5, PrologueController.slope_y(-84.5) + 4.8, -84.5), "rot": 24.0,  "sc": Vector3(3.2, 3.6, 2.8)},
+		{"dx": -12.2, "z": -52.0, "rot": 70.0,  "sc": Vector3(2.6, 2.9, 2.3), "y": 3.4},
+		{"dx": 13.4,  "z": -57.0, "rot": -65.0, "sc": Vector3(2.6, 3.0, 2.3), "y": 3.9},
+		{"dx": -13.0, "z": -65.5, "rot": 35.0,  "sc": Vector3(2.9, 3.4, 2.6), "y": 4.4},
+		{"dx": 12.6,  "z": -64.0, "rot": -42.0, "sc": Vector3(3.0, 3.5, 2.6), "y": 4.2},
+		{"dx": -14.6, "z": -72.0, "rot": 52.0,  "sc": Vector3(3.2, 3.8, 2.8), "y": 5.4},
+		{"dx": 14.0,  "z": -77.0, "rot": -55.0, "sc": Vector3(3.0, 3.3, 2.6), "y": 4.4},
+		{"dx": -16.5, "z": -84.5, "rot": 24.0,  "sc": Vector3(3.2, 3.6, 2.8), "y": 4.8},
 	]
+	var rock_warm: Dictionary = {}
 	for rp in rock_placements:
-		ctrl._place_prop(ROCK_SCENE, rp["pos"], rp["rot"], rp["sc"])
+		var rock: Node3D = ctrl._place_prop(ROCK_SCENE, _on_trail(rp["dx"], rp["z"], rp.get("y", 0.0)), rp["rot"], rp["sc"])
+		_warm_limestone(rock, rock_warm, 0.32)
 
 	# Shepherd's angular limestone cairns marking the farewell spot and the mouth of the high pass
-	Chapter2SetBuilder._build_limestone_cairn(ctrl, Vector3(2.95, PrologueController.slope_y(-63.5), -63.5), 0, false)
-	Chapter2SetBuilder._build_limestone_cairn(ctrl, Vector3(-2.90, PrologueController.slope_y(-75.0), -75.0), 1, false)
+	Chapter2SetBuilder._build_limestone_cairn(ctrl, _on_trail(2.95, -63.5), 0, false)
+	Chapter2SetBuilder._build_limestone_cairn(ctrl, _on_trail(-2.90, -75.0), 1, false)
 
+	# Berû oaks grouped in the shelter on the inside of each bend, never in facing pairs.
 	var oak_placements: Array[Dictionary] = [
-		{"pos": Vector3(-5.6, PrologueController.slope_y(-42.5), -42.5), "rot": 20.0,  "sc": Vector3(1.05, 1.05, 1.05)},
-		{"pos": Vector3(5.8,  PrologueController.slope_y(-45.5), -45.5), "rot": -45.0, "sc": Vector3(1.15, 1.1, 1.15)},
-		{"pos": Vector3(-4.8, PrologueController.slope_y(-52.5), -52.5), "rot": 85.0,  "sc": Vector3(1.05, 1.05, 1.05)},
-		{"pos": Vector3(5.0,  PrologueController.slope_y(-58.5), -58.5), "rot": -15.0, "sc": Vector3(0.92, 0.92, 0.92)},
-		{"pos": Vector3(-4.9, PrologueController.slope_y(-68.0), -68.0), "rot": 35.0,  "sc": Vector3(0.84, 0.84, 0.84)},
+		{"dx": -5.4, "z": -51.8, "rot": 85.0,  "sc": Vector3(1.15, 1.1, 1.15)},
+		{"dx": -6.5, "z": -54.0, "rot": -40.0, "sc": Vector3(0.9, 0.9, 0.9)},
+		{"dx": 5.4,  "z": -60.5, "rot": -15.0, "sc": Vector3(0.92, 0.92, 0.92)},
+		{"dx": 5.9,  "z": -68.0, "rot": 35.0,  "sc": Vector3(1.0, 1.0, 1.0)},
+		{"dx": 5.1,  "z": -70.6, "rot": -70.0, "sc": Vector3(0.84, 0.84, 0.84)},
 	]
 	for op in oak_placements:
-		var oak_inst: Node3D = ctrl._place_prop(OAK_SCENE, op["pos"], op["rot"], op["sc"])
+		var oak_inst: Node3D = ctrl._place_prop(OAK_SCENE, _on_trail(op["dx"], op["z"]), op["rot"], op["sc"])
 		ctrl._sway_nodes.append(oak_inst)
 
 	# Ledge juniper scrub clinging to the high limestone pass walls
 	for jz in [-56.0, -62.0, -69.5, -76.5, -83.5]:
 		var side: float = -3.75 if int(absf(jz)) % 2 == 0 else 3.75
-		var jun: Node3D = ctrl._place_prop(JUNIPER_SCENE, Vector3(side, PrologueController.slope_y(jz) + 0.12, jz), jz * 11.0, Vector3(0.92, 0.92, 0.92))
+		var jun: Node3D = ctrl._place_prop(JUNIPER_SCENE, _on_trail(side, jz, 0.12), jz * 11.0, Vector3(0.92, 0.92, 0.92))
 		ctrl._sway_nodes.append(jun)
 
 	# Cool alpine moonlight & drifting pass mist guiding the eye out into the high mountains
@@ -385,12 +505,12 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 	pass_light.light_color = Color("#9EAAB5")
 	pass_light.light_energy = 3.5
 	pass_light.omni_range = 24.0
-	pass_light.position = Vector3(0.0, PrologueController.slope_y(-78.0) + 4.2, -78.0)
+	pass_light.position = _on_trail(0.0, -78.0, 4.2)
 	ctrl.env_root.add_child(pass_light)
 
 	var pass_mist := GPUParticles3D.new()
 	pass_mist.name = "UpperPassMist"
-	pass_mist.position = Vector3(0.0, PrologueController.slope_y(-74.0) + 2.4, -74.0)
+	pass_mist.position = _on_trail(0.0, -74.0, 2.4)
 	pass_mist.amount = 28
 	pass_mist.lifetime = 9.5
 	pass_mist.preprocess = 5.0
@@ -428,19 +548,18 @@ static func _build_village_details(ctrl: PrologueController) -> void:
 
 	# 2. Hanging woven Kurdish kelîm rugs draped over village balconies & walls
 	ctrl._place_prop(HANGING_KELIM_SCENE, Vector3(-4.52, PrologueController.slope_y(4.5) + 1.48, 3.65), 90.0, Vector3(1.0, 1.0, 1.0))
-	ctrl._place_prop(HANGING_KELIM_SCENE, Vector3(5.35, PrologueController.slope_y(-2.8) + 1.48, -2.10), -86.0, Vector3(1.0, 1.0, 1.0))
-	ctrl._place_prop(HANGING_KELIM_SCENE, Vector3(-5.55, PrologueController.slope_y(-12.5) + 1.50, -11.75), 86.0, Vector3(1.0, 1.0, 1.0))
+	# (Two more hang on the kit houses up the lane: see _build_village_props.)
 
 	# 3. Arched carved limestone village spring (kanî) with copper jugs & spîndar poplars
 	ctrl._place_prop(STONE_KANI_SCENE, Vector3(4.35, PrologueController.slope_y(0.25), 0.25), -84.0, Vector3(1.0, 1.0, 1.0))
 	ctrl._place_prop(KUZE_JUGS_SCENE, Vector3(3.65, PrologueController.slope_y(1.15), 1.15), 40.0, Vector3(0.95, 0.95, 0.95))
 	ctrl._place_prop(CIRA_LAMP_SCENE, Vector3(3.95, PrologueController.slope_y(0.25) + 0.50, 0.25), -40.0, Vector3(1.05, 1.05, 1.05))
+	# One spîndar poplar by the spring (they grow where there is water); walnuts by the houses.
 	var village_trees: Array[Dictionary] = [
 		{"scene": POPLAR_SCENE, "pos": Vector3(6.4, PrologueController.slope_y(1.8), 1.8),     "rot": 15.0,  "sc": Vector3(0.95, 1.02, 0.95)},
-		{"scene": POPLAR_SCENE, "pos": Vector3(7.2, PrologueController.slope_y(-1.2), -1.2),   "rot": -42.0, "sc": Vector3(0.88, 0.92, 0.88)},
-		{"scene": POPLAR_SCENE, "pos": Vector3(-7.4, PrologueController.slope_y(6.2), 6.2),    "rot": 65.0,  "sc": Vector3(0.92, 0.96, 0.92)},
+		{"scene": WALNUT_SCENE, "pos": Vector3(-7.6, PrologueController.slope_y(6.6), 6.6),    "rot": 65.0,  "sc": Vector3(0.8, 0.8, 0.8)},
 		{"scene": WALNUT_SCENE, "pos": Vector3(8.4, PrologueController.slope_y(6.5), 6.5),     "rot": -28.0, "sc": Vector3(0.92, 0.90, 0.92)},
-		{"scene": WALNUT_SCENE, "pos": Vector3(-8.2, PrologueController.slope_y(-5.5), -5.5),  "rot": 48.0,  "sc": Vector3(0.88, 0.86, 0.88)},
+		{"scene": WALNUT_SCENE, "pos": _on_trail(-8.2, -5.5),  "rot": 48.0,  "sc": Vector3(0.88, 0.86, 0.88)},
 	]
 	for vt in village_trees:
 		var vt_inst: Node3D = ctrl._place_prop(vt["scene"], vt["pos"], vt["rot"], vt["sc"])
@@ -453,41 +572,43 @@ static func _build_village_details(ctrl: PrologueController) -> void:
 	ctrl.env_root.add_child(kani_lt)
 
 	# 4. Hand-hewn Hawraman wooden roof ladders
-	ctrl._place_prop(WOODEN_LADDER_SCENE, Vector3(-4.65, PrologueController.slope_y(-3.2), -3.2), 92.0, Vector3(1.0, 1.05, 1.0))
-	ctrl._place_prop(WOODEN_LADDER_SCENE, Vector3(4.55, PrologueController.slope_y(-10.4), -10.4), -92.0, Vector3(0.98, 1.0, 0.98))
-	ctrl._place_prop(WOODEN_LADDER_SCENE, Vector3(-4.55, PrologueController.slope_y(-20.8), -20.8), 88.0, Vector3(1.02, 1.08, 1.02))
+	ctrl._place_prop(WOODEN_LADDER_SCENE, _on_trail(-4.65, -3.2), _trail_rot(97.0, -3.2), Vector3(1.0, 1.05, 1.0))
+	ctrl._place_prop(WOODEN_LADDER_SCENE, _on_trail(4.55, -10.4), _trail_rot(-92.0, -10.4), Vector3(0.98, 1.0, 0.98))
+	ctrl._place_prop(WOODEN_LADDER_SCENE, _on_trail(-4.95, -20.2), _trail_rot(80.0, -20.2), Vector3(1.0, 0.92, 1.0))
 
 	# 5. Dropped suitcases & tied bohçe bundles along the alley
-	ctrl._place_prop(FLEEING_BUNDLES_SCENE, Vector3(2.85, PrologueController.slope_y(-6.8), -6.8), -42.0, Vector3(1.05, 1.05, 1.05))
-	ctrl._place_prop(FLEEING_BUNDLES_SCENE, Vector3(-2.95, PrologueController.slope_y(-17.8), -17.8), 55.0, Vector3(1.0, 1.0, 1.0))
-	ctrl._place_prop(FLEEING_BUNDLES_SCENE, Vector3(2.75, PrologueController.slope_y(-30.5), -30.5), -110.0, Vector3(0.98, 0.98, 0.98))
-	var pom_alley: Node3D = ctrl._place_prop(POM_TREE_SCENE, Vector3(-4.7, PrologueController.slope_y(-8.0), -8.0), -45.0, Vector3(0.95, 0.95, 0.95))
+	ctrl._place_prop(FLEEING_BUNDLES_SCENE, _on_trail(2.85, -6.8), -42.0, Vector3(1.05, 1.05, 1.05))
+	ctrl._place_prop(FLEEING_BUNDLES_SCENE, _on_trail(-2.95, -17.8), 55.0, Vector3(1.0, 1.0, 1.0))
+	ctrl._place_prop(FLEEING_BUNDLES_SCENE, _on_trail(2.75, -30.5), -110.0, Vector3(0.98, 0.98, 0.98))
+	var pom_alley: Node3D = ctrl._place_prop(POM_TREE_SCENE, _on_trail(-4.7, -8.0), -45.0, Vector3(0.95, 0.95, 0.95))
 	ctrl._sway_nodes.append(pom_alley)
 
 	# 6. Weathered shepherd stone ruins & windswept gnarled berû oaks on the pass
-	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(-4.8, PrologueController.slope_y(-37.5), -37.5), 18.0, Vector3(1.05, 1.05, 1.05))
-	ctrl._place_prop(STONE_RUIN_SCENE, Vector3(5.0, PrologueController.slope_y(-47.5), -47.5), -158.0, Vector3(1.15, 1.1, 1.15))
-	var pass_oak_l: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, Vector3(-5.8, PrologueController.slope_y(-43.5), -43.5), 24.0, Vector3(1.15, 1.15, 1.15))
-	var pass_oak_r: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, Vector3(6.2, PrologueController.slope_y(-53.0), -53.0), -135.0, Vector3(1.25, 1.2, 1.25))
+	var ruin_pos: Vector3 = _on_trail(-11.0, -46.5)
+	ruin_pos.y = ctrl._ground.height(ruin_pos.x, ruin_pos.z) - 0.1
+	ctrl._place_prop(STONE_RUIN_SCENE, ruin_pos, 18.0, Vector3(1.05, 1.05, 1.05))
+	ctrl._place_prop(STONE_RUIN_SCENE, _on_trail(5.0, -59.0), -158.0, Vector3(1.15, 1.1, 1.15))
+	var pass_oak_l: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, _on_trail(-5.9, -44.0), 24.0, Vector3(1.15, 1.15, 1.15))
+	var pass_oak_r: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, _on_trail(6.3, -63.0), -135.0, Vector3(1.25, 1.2, 1.25))
 	ctrl._sway_nodes.append(pass_oak_l)
 	ctrl._sway_nodes.append(pass_oak_r)
 	var pass_scrub: Array[Dictionary] = [
-		{"scene": PISTACHIO_SCENE, "pos": Vector3(5.6, PrologueController.slope_y(-38.2), -38.2),  "rot": 35.0,   "sc": Vector3(0.95, 0.95, 0.95)},
-		{"scene": PISTACHIO_SCENE, "pos": Vector3(-6.4, PrologueController.slope_y(-49.8), -49.8), "rot": -75.0,  "sc": Vector3(1.05, 1.0, 1.05)},
-		{"scene": JUNIPER_SCENE,   "pos": Vector3(-4.9, PrologueController.slope_y(-40.5), -40.5), "rot": 18.0,   "sc": Vector3(0.95, 0.95, 0.95)},
-		{"scene": JUNIPER_SCENE,   "pos": Vector3(5.1, PrologueController.slope_y(-50.2), -50.2),  "rot": -120.0, "sc": Vector3(1.0, 1.0, 1.0)},
-		{"scene": DEADWOOD_SCENE,  "pos": Vector3(-5.1, PrologueController.slope_y(-44.6), -44.6), "rot": 42.0,   "sc": Vector3(0.95, 0.95, 0.95)},
-		{"scene": DEADWOOD_SCENE,  "pos": Vector3(5.3, PrologueController.slope_y(-54.2), -54.2),  "rot": -60.0,  "sc": Vector3(1.0, 1.0, 1.0)},
+		{"scene": PISTACHIO_SCENE, "dx": 5.6,  "z": -38.2, "rot": 35.0,   "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": PISTACHIO_SCENE, "dx": -6.6, "z": -49.4, "rot": -75.0,  "sc": Vector3(1.05, 1.0, 1.05)},
+		{"scene": JUNIPER_SCENE,   "dx": -4.6, "z": -43.4, "rot": 18.0,   "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": JUNIPER_SCENE,   "dx": 5.1,  "z": -50.2, "rot": -120.0, "sc": Vector3(1.0, 1.0, 1.0)},
+		{"scene": DEADWOOD_SCENE,  "dx": -5.1, "z": -46.6, "rot": 42.0,   "sc": Vector3(0.95, 0.95, 0.95)},
+		{"scene": DEADWOOD_SCENE,  "dx": 5.3,  "z": -66.2, "rot": -60.0,  "sc": Vector3(1.0, 1.0, 1.0)},
 	]
 	for ps in pass_scrub:
-		var ps_inst: Node3D = ctrl._place_prop(ps["scene"], ps["pos"], ps["rot"], ps["sc"])
+		var ps_inst: Node3D = ctrl._place_prop(ps["scene"], _on_trail(ps["dx"], ps["z"]), ps["rot"], ps["sc"])
 		if ps["scene"] != DEADWOOD_SCENE:
 			ctrl._sway_nodes.append(ps_inst)
 
 	# Traditional brass çira oil lamps on dry-stone walls & oak torch (meşale)
 	var cira_wall_spots: Array[Dictionary] = [
-		{"pos": Vector3(-4.15, PrologueController.slope_y(-8.5) + 0.72, -8.5),   "rot": 20.0,  "energy": 1.35},
-		{"pos": Vector3(4.15, PrologueController.slope_y(-16.1) + 0.72, -16.1),  "rot": -35.0, "energy": 1.30},
+		{"pos": _on_trail(-4.15, -8.5, 0.72),   "rot": 20.0,  "energy": 1.35},
+		{"pos": _on_trail(4.15, -16.1, 0.72),  "rot": -35.0, "energy": 1.30},
 	]
 	for cs in cira_wall_spots:
 		ctrl._place_prop(CIRA_LAMP_SCENE, cs["pos"], cs["rot"], Vector3(1.1, 1.1, 1.1))
@@ -498,7 +619,7 @@ static func _build_village_details(ctrl: PrologueController) -> void:
 		lt.position = cs["pos"] + Vector3(0.0, 0.48, 0.0)
 		ctrl.env_root.add_child(lt)
 
-	var torch_pos := Vector3(3.45, PrologueController.slope_y(-25.6), -25.6)
+	var torch_pos: Vector3 = _on_trail(3.45, -25.6)
 	ctrl._place_prop(TORCH_MESALE_SCENE, torch_pos, -18.0, Vector3(1.0, 1.0, 1.0))
 	var torch_fire := PrologueController.FIRE_SCENE.instantiate() as FireEmitter
 	torch_fire.position = torch_pos + Vector3(0.0, 1.48, 0.0)
@@ -517,7 +638,7 @@ static func _build_village_details(ctrl: PrologueController) -> void:
 		var c: Vector2 = shrub_coords[i]
 		var sc: float = 0.85 + float(i % 3) * 0.22
 		var sh_scene: PackedScene = SHRUB_THYME_SCENE if (i % 2 == 0) else TUFT_SCENE
-		var t_inst: Node3D = ctrl._place_prop(sh_scene, Vector3(c.x, PrologueController.slope_y(c.y), c.y), float(i * 47), Vector3(sc, sc, sc))
+		var t_inst: Node3D = ctrl._place_prop(sh_scene, _on_trail(c.x, c.y), float(i * 47), Vector3(sc, sc, sc))
 		ctrl._sway_nodes.append(t_inst)
 
 	var flower_coords: Array[Vector2] = [
@@ -525,8 +646,209 @@ static func _build_village_details(ctrl: PrologueController) -> void:
 	]
 	for i in range(flower_coords.size()):
 		var c: Vector2 = flower_coords[i]
-		var f_inst: Node3D = ctrl._place_prop(FLOWER_SCENE, Vector3(c.x, PrologueController.slope_y(c.y), c.y), float(i * 63), Vector3(0.95, 0.95, 0.95))
+		var f_inst: Node3D = ctrl._place_prop(FLOWER_SCENE, _on_trail(c.x, c.y), float(i * 63), Vector3(0.95, 0.95, 0.95))
 		ctrl._sway_nodes.append(f_inst)
+
+
+## World position [param dx] metres off the S-curved pass trail at [param z], [param up] above
+## the trail's height there (in the village, where the trail runs along x = 0, dx is just x).
+static func _on_trail(dx: float, z: float, up: float = 0.0) -> Vector3:
+	return Vector3(PrologueController.path_x(z) + dx, PrologueController.slope_y(z) + up, z)
+
+
+## A yaw laid out for the straight lane, turned to follow the route at z.
+static func _trail_rot(rot: float, z: float) -> float:
+	return rot + PrologueController.path_heading_deg(z)
+
+
+## Lowest terrain under a round footprint of radius r around world (x, z).
+static func _floor_y(ctrl: PrologueController, x: float, z: float, r: float) -> float:
+	var y: float = ctrl._ground.height(x, z)
+	for i in range(8):
+		var a: float = TAU * float(i) / 8.0
+		for rr in [r * 0.55, r]:
+			y = minf(y, ctrl._ground.height(x + cos(a) * rr, z + sin(a) * rr))
+	return y
+
+
+## A house model on the lowest ground under its footprint (dx off the route, z).
+static func _place_house(ctrl: PrologueController, scene: PackedScene, dx: float, z: float, rot: float, sc: Vector3, r: float) -> Node3D:
+	var p: Vector3 = _on_trail(dx, z)
+	p.y = _floor_y(ctrl, p.x, p.z, r) - 0.08
+	return ctrl._place_prop(scene, p, _trail_rot(rot, z), sc)
+
+
+## A VillageKit piece placed like _place_house.
+static func _place_kit(ctrl: PrologueController, node: Node3D, dx: float, z: float, rot: float, r: float, sink: float = 0.06) -> Node3D:
+	var p: Vector3 = _on_trail(dx, z)
+	p.y = _floor_y(ctrl, p.x, p.z, r) - sink
+	node.position = p
+	node.rotation_degrees.y = _trail_rot(rot, z)
+	ctrl.env_root.add_child(node)
+	return node
+
+
+## World XZ polyline from (dx off the route, z) points.
+static func _trail_line(pts: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in pts:
+		var v: Vector2 = q
+		out.append(Vector2(PrologueController.path_x(v.y) + v.x, v.y))
+	return out
+
+
+## Pulls a tree's foliage toward a tint (orchards: a little greener, being watered;
+## slope oaks: dustier, late-summer olive and russet). Bark and fruit are left alone.
+static func _tint_foliage(node: Node, cache: Dictionary, tint: Color, amount: float) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s_idx in mi.mesh.get_surface_count():
+				var src := mi.get_active_material(s_idx) as StandardMaterial3D
+				if src == null or not src.resource_name.to_lower().contains("foliage"):
+					continue
+				var key: int = src.get_instance_id()
+				if not cache.has(key):
+					var m := src.duplicate() as StandardMaterial3D
+					m.albedo_color = src.albedo_color.lerp(tint, amount)
+					cache[key] = m
+				mi.set_surface_override_material(s_idx, cache[key])
+	for c in node.get_children():
+		_tint_foliage(c, cache, tint, amount)
+
+
+## The two walled orchards (baxçe) the lane winds between, and the low dry-stone yard
+## walls tying the hillside houses into compounds. Orchard trees are watered from the
+## spring: a shade greener than the parched slopes around them.
+static func _build_orchards_and_yards(ctrl: PrologueController) -> void:
+	var gy := func(x: float, z: float) -> float: return ctrl._ground.height(x, z)
+	var runs: Array = [
+		# Eastern orchard behind the lane walls at z -16.1 / -23.6 (gate at z -18 .. -20).
+		[[Vector2(4.75, -20.1), Vector2(4.7, -22.0)], 0.95],
+		[[Vector2(4.85, -25.3), Vector2(8.5, -25.7), Vector2(12.2, -25.2), Vector2(12.6, -19.5), Vector2(12.0, -13.7), Vector2(8.2, -14.0), Vector2(5.0, -14.5)], 1.0],
+		# Western orchard between the last house and the trail.
+		[[Vector2(-5.4, -34.2), Vector2(-5.5, -37.6), Vector2(-5.7, -41.6), Vector2(-9.2, -42.2), Vector2(-13.4, -41.7), Vector2(-13.8, -37.6), Vector2(-13.1, -33.7), Vector2(-9.2, -33.3), Vector2(-6.8, -33.8)], 1.0],
+		# Yards in front of the set-back houses on either side of the lower lane.
+		[[Vector2(4.9, -0.3), Vector2(8.4, 0.4), Vector2(9.4, -0.2)], 0.9],
+		[[Vector2(-4.8, -10.2), Vector2(-7.6, -9.6)], 0.9],
+		[[Vector2(-4.8, -15.9), Vector2(-7.8, -16.2)], 0.9],
+		# Hillside compounds.
+		[[Vector2(-10.4, -15.8), Vector2(-15.9, -16.4), Vector2(-18.4, -17.6)], 0.85],
+		[[Vector2(-10.6, 3.4), Vector2(-16.8, 3.0), Vector2(-17.6, -2.2)], 0.85],
+		[[Vector2(11.6, -9.4), Vector2(17.2, -9.0)], 0.85],
+		[[Vector2(-17.6, -23.4), Vector2(-17.2, -29.6), Vector2(-21.0, -30.6)], 0.8],
+	]
+	var seed_v: int = 4401
+	for run in runs:
+		var wall: Node3D = VillageKit.stone_wall_run(_trail_line(run[0]), gy, float(run[1]), seed_v)
+		ctrl.env_root.add_child(wall)
+		seed_v += 13
+	var green_cache: Dictionary = {}
+	var orchard_trees: Array[Dictionary] = [
+		{"scene": WALNUT_SCENE, "dx": 9.2, "z": -17.2, "rot": 40.0, "sc": 0.95},
+		{"scene": POM_TREE_SCENE, "dx": 7.3, "z": -22.4, "rot": -20.0, "sc": 1.0},
+		{"scene": POM_TREE_SCENE, "dx": 10.4, "z": -22.8, "rot": 75.0, "sc": 0.92},
+		{"scene": POM_TREE_SCENE, "dx": 7.1, "z": -15.9, "rot": 130.0, "sc": 0.88},
+		{"scene": POM_TREE_SCENE, "dx": 10.9, "z": -15.3, "rot": -60.0, "sc": 0.95},
+		{"scene": WALNUT_SCENE, "dx": -10.0, "z": -36.4, "rot": -15.0, "sc": 0.9},
+		{"scene": POM_TREE_SCENE, "dx": -7.6, "z": -39.6, "rot": 50.0, "sc": 0.95},
+		{"scene": POM_TREE_SCENE, "dx": -11.7, "z": -39.9, "rot": -110.0, "sc": 0.9},
+		{"scene": POM_TREE_SCENE, "dx": -7.5, "z": -35.6, "rot": 15.0, "sc": 0.86},
+	]
+	for ot in orchard_trees:
+		var p: Vector3 = _on_trail(ot["dx"], ot["z"])
+		p.y = ctrl._ground.height(p.x, p.z)
+		var sc: float = ot["sc"]
+		var tree: Node3D = ctrl._place_prop(ot["scene"], p, ot["rot"], Vector3(sc, sc, sc))
+		_tint_foliage(tree, green_cache, Color("#5E7246"), 0.22)
+		ctrl._sway_nodes.append(tree)
+
+
+## The understated 1980s layer: a leaning line of wooden utility poles with sagging wires
+## (one dropping to the mizgeft's loudspeaker), an abandoned pickup at the top of the
+## village, plastic jerrycans beside the copper jugs at the spring and by the ablution tap.
+static func _build_1988_details(ctrl: PrologueController) -> void:
+	var poles: Array[Node3D] = []
+	# Along the eastern edge of the lane, just outside the walkable corridor: the line is meant
+	# to be seen, even if a pole briefly crosses the follow camera's view.
+	for spec in [[5.7, -6.0, 6.2, Vector3(4.0, 8.0, -3.5)], [5.6, -26.8, 6.6, Vector3(-3.0, -6.0, 4.5)], [5.9, -48.6, 6.8, Vector3(5.0, 14.0, 3.0)]]:
+		var pole: Node3D = VillageKit.utility_pole(spec[2])
+		var p: Vector3 = _on_trail(spec[0], spec[1])
+		p.y = ctrl._ground.height(p.x, p.z) - 0.05
+		pole.position = p
+		pole.rotation_degrees = spec[3]
+		ctrl.env_root.add_child(pole)
+		poles.append(pole)
+	var tips_of := func(pole: Node3D) -> Array:
+		var out: Array = []
+		for t in (pole.get_meta("tips") as Array):
+			out.append(pole.transform * (t as Vector3))
+		return out
+	for i in range(poles.size() - 1):
+		var a: Array = tips_of.call(poles[i])
+		var b: Array = tips_of.call(poles[i + 1])
+		for k in range(a.size()):
+			ctrl.env_root.add_child(VillageKit.wire(a[k], b[k], 0.7 + 0.15 * float(k)))
+	# Service drop from the middle pole across the lane to the mizgeft's loudspeaker amplifier.
+	var mosque: Node3D = ctrl.get_meta("mizgeft", null) as Node3D
+	if mosque != null:
+		var roof_corner: Vector3 = mosque.transform * Vector3(Mizgeft.HALL_W * 0.5 - 0.3, Mizgeft.HALL_H + 0.66, -Mizgeft.HALL_D * 0.5 + 0.3)
+		ctrl.env_root.add_child(VillageKit.wire((tips_of.call(poles[1]) as Array)[0], roof_corner, 0.5, 8))
+		var cans := VillageKit.jerrycans([[Vector3(0, 0, 0), 5.0, "blue"], [Vector3(0.0, 0, 0.45), -25.0, "yellow"]])
+		cans.position = mosque.transform * Vector3(-Mizgeft.HALL_W * 0.5 - 1.55, 0.0, -0.3)
+		cans.rotation_degrees.y = mosque.rotation_degrees.y
+		ctrl.env_root.add_child(cans)
+	# Jerrycans waiting by the spring with the copper jugs.
+	var spring_cans := VillageKit.jerrycans([[Vector3(0, 0, 0), 30.0, "blue"], [Vector3(0.38, 0, -0.2), 70.0, "yellow"]])
+	spring_cans.position = _on_trail(3.35, -0.75)
+	ctrl.env_root.add_child(spring_cans)
+	# A pickup abandoned right at the edge of the track where it gives out above the
+	# mizgeft, nose up the slope, a tyre flat.
+	var truck: Node3D = VillageKit.pickup_truck()
+	var tp: Vector3 = _on_trail(7.0, -42.6)
+	tp.y = _floor_y(ctrl, tp.x, tp.z, 1.6) - 0.1
+	truck.position = tp
+	var yaw: float = deg_to_rad(-12.0)
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var h_f: float = ctrl._ground.height(tp.x + fwd.x * 2.0, tp.z + fwd.z * 2.0)
+	var h_b: float = ctrl._ground.height(tp.x - fwd.x * 2.0, tp.z - fwd.z * 2.0)
+	var h_r: float = ctrl._ground.height(tp.x + right.x, tp.z + right.z)
+	var h_l: float = ctrl._ground.height(tp.x - right.x, tp.z - right.z)
+	truck.rotation = Vector3(atan2(h_f - h_b, 4.0), yaw, -atan2(h_r - h_l, 2.0) - 0.05)
+	tp.y = (h_f + h_b) * 0.5 - 0.05
+	truck.position = tp
+	ctrl.env_root.add_child(truck)
+
+
+## Widely spaced, stunted berû oaks across the slopes above the village and the trail
+## (never in rows, never a forest), dusty olive and early-autumn russet. Far ones cast
+## no shadow and do not sway, to keep the web build light.
+static func _build_slope_oaks(ctrl: PrologueController) -> void:
+	var spots: Array[Vector3] = [
+		# dx, z, scale
+		Vector3(-26.0, -6.0, 1.15), Vector3(-29.5, -19.0, 1.0), Vector3(-17.5, -34.5, 0.95),
+		Vector3(24.5, -2.5, 1.1), Vector3(26.5, -18.0, 0.9), Vector3(16.5, -33.5, 1.05),
+		Vector3(-13.5, -49.0, 1.1), Vector3(-17.5, -60.0, 0.9), Vector3(12.0, -51.5, 0.95),
+		Vector3(15.5, -62.0, 1.15), Vector3(-12.5, -76.5, 1.0), Vector3(13.5, -79.0, 0.85),
+		Vector3(-33.0, -33.0, 1.2), Vector3(31.0, -36.0, 1.0),
+	]
+	var dusty: Dictionary = {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19880825
+	for i in range(spots.size()):
+		var sp: Vector3 = spots[i]
+		var p: Vector3 = _on_trail(sp.x, sp.y)
+		if p.x < -43.0 or p.x > 41.0:
+			continue
+		p.y = ctrl._ground.height(p.x, p.z) - 0.1
+		var scene: PackedScene = OAK_SCENE if i % 3 != 2 else GNARLED_OAK_SCENE
+		var sc: float = sp.z
+		var oak: Node3D = ctrl._place_prop(scene, p, rng.randf_range(0.0, 360.0), Vector3(sc, sc * rng.randf_range(0.85, 1.0), sc))
+		_tint_foliage(oak, dusty, Color("#7A7454"), 0.25)
+		if absf(sp.x) > 20.0:
+			for mi in oak.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 static func _build_cobblestone_path(ctrl: PrologueController) -> void:
@@ -550,7 +872,7 @@ static func _build_cobblestone_path(ctrl: PrologueController) -> void:
 			var footprint := Vector2(rng.randf_range(0.65, 1.25), rng.randf_range(0.55, 1.05)) * shape_rng.randf_range(0.85, 1.15)
 			slab.mesh = OrganicFX.flagstone_mesh(shape_rng, footprint, 0.08)
 			slab.material_override = stone_mat
-			slab.position = Vector3(sx, PrologueController.slope_y(sz) + 0.015, sz)
+			slab.position = _on_trail(sx, sz, 0.015)
 			var pitch: float = 0.0
 			if sz < 2.0 and sz >= -54.0:
 				pitch = -9.8
@@ -568,16 +890,17 @@ static func _build_cobblestone_path(ctrl: PrologueController) -> void:
 					var s_size := Vector2(rng.randf_range(0.45, 0.95), rng.randf_range(0.40, 0.80))
 					scree.mesh = OrganicFX.flagstone_mesh(shape_rng, s_size, rng.randf_range(0.14, 0.28))
 					scree.material_override = stone_mat
-					scree.position = Vector3(ex, PrologueController.slope_y(ez) + 0.04, ez)
+					scree.position = _on_trail(ex, ez, 0.04)
 					scree.rotation_degrees = Vector3(rng.randf_range(-10.0, 10.0) - 6.6, rng.randf_range(0.0, 360.0), rng.randf_range(-12.0, 12.0))
 					ctrl.env_root.add_child(scree)
 		z -= rng.randf_range(1.65, 2.35) if z > -54.0 else rng.randf_range(2.0, 2.8)
 
 
 static func _build_wall_rubble(ctrl: PrologueController) -> void:
+	# Lane-side fronts (side, z) of the houses: fallen wall stones at their feet.
 	var fronts: Array[Vector2] = [
 		Vector2(1.0, 6.4), Vector2(-1.0, -3.8), Vector2(1.0, -2.8), Vector2(-1.0, -12.5),
-		Vector2(1.0, -11.0), Vector2(-1.0, -21.5), Vector2(1.0, -19.5), Vector2(-1.0, -29.5),
+		Vector2(1.0, -11.0), Vector2(-1.0, -21.5), Vector2(-1.0, -29.5),
 	]
 	var tones: Array[Color] = [Color("#6B5546"), Color("#5A5652"), Color("#4A3B32"), Color("#7A6A5C")]
 	var rubble_mat := StandardMaterial3D.new()
@@ -600,13 +923,13 @@ static func _build_wall_rubble(ctrl: PrologueController) -> void:
 				chip.mesh = OrganicFX.flagstone_mesh(rng, Vector2(s, s * rng.randf_range(0.7, 1.1)), s * rng.randf_range(0.45, 0.8))
 				var tone: Color = tones[rng.randi() % tones.size()]
 				chip.material_override = tinted_rubble(rubble_mats, rubble_mat, tone)
-				chip.position = Vector3(rx, PrologueController.slope_y(rz) + s * 0.18, rz)
+				chip.position = Vector3(rx + PrologueController.path_x(rz), PrologueController.slope_y(rz) + s * 0.18, rz)
 				chip.rotation_degrees = Vector3(rng.randf_range(-24.0, 24.0), rng.randf_range(0.0, 360.0), rng.randf_range(-24.0, 24.0))
 				ctrl.env_root.add_child(chip)
 			if rng.randf() < 0.55:
 				var tz: float = cz + rng.randf_range(-0.6, 0.6)
 				var ts: float = rng.randf_range(0.5, 0.75)
-				var tuft: Node3D = ctrl._place_prop(TUFT_SCENE, Vector3(side * rng.randf_range(4.3, 4.7), PrologueController.slope_y(tz), tz), rng.randf_range(0.0, 360.0), Vector3(ts, ts, ts))
+				var tuft: Node3D = ctrl._place_prop(TUFT_SCENE, _on_trail(side * rng.randf_range(4.3, 4.7), tz), rng.randf_range(0.0, 360.0), Vector3(ts, ts, ts))
 				ctrl._sway_nodes.append(tuft)
 
 
@@ -956,13 +1279,26 @@ static func _build_zagros_backdrop_mountains(ctrl: PrologueController) -> void:
 	var plat_y: float = PrologueController.slope_y(-84.0) + PLATEAU_HEIGHT_ABOVE_PASS
 	var px: float = PLATEAU_X_OFFSET
 	var pz: float = PLATEAU_Z_OFFSET
+	# The near flanks of the village and the gorge: stepped, bedded limestone (LimestoneStrata)
+	# with talus at the foot, standing on the terraced slopes and facing the lane.
+	# [world x of the foot, z, yaw, length, height, depth, tiers, seed, dip]
+	var strata: Array = [
+		[-35.0, -28.0, -84.0, 64.0, 15.0, 24.0, 5, 3101, 4.5],
+		[34.0, -34.0, 97.0, 60.0, 13.0, 22.0, 5, 3102, -5.5],
+		[-23.0, -68.0, -78.0, 36.0, 12.0, 18.0, 4, 3103, 6.0],
+		[21.0, -64.0, 100.0, 32.0, 9.0, 16.0, 3, 3104, -4.0],
+	]
+	var scree_rng := RandomNumberGenerator.new()
+	scree_rng.seed = 7744
+	for st in strata:
+		var cliff: Node3D = LimestoneStrata.build(st[3], st[4], st[5], st[6], st[7], st[8])
+		var fx: float = st[0]
+		var fz: float = st[1]
+		cliff.position = Vector3(fx, ctrl._ground.height(fx, fz) - 0.6, fz)
+		cliff.rotation_degrees.y = st[2]
+		ctrl.env_root.add_child(cliff)
+		_build_cliff_scree(ctrl, cliff, scree_rng)
 	var peaks: Array[Dictionary] = [
-		# Lower village hillside cliffs
-		{"scene": CLIFF_WALL, "pos": Vector3(-42.0, 3.0, -34.0),               "rot": 78.0,  "sc": Vector3(1.9, 1.5, 1.5)},
-		{"scene": CLIFF_WALL, "pos": Vector3(44.0, 2.0, -40.0),                "rot": -82.0, "sc": Vector3(2.0, 1.6, 1.5)},
-		# Inner gorge-framing cliffs rising behind Tier 2 of the rocky passage
-		{"scene": CLIFF_WALL, "pos": Vector3(-28.0, pass_mid_y - 2.5, -76.0),  "rot": 78.0,  "sc": Vector3(1.85, 1.75, 1.45)},
-		{"scene": CLIFF_WALL, "pos": Vector3(31.0, pass_mid_y - 4.0, -70.0),   "rot": -78.0, "sc": Vector3(1.65, 1.45, 1.35)},
 		# Chapter I's exact western & far-eastern valley cliffs (translated to the elevated plateau)
 		{"scene": CLIFF_WALL, "pos": Vector3(px - 36.0, plat_y + 1.5,  pz - 14.0), "rot": 84.0,  "sc": Vector3(1.9, 1.7, 1.5)},
 		{"scene": CLIFF_WALL, "pos": Vector3(px + 64.0, plat_y - 16.0, pz - 24.0), "rot": -88.0, "sc": Vector3(2.3, 1.9, 1.7)},
@@ -976,5 +1312,112 @@ static func _build_zagros_backdrop_mountains(ctrl: PrologueController) -> void:
 		{"scene": MTN_PEAK,   "pos": Vector3(-84.0, pass_mid_y - 2.0, -76.0),      "rot": 52.0,  "sc": Vector3(2.1, 2.0, 1.8)},
 		{"scene": MTN_PEAK,   "pos": Vector3(86.0,  pass_mid_y - 4.0, -74.0),      "rot": -48.0, "sc": Vector3(2.2, 2.0, 1.8)},
 	]
-	for p in peaks:
-		ctrl._place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
+	var warm_cache: Dictionary = {}
+	for i in range(peaks.size()):
+		var p: Dictionary = peaks[i]
+		var inst: Node3D = ctrl._place_prop(p["scene"], p["pos"], p["rot"], p["sc"])
+		_warm_limestone(inst, warm_cache)
+
+
+## Moonlight turned the pale limestone of the big backdrop cliffs a cold blue-grey that
+## stood apart from the warm village. Each surface gets a copy of its material pulled
+## toward sun-baked sand/ochre (still named as stone, so WorldStyle gives it rock detail).
+const WARM_LIMESTONE := Color("#B8966A")
+const WARM_LIMESTONE_MIX: float = 0.65
+
+
+static func _warm_limestone(node: Node, cache: Dictionary, mix: float = WARM_LIMESTONE_MIX) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for s_idx in mi.mesh.get_surface_count():
+				var src := mi.get_active_material(s_idx) as StandardMaterial3D
+				if src == null or src.albedo_texture != null:
+					continue
+				var key: int = src.get_instance_id()
+				if not cache.has(key):
+					var warm := src.duplicate() as StandardMaterial3D
+					warm.albedo_color = src.albedo_color.lerp(WARM_LIMESTONE, mix).darkened(0.04)
+					cache[key] = warm
+				mi.set_surface_override_material(s_idx, cache[key])
+	for c in node.get_children():
+		_warm_limestone(c, cache, mix)
+
+
+## Loose limestone talus banked against the cliff's inner foot (the side facing the trail),
+## so the rock wall runs out into the slope instead of standing on it like a box.
+## Purely decorative: no colliders (it lies outside the walkable corridor).
+static func _build_cliff_scree(ctrl: PrologueController, cliff: Node3D, rng: RandomNumberGenerator) -> void:
+	if ctrl._ground == null:
+		return
+	# Find the foot: per 1 m strip of z, the cliff vertex nearest the trail that sits down at
+	# ground level (the bounding box of a turned cliff says little about where it meets the slope).
+	var foot: Dictionary = {} # int z -> innermost x
+	var toward_trail: float = -signf(cliff.global_position.x) # +1 for a western cliff
+	for node in cliff.find_children("*", "MeshInstance3D", true, false):
+		var m := node as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var xf: Transform3D = m.global_transform
+		for s_idx in m.mesh.get_surface_count():
+			var verts: PackedVector3Array = m.mesh.surface_get_arrays(s_idx)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var w: Vector3 = xf * v
+				if w.x < -43.5 or w.x > 41.5 or w.z < -140.0 or w.z > 16.0:
+					continue
+				if w.y > ctrl._ground.height(w.x, w.z) + 1.5:
+					continue
+				var zi: int = int(floor(w.z))
+				if not foot.has(zi) or (w.x - float(foot[zi])) * toward_trail > 0.0:
+					foot[zi] = w.x
+	if foot.size() < 3:
+		return
+	var foot_z: Array = foot.keys()
+	var tones: Array[Color] = [Color("#A8987E"), Color("#97876E"), Color("#B5A487"), Color("#8A7B66")]
+	var base_mat := StandardMaterial3D.new()
+	base_mat.roughness = 0.97
+	base_mat.resource_name = "Mat_LimestoneScree"
+	OrganicFX.apply_ground_detail(base_mat, 0.05)
+	var shapes: Array[Mesh] = []
+	for k in range(3):
+		shapes.append(OrganicFX.flagstone_mesh(rng, Vector2(1.0, rng.randf_range(0.7, 1.0)), rng.randf_range(0.45, 0.7)))
+	var count: int = foot_z.size() * 3
+	for t_idx in range(tones.size()):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = shapes[t_idx % shapes.size()]
+		var xforms: Array[Transform3D] = []
+		for _n in range(count / tones.size()):
+			var zi: int = foot_z[rng.randi() % foot_z.size()]
+			var z: float = float(zi) + rng.randf()
+			# Densest right at the foot, thinning out a few metres into the slope.
+			var reach: float = pow(rng.randf(), 1.8) * 6.5
+			var x: float = float(foot[zi]) + toward_trail * (reach - 0.8)
+			if x < -43.5 or x > 41.5:
+				continue
+			var sz: float = lerpf(1.1, 0.35, reach / 6.5) * rng.randf_range(0.6, 1.3)
+			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf_range(0.0, TAU), rng.randf_range(-0.4, 0.4))).scaled(Vector3(sz, sz, sz))
+			xforms.append(Transform3D(basis, Vector3(x, ctrl._ground.height(x, z) - sz * 0.12, z)))
+		mm.instance_count = xforms.size()
+		for j in range(xforms.size()):
+			mm.set_instance_transform(j, xforms[j])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "CliffScree"
+		mmi.multimesh = mm
+		var mat := base_mat.duplicate() as StandardMaterial3D
+		mat.albedo_color = tones[t_idx]
+		mmi.material_override = mat
+		ctrl.env_root.add_child(mmi)
+	# A few bigger fallen blocks among the talus.
+	for _b in range(foot_z.size() / 8):
+		var bzi: int = foot_z[rng.randi() % foot_z.size()]
+		var bz: float = float(bzi) + rng.randf()
+		var bx: float = float(foot[bzi]) + toward_trail * rng.randf_range(-0.4, 1.8)
+		if bx < -43.0 or bx > 41.0:
+			continue
+		var block := ROCK_SCENE.instantiate() as Node3D
+		block.position = Vector3(bx, ctrl._ground.height(bx, bz) - 0.3, bz)
+		block.rotation.y = rng.randf_range(0.0, TAU)
+		var bs: float = rng.randf_range(0.9, 1.6)
+		block.scale = Vector3(bs, bs * rng.randf_range(0.7, 1.0), bs)
+		ctrl.env_root.add_child(block)

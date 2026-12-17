@@ -202,6 +202,19 @@ func _test_prologue_flow() -> void:
 	await _finish_dialogue(p.dialogue_box)
 	_assert(not GameState.is_dialogue_active, "Prologue opening dialogue closed")
 
+	# The winding escape route stays walkable between the compounds, orchards and rocks:
+	# courtyard -> pass mouth, and arm in arm (wide capsule) from Dapîr Gulê's wall to the
+	# farewell below the crest.
+	await _wait_until(func() -> bool: return p.avin.nav_grid != null and p.avin.nav_grid.baked, 8.0)
+	var pg: NavGrid = p.avin.nav_grid
+	_assert(pg != null and pg.baked, "NavGrid: Prologue grid is baked after load")
+	if pg != null and pg.baked:
+		var route_pt := func(z: float) -> Vector3:
+			return Vector3(PrologueController.path_x(z), PrologueController.slope_y(z) + 0.15, z)
+		for leg in [[8.0, -84.0, false], [-16.0, -62.0, true], [-6.0, -36.0, false]]:
+			var res: Dictionary = pg.find_path(route_pt.call(leg[0]), route_pt.call(leg[1]), leg[2])
+			_assert(not res.is_empty() and bool(res["reached"]), "Prologue route walkable from z %.0f to z %.0f%s" % [leg[0], leg[1], " (arm in arm)" if leg[2] else ""])
+
 	# Doorstep interaction -> pick kelîm (index 0)
 	p._doorstep_zone.trigger_interact()
 	await _finish_dialogue(p.dialogue_box, [0])

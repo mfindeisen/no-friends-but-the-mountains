@@ -33,7 +33,7 @@ const HEEL_STRIKE_LAG: float = 0.15
 var slope_grade: float = 0.0
 ## Lateral lean during turns (-1..+1).
 var turn_bank: float = 0.0
-## True while an escorted companion pauses briefly to catch her breath.
+## True while an escorted companion labours through a slow, stooped stretch to get her breath (she keeps walking).
 var catching_breath: bool = false
 ## True on the exposed Derbend pass: hunched crouch-walk while moving, deep hiding crouch while stopped.
 @export var crouched: bool = false
@@ -377,7 +377,7 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		torso_rot.x -= 0.16 * ln
 		head_rot.z -= 0.12 * ln
 		head_rot.x -= 0.12 * ln
-		# Visible stoop & heavy breath heave when pausing to catch her breath mid-climb.
+		# Visible stoop & heavy breath heave through a slow, laboured stretch mid-climb.
 		if _smooth_breath_pause > 0.01:
 			var bp: float = _smooth_breath_pause * ln
 			var heave: float = sin(_idle_time * 3.1) * 0.045 * bp

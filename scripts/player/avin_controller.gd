@@ -59,6 +59,8 @@ var _escort_walk_t: float = 0.0
 var _escort_next_pause: float = 5.5
 var _escort_pause_left: float = 0.0
 var _escort_pace: float = 1.0
+## Slowest pace of the laboured stretches while walking someone arm in arm (never a full stop).
+const ESCORT_SLOW_PACE: float = 0.4
 var _click_blocked_time: float = 0.0
 ## Click-to-move pathfinding: the chapter's pre-baked grid (set once it is ready), the local
 ## fallback search while it is not (if any), and the smoothed waypoints.
@@ -769,23 +771,28 @@ func _update_escort_cadence(delta: float, is_moving: bool) -> float:
 		_escort_pace = move_toward(_escort_pace, 1.0, delta * 2.5)
 		return _escort_pace
 
+	# Laboured stretch: she never stops dead on the climb, the pair just slows to a heavy,
+	# stooped shuffle and then gradually finds the stride again.
 	if _escort_pause_left > 0.0:
 		_escort_pause_left = maxf(_escort_pause_left - delta, 0.0)
-		_escort_pace = lerpf(_escort_pace, 0.0, clampf(delta * 4.0, 0.0, 1.0))
+		_escort_walk_t += delta * 0.35
+		_escort_pace = lerpf(_escort_pace, ESCORT_SLOW_PACE, clampf(delta * 2.2, 0.0, 1.0))
 		if _escort_pause_left <= 0.0:
 			_escort_next_pause = _escort_walk_t + randf_range(5.0, 8.8)
 		return _escort_pace
 
 	_escort_walk_t += delta
 	if _escort_walk_t >= _escort_next_pause:
-		_escort_pause_left = randf_range(0.95, 1.55)
+		_escort_pause_left = randf_range(1.5, 2.3)
 		AudioManager.play_foley("cloth")
 		return _escort_pace
 
 	# Irregular, limping uphill cadence: alternating slow hesitation and steadier steps.
-	var uneven: float = 0.90 + sin(_escort_walk_t * 2.35) * 0.22 + sin(_escort_walk_t * 1.17 + 1.4) * 0.14 + sin(_escort_walk_t * 4.1) * 0.06
-	var target_pace: float = clampf(uneven, 0.56, 1.18)
-	_escort_pace = lerpf(_escort_pace, target_pace, clampf(delta * 4.5, 0.0, 1.0))
+	var uneven: float = 0.90 + sin(_escort_walk_t * 2.35) * 0.24 + sin(_escort_walk_t * 1.17 + 1.4) * 0.15 + sin(_escort_walk_t * 4.1) * 0.06
+	var target_pace: float = clampf(uneven, 0.55, 1.22)
+	# Speeding up again after a slow stretch is gradual; easing off is quicker.
+	var rate: float = 1.6 if target_pace > _escort_pace else 4.0
+	_escort_pace = lerpf(_escort_pace, target_pace, clampf(delta * rate, 0.0, 1.0))
 	return _escort_pace
 
 

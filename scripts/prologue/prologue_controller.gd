@@ -16,8 +16,8 @@ const ESCORT_SPEED: float = 0.46
 ## Where Mam Rostem's burning roof comes down across the lane once Avîn has passed
 ## (AlleyFireTrigger): from then on the doorstep is out of reach.
 const COLLAPSE_Z: float = -7.4
-## Where Dapîr Gulê sits against the terrace wall, halfway up the alley (x, z), and
-## where her grandchildren stand by her (Hêvî at her shoulder, Azad at her feet).
+## Where Dapîr Gulê sits against the courtyard wall, halfway up the lane (metres off the
+## route, z), and where her grandchildren stand by her (Hêvî at her shoulder, Azad at her feet).
 const GULE_SIT := Vector2(-4.25, -15.6)
 const GULE_KIDS: Array[Vector2] = [Vector2(-3.95, -14.75), Vector2(-2.55, -16.35)]
 ## Deep inside the rocky mountain passage, the three climb up the spur toward the high plateau ahead.
@@ -143,6 +143,36 @@ func _restore_escort_state() -> void:
 				_on_grandmother_plea.call_deferred()
 
 
+## The escape route's centre line: x = 0 across the family courtyard, then an unpaved lane
+## winding up through the village (a soft S, east then west, between the compounds and
+## orchards), then a wider S through the limestone defile (east, then back west) that
+## returns to x = 0 at the pass mouth. Everything along the way (houses, walls, triggers,
+## villagers, Dapîr Gulê) is placed relative to it: see PrologueSetBuilder._on_trail.
+const VILLAGE_CURVE_TOP: float = 1.0
+const VILLAGE_CURVE_AMP: float = 2.6
+const PASS_CURVE_TOP: float = -35.0
+const PASS_CURVE_END: float = -84.0
+const PASS_CURVE_AMP: float = 4.1
+
+
+static func path_x(z: float) -> float:
+	if z >= VILLAGE_CURVE_TOP or z <= PASS_CURVE_END:
+		return 0.0
+	# sin(PI u) eases both ends in, so each S leaves and rejoins x = 0 without a kink.
+	if z >= PASS_CURVE_TOP:
+		var uv: float = (VILLAGE_CURVE_TOP - z) / (VILLAGE_CURVE_TOP - PASS_CURVE_TOP)
+		return sin(uv * TAU) * sin(uv * PI) * VILLAGE_CURVE_AMP
+	var u: float = (PASS_CURVE_TOP - z) / (PASS_CURVE_TOP - PASS_CURVE_END)
+	return sin(u * TAU) * sin(u * PI) * PASS_CURVE_AMP
+
+
+## Yaw (degrees, about +Y) that turns something laid out for the straight lane to follow
+## the route at z: add it to a house's or wall's rotation.
+static func path_heading_deg(z: float) -> float:
+	var dxdz: float = (path_x(z + 0.25) - path_x(z - 0.25)) / 0.5
+	return rad_to_deg(atan(dxdz))
+
+
 static func slope_y(z: float) -> float:
 	if z >= 2.0:
 		return 0.0
@@ -179,26 +209,24 @@ func _build_fires() -> void:
 		_attach_roof_fire(mhut, Vector3(0.22, 2.48, -0.18), 9.0, 22.0, 1.30, true, true)
 		_attach_window_fire(mhut, Vector3(0.92, 1.68, -1.78), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.68), 3.8, 10.5, 0.75)
 
-	# 4. Upper-alley left eywan house (upper & lower window flames + charred roof debris on upper roof)
-	if _burning_houses.has("upper_eywan"):
-		var eywan: Node3D = _burning_houses["upper_eywan"]
-		_attach_roof_fire(eywan, Vector3(-0.35, 4.78, -0.12), 8.0, 20.0, 1.22, false)
-		_attach_window_fire(eywan, Vector3(-1.55, 3.66, -1.14), Vector3(0.0, 0.0, -1.0), Vector2(0.62, 0.74), 3.6, 10.5, 0.74)
-		_attach_window_fire(eywan, Vector3(0.75, 3.66, -1.14), Vector3(0.0, 0.0, -1.0), Vector2(0.62, 0.74), 3.4, 10.0, 0.70)
-		_attach_window_fire(eywan, Vector3(1.35, 1.80, -2.04), Vector3(0.0, 0.0, -1.0), Vector2(0.64, 0.74), 3.2, 9.5, 0.68)
-		_build_charred_roof_debris(eywan, Vector3(-0.35, 4.78, -0.12))
+	# 4. Upper-lane left low hut beside Dapîr Gulê's wall (roof well alight, both windows)
+	if _burning_houses.has("upper_hut"):
+		var uhut: Node3D = _burning_houses["upper_hut"]
+		_attach_roof_fire(uhut, Vector3(0.22, 2.48, -0.18), 8.0, 20.0, 1.22, false)
+		_attach_window_fire(uhut, Vector3(0.92, 1.68, -1.78), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.68), 3.6, 10.5, 0.74)
+		_attach_window_fire(uhut, Vector3(-2.33, 1.72, 0.15), Vector3(-1.0, 0.0, 0.0), Vector2(0.54, 0.62), 2.6, 8.0, 0.6)
+		_build_charred_roof_debris(uhut, Vector3(0.22, 2.48, -0.18))
 
-	# 5. Upper hillside stone tower (half-collapsed roof + glowing upper windows)
-	if _burning_houses.has("hill_tower"):
-		var htower: Node3D = _burning_houses["hill_tower"]
-		_attach_roof_fire(htower, Vector3(0.05, 4.65, -0.12), 9.5, 24.0, 1.45, false, true)
-		_attach_window_fire(htower, Vector3(-0.85, 3.82, -1.72), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.74), 3.8, 12.0, 0.78)
-		_attach_window_fire(htower, Vector3(0.88, 3.82, -1.72), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.74), 3.5, 11.5, 0.72)
+	# 5. Hut up on the western hillside (half-collapsed roof, glowing front window)
+	if _burning_houses.has("hill_hut"):
+		var hhut: Node3D = _burning_houses["hill_hut"]
+		_attach_roof_fire(hhut, Vector3(0.22, 2.48, -0.18), 9.5, 24.0, 1.45, false, true)
+		_attach_window_fire(hhut, Vector3(0.92, 1.68, -1.78), Vector3(0.0, 0.0, -1.0), Vector2(0.60, 0.68), 3.8, 12.0, 0.78)
 
 	# Ground-level fires: courtyard tanûr & burning rubble beside the overturned cart
 	var ground_fires: Array[Dictionary] = [
 		{"pos": Vector3(3.5, slope_y(5.8) + 1.0, 5.8),      "energy": 2.4, "range": 7.5,  "scale": 0.4,  "shadow": false},
-		{"pos": Vector3(-2.6, slope_y(-28.0) + 0.5, -28.0), "energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
+		{"pos": Vector3(-2.6 + path_x(-28.0), slope_y(-28.0) + 0.5, -28.0), "energy": 4.2, "range": 12.0, "scale": 0.65, "shadow": false},
 	]
 	for spec in ground_fires:
 		var f := FIRE_SCENE.instantiate() as FireEmitter
@@ -466,7 +494,7 @@ func _build_searchlight() -> void:
 	var sl := SEARCHLIGHT_SCRIPT.new() as SearchlightSweep
 	sl.name = "HelicopterSearchlight"
 	sl.position = Vector3(-16.0, slope_y(-45.0) + 18.0, -40.0)
-	sl.sweep_center = Vector3(0.0, slope_y(-46.0), -46.0)
+	sl.sweep_center = Vector3(path_x(-46.0), slope_y(-46.0), -46.0)
 	sl.sweep_span_x = 8.5
 	sl.sweep_span_z = 6.0
 	sl.target = avin
@@ -490,7 +518,8 @@ const K := VillagerLook.Kind
 
 ## Groups of villagers leaving their houses. Each group is released once Avîn climbs
 ## past `trigger_z`, so it appears ahead of her, in view. `from` is the house's front
-## door, just outside the wall (where they fade in), `step` where they reach the alley;
+## door, just outside the wall (where they fade in), `step` where they reach the lane
+## (both in metres off the winding route, z: see path_x);
 ## the straight line between the two stays clear of the dry-stone walls along the
 ## alley. The door points follow the houses placed in _build_village_props: move a
 ## house and its door point here must move with it. Members share the group's pace
@@ -506,26 +535,26 @@ func _build_fleeing_villagers() -> void:
 		# A daughter guiding her mother out of the stone tower: slow, careful.
 		{"trigger_z": 4.0, "from": Vector2(-4.8, -4.1), "step": Vector2(-2.3, -4.4), "speed": 1.7, "members": [
 			{"kind": K.OLD_WOMAN}, {"kind": K.WOMAN}]},
-		# A young man running out of the terraced house on the right.
+		# A young man running out of the house on the right.
 		{"trigger_z": 1.0, "from": Vector2(5.1, -1.85), "step": Vector2(2.5, -2.6), "speed": 4.6, "members": [
 			{"kind": K.MAN}]},
-		# A mother with her two children from the terraced house.
+		# A mother with her two children from the house with the cement-block room.
 		{"trigger_z": -3.0, "from": Vector2(-5.1, -13.1), "step": Vector2(-2.2, -13.0), "speed": 3.3, "members": [
 			{"kind": K.WOMAN, "carrying": true}, {"kind": K.BOY}, {"kind": K.GIRL}]},
 		# An old man alone with his stick; Avîn will overtake him.
 		{"trigger_z": -6.0, "from": Vector2(4.65, -10.8), "step": Vector2(2.4, -11.6), "speed": 1.5, "members": [
 			{"kind": K.OLD_MAN}]},
-		# Three generations from the eywan house, held to the grandmother's pace.
+		# Three generations from the burning hut by Dapîr Gulê's wall, held to the grandmother's pace.
 		{"trigger_z": -12.0, "from": Vector2(-4.9, -21.3), "step": Vector2(-1.8, -21.0), "speed": 1.9, "members": [
 			{"kind": K.OLD_WOMAN}, {"kind": K.MAN, "carrying": true}, {"kind": K.GIRL}, {"kind": K.WOMAN}]},
-		# A young couple running out of the tower across the alley.
+		# A young couple running out through the orchard gate across the lane.
 		{"trigger_z": -14.0, "from": Vector2(4.9, -19.2), "step": Vector2(2.2, -20.2), "speed": 4.1, "members": [
 			{"kind": K.WOMAN}, {"kind": K.MAN, "carrying": true}]},
 		# Grandfather and grandson from the last hut before the cart.
 		{"trigger_z": -21.0, "from": Vector2(-5.0, -30.35), "step": Vector2(-0.8, -31.0), "speed": 2.0, "members": [
 			{"kind": K.OLD_MAN}, {"kind": K.BOY}]},
-		# Stragglers stepping out of the dark scrub below the rocks on the right.
-		{"trigger_z": -30.0, "from": Vector2(4.3, -36.2), "step": Vector2(2.0, -39.0), "speed": 3.6, "members": [
+		# Those who had sheltered in the mizgeft, coming down off its porch.
+		{"trigger_z": -30.0, "from": Vector2(5.3, -33.4), "step": Vector2(2.0, -36.5), "speed": 3.6, "members": [
 			{"kind": K.WOMAN, "carrying": true}, {"kind": K.MAN}, {"kind": K.BOY}]},
 	]
 
@@ -543,7 +572,7 @@ const STRANDED: Array[Dictionary] = [
 	{"kind": K.WOMAN, "pose": SV.KNEEL_TEND, "at": Vector2(3.3, -8.85), "face": 0.0},
 	# (Against the terrace wall at z -15.6 sits Dapîr Gulê with her grandchildren: see
 	# _build_grandmother_escort.)
-	# An old man under the tower on the right, head down.
+	# An old man against the orchard wall on the right, head down.
 	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(4.2, -22.6), "face": 90.0, "lean": -0.12},
 	# A boy curled on the ground by the last hut; his mother bends over him.
 	{"kind": K.BOY, "pose": SV.LIE_SIDE, "at": Vector2(-2.6, -24.4), "face": 0.0},
@@ -570,7 +599,7 @@ func _build_stranded_villagers() -> void:
 		sv.breathing = spec.get("breathing", true)
 		sv.with_stick = spec.get("stick", false)
 		sv.look_seed = 4100 + i * 13
-		sv.position = _flee_point(at.x, at.y)
+		sv.position = _flee_point(at.x + path_x(at.y), at.y)
 		villagers_root.add_child(sv)
 
 
@@ -600,13 +629,13 @@ func _spawn_flee_group(group: Dictionary, group_index: int) -> void:
 		# Spread side by side; the first member leads, the rest fall in behind.
 		var lane: float = (float(m) - float(members.size() - 1) * 0.5) * 0.55
 		var pts := PackedVector3Array()
-		pts.append(_flee_point(from.x, from.y + lane * 0.2)) # through the doorway, nearly single file
-		pts.append(_flee_point(step.x + lane, step.y))
+		pts.append(_flee_point(from.x + path_x(from.y), from.y + lane * 0.2)) # through the doorway, nearly single file
+		pts.append(_flee_point(step.x + path_x(step.y) + lane, step.y))
 		for sk in FLEE_SKELETON:
 			if sk.y < step.y - 1.5:
 				# Squeeze into single file through the cart/tanûr gap.
 				var squeeze: float = 0.3 if (sk.y < -24.0 and sk.y > -33.0) else 1.0
-				pts.append(_flee_point(sk.x + lane * squeeze, sk.y))
+				pts.append(_flee_point(sk.x + path_x(sk.y) + lane * squeeze, sk.y))
 		var v := VILLAGER_SCENE.instantiate() as FleeingVillager
 		v.kind = member["kind"]
 		v.carrying = member.get("carrying", false)
@@ -624,28 +653,28 @@ func _build_grandmother_escort() -> void:
 	_escort.name = "GrandmotherEscort"
 	_escort.avin = avin
 	_escort.ground_at = _flee_point
-	_escort.sit_spot = _flee_point(GULE_SIT.x, GULE_SIT.y)
+	_escort.sit_spot = _flee_point(GULE_SIT.x + path_x(GULE_SIT.y), GULE_SIT.y)
 	var spots := PackedVector3Array()
 	for k in GULE_KIDS:
-		spots.append(_flee_point(k.x, k.y))
+		spots.append(_flee_point(k.x + path_x(k.y), k.y))
 	_escort.kid_spots = spots
 	villagers_root.add_child(_escort)
 
 
 ## Ground height at (x, z), matching the terrain mesh across the village alley, upper pass, and rising spur.
 func _flee_point(x: float, z: float) -> Vector3:
-	if _ground != null and z < -78.0:
+	if _ground != null:
 		return Vector3(x, _ground.height(x, z), z)
 	var gorge_t: float = clampf((-z - 42.0) / 36.0, 0.0, 1.0)
 	var corridor_half: float = lerpf(4.8, 3.8, gorge_t)
 	var flank_slope: float = lerpf(0.34, 0.62, gorge_t)
-	return Vector3(x, slope_y(z) + maxf(0.0, absf(x) - corridor_half) * flank_slope, z)
+	return Vector3(x, slope_y(z) + maxf(0.0, absf(x - path_x(z)) - corridor_half) * flank_slope, z)
 
 
 func _add_corridor_trigger(trigger_name: String, z_pos: float, width: float, callback: Callable) -> void:
 	_add_player_trigger(
 		trigger_name,
-		Vector3(0.0, slope_y(z_pos) + 1.5, z_pos),
+		Vector3(path_x(z_pos), slope_y(z_pos) + 1.5, z_pos),
 		Vector3(width, 4.0, 2.0),
 		callback,
 		triggers_root
@@ -801,6 +830,8 @@ func _close_the_way_back(animate: bool) -> void:
 	if _doorstep_zone != null:
 		_doorstep_zone.available = false
 	var z: float = COLLAPSE_Z
+	# The lane bends here: everything below is laid out across it, cx metres east of x = 0.
+	var cx: float = path_x(z)
 	var root := Node3D.new()
 	root.name = "AlleyCollapse"
 	env_root.add_child(root)
@@ -814,7 +845,7 @@ func _close_the_way_back(animate: bool) -> void:
 
 	# Origin on the collapsing roofline of the burning hut right beside the alley.
 	var hut: Node3D = _burning_houses.get("mid_hut") as Node3D
-	var roof_origin: Vector3 = Vector3(4.8, slope_y(-9.6) + 3.1, -9.4)
+	var roof_origin: Vector3 = Vector3(4.8 + cx, slope_y(-9.6) + 3.1, -9.4)
 	if hut != null:
 		roof_origin = hut.global_position + Vector3(-1.8, 2.75, 1.4)
 
@@ -824,7 +855,7 @@ func _close_the_way_back(animate: bool) -> void:
 			"len": 5.8, "rad": 0.16,
 			"start_pos": roof_origin + Vector3(0.2, 0.35, -0.3),
 			"start_rot": Vector3(8.0, 26.0, 32.0),
-			"end_pos": _flee_point(-1.4, z - 0.15) + Vector3(0.0, 0.20, 0.0),
+			"end_pos": _flee_point(-1.4 + cx, z - 0.15) + Vector3(0.0, 0.20, 0.0),
 			"end_rot": Vector3(0.0, 9.0, 3.0),
 			"delay": 0.06, "dur": 0.56,
 		},
@@ -832,7 +863,7 @@ func _close_the_way_back(animate: bool) -> void:
 			"len": 4.2, "rad": 0.13,
 			"start_pos": roof_origin + Vector3(0.5, 0.15, 0.4),
 			"start_rot": Vector3(-12.0, -34.0, 22.0),
-			"end_pos": Vector3(2.4, slope_y(z) + 0.20, z + 0.35),
+			"end_pos": _flee_point(2.4 + cx, z + 0.35) + Vector3(0.0, 0.20, 0.0),
 			"end_rot": Vector3(0.0, -12.0, 4.0),
 			"delay": 0.14, "dur": 0.50,
 		},
@@ -840,7 +871,7 @@ func _close_the_way_back(animate: bool) -> void:
 			"len": 2.4, "rad": 0.11,
 			"start_pos": roof_origin + Vector3(-0.1, 0.45, 0.1),
 			"start_rot": Vector3(16.0, 58.0, -24.0),
-			"end_pos": Vector3(-1.6, slope_y(z) + 0.12, z + 0.75),
+			"end_pos": _flee_point(-1.6 + cx, z + 0.75) + Vector3(0.0, 0.12, 0.0),
 			"end_rot": Vector3(0.0, 38.0, 2.0),
 			"delay": 0.22, "dur": 0.54,
 		},
@@ -866,7 +897,7 @@ func _close_the_way_back(animate: bool) -> void:
 	rng.seed = 880811
 	var falling_chips: Array[Dictionary] = []
 	for _i in range(22):
-		var rx: float = rng.randf_range(-4.4, 4.2)
+		var rx: float = cx + rng.randf_range(-4.4, 4.2)
 		var rz: float = z + rng.randf_range(-0.6, 0.9)
 		var chip := MeshInstance3D.new()
 		var sz: float = rng.randf_range(0.16, 0.42)
@@ -889,7 +920,7 @@ func _close_the_way_back(animate: bool) -> void:
 	var fires: Array[FireEmitter] = []
 	for fx: float in [-2.7, 0.3, 3.0]:
 		var f := FIRE_SCENE.instantiate() as FireEmitter
-		f.position = _flee_point(fx, z + 0.2) + Vector3(0.0, 0.15, 0.0)
+		f.position = _flee_point(fx + cx, z + 0.2) + Vector3(0.0, 0.15, 0.0)
 		f.base_energy = 3.2
 		f.light_range = 8.0
 		f.fire_scale = 0.55
@@ -902,9 +933,10 @@ func _close_the_way_back(animate: bool) -> void:
 	sb.collision_mask = CollisionLayers.NONE
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(11.0, 2.4, 1.6)
+	box.size = Vector3(12.5, 2.4, 1.6)
 	cs.shape = box
-	cs.position = Vector3(0.0, slope_y(z) + 1.2, z + 0.1)
+	cs.position = Vector3(cx, slope_y(z) + 1.2, z + 0.1)
+	cs.rotation_degrees.y = path_heading_deg(z)
 	sb.add_child(cs)
 	root.add_child(sb)
 	WorldStyle.stylize(root)
@@ -913,8 +945,8 @@ func _close_the_way_back(animate: bool) -> void:
 	for v in villagers_root.get_children():
 		if v is FleeingVillager and (v as Node3D).global_position.z > z - 0.8:
 			var at: Vector3 = (v as Node3D).global_position
-			var side: float = -1.0 if at.x < 0.0 else 1.0
-			(v as FleeingVillager).waypoints = PackedVector3Array([_flee_point(side * 5.4, at.z + 1.2)])
+			var side: float = -1.0 if at.x < cx else 1.0
+			(v as FleeingVillager).waypoints = PackedVector3Array([_flee_point(cx + side * 5.4, at.z + 1.2)])
 			v.set("_wp_index", 0)
 
 	if not animate:
@@ -932,7 +964,7 @@ func _close_the_way_back(animate: bool) -> void:
 	dust.one_shot = true
 	dust.explosiveness = 0.88
 	dust.emitting = false
-	dust.position = Vector3(0.8, slope_y(z) + 0.5, z)
+	dust.position = Vector3(0.8 + cx, slope_y(z) + 0.5, z)
 	var dproc := ParticleProcessMaterial.new()
 	dproc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	dproc.emission_box_extents = Vector3(3.6, 0.35, 0.9)
@@ -1150,7 +1182,10 @@ func _start_escort_walk() -> void:
 func _part_from_grandmother() -> void:
 	GameState.is_transitioning = true
 	avin.set_supporting_left(false)
-	_escort.release(GULE_CREST)
+	var crest: Array[Vector2] = []
+	for c in GULE_CREST:
+		crest.append(Vector2(c.x + path_x(c.y), c.y))
+	_escort.release(crest)
 	GameState.prologue_escort = "done"
 	GameState.set_movement_weight(0.76 if GameState.prologue_choice == "kelim" else 1.0)
 	if _doorstep_zone != null:
