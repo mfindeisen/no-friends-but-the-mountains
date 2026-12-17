@@ -34,6 +34,7 @@ const STORY_FLAGS: Dictionary = {
 	"prologue_choice": ["", "prologue"],
 	"prologue_completed": [false, "prologue"],
 	"prologue_escort": ["", "prologue"],
+	"prologue_waited_for_dapir_gule": [true, "prologue"],
 	"talked_to_daye": [false, "chapter1"],
 	"talked_to_sirin": [false, "chapter1"],
 	"talked_to_rostem": [false, "chapter1"],
@@ -173,6 +174,10 @@ var current_chapter: String = "prologue"
 var prologue_choice: String = "" # "kelim", "photograph", or "nothing"
 var prologue_completed: bool = false
 var prologue_escort: String = "" # Dapîr Gulê and her grandchildren: "", "escorting", or "done"
+## Did Avîn cross the pass with Dapîr Gulê and the children (they parted at the crest, or
+## were close behind her), or leave them behind on the climb? Chapter I can branch on it
+## (her later arrival, quieter lines). True when the Prologue was never played.
+var prologue_waited_for_dapir_gule: bool = true
 var talked_to_daye: bool = false
 var talked_to_sirin: bool = false
 var talked_to_rostem: bool = false
