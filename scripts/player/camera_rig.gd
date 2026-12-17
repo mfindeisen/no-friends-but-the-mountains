@@ -33,6 +33,13 @@ var _shake: float = 0.0
 var _shake_decay: float = 0.0
 var _shake_t: float = 0.0
 var _outline_mat: ShaderMaterial = null
+## Glance: the view tilts up (never sideways, so the controls keep their directions) toward
+## something high in the sky, e.g. a flare, for a few seconds, without taking control away.
+var _glance_point: Callable = Callable()
+var _glance_left: float = 0.0
+var _glance_w: float = 0.0
+## Most the view may tilt up during a glance: Avîn stays at the bottom of the frame.
+const GLANCE_MAX_TILT_DEG: float = 12.0
 
 
 func _ready() -> void:
@@ -107,9 +114,42 @@ func begin_custom_cinematic_pan(world_pos: Vector3, world_look: Vector3, damping
 	_custom_pan_damp = damping
 
 
+## Tilts the view up toward `point_fn.call()` (a world position, followed while it moves)
+## for `hold` seconds, easing in and out. Does nothing during a cinematic pan.
+func glance_up(point_fn: Callable, hold: float) -> void:
+	_glance_point = point_fn
+	_glance_left = hold
+
+
 func end_cinematic_pan() -> void:
 	_cinematic_pan = false
 	_custom_pan = false
+
+
+## The look point, tilted up toward the glance target in the camera's own vertical plane.
+func _apply_glance(delta: float) -> Vector3:
+	_glance_left = maxf(_glance_left - delta, 0.0)
+	var active: bool = _glance_left > 0.0 and _glance_point.is_valid() and not GameState.is_dialogue_active
+	_glance_w = move_toward(_glance_w, 1.0 if active else 0.0, delta / (1.6 if active else 2.2))
+	if _glance_w <= 0.0 or not _glance_point.is_valid():
+		return _current_look
+	var to_look: Vector3 = _current_look - global_position
+	var flat := Vector3(to_look.x, 0.0, to_look.z)
+	var flat_len: float = flat.length()
+	if flat_len < 0.01:
+		return _current_look
+	var fwd: Vector3 = flat / flat_len
+	var base_pitch: float = atan2(to_look.y, flat_len)
+	var p: Vector3 = _glance_point.call()
+	var to_p: Vector3 = p - global_position
+	var along: float = maxf(to_p.dot(fwd), 1.0)
+	# Halfway toward the target's height, no more than the cap above the normal view.
+	var want: float = lerpf(base_pitch, atan2(to_p.y, along), 0.5)
+	want = clampf(want, base_pitch, base_pitch + deg_to_rad(GLANCE_MAX_TILT_DEG))
+	var k: float = _glance_w * _glance_w * (3.0 - 2.0 * _glance_w)
+	var pitch: float = lerpf(base_pitch, want, k)
+	var dist: float = to_look.length()
+	return global_position + fwd * cos(pitch) * dist + Vector3.UP * sin(pitch) * dist
 
 
 func _process(delta: float) -> void:
@@ -136,7 +176,7 @@ func _process(delta: float) -> void:
 	var desired_look: Vector3 = _target.global_position + eff_look + shift
 	global_position = global_position.lerp(desired_pos, 1.0 - exp(-damp * delta))
 	_current_look = _current_look.lerp(desired_look, 1.0 - exp(-damp * 1.4 * delta))
-	camera.look_at(_current_look, Vector3.UP)
+	camera.look_at(_apply_glance(delta), Vector3.UP)
 	if _shake > 0.0:
 		_shake = maxf(_shake - _shake_decay * delta, 0.0)
 		_shake_t += delta
