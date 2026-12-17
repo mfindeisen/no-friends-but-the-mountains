@@ -12,6 +12,7 @@ signal inventory_toggled(open: bool)
 signal pause_toggled(open: bool)
 signal pixel_style_changed(mode: int)
 signal audio_settings_changed
+signal voxel_world_changed(mode: int)
 signal game_saved(message: String)
 signal cira_holding_changed(holding: bool)
 signal cira_covered_changed(covered: bool)
@@ -225,8 +226,14 @@ var master_volume: float = 0.85
 var music_volume: float = 0.80
 var ambience_volume: float = 0.85
 const PIXEL_STYLE_COUNT: int = 8
-var pixel_style_mode: int = 0 # 0..7 (see get_pixel_style_name)
+## The look every session starts in: 2 = Cozy Pixel (360p).
+const DEFAULT_PIXEL_STYLE: int = 2
+var pixel_style_mode: int = DEFAULT_PIXEL_STYLE # 0..7 (see get_pixel_style_name)
 var fullscreen_enabled: bool = true
+## Voxel test look for the 3D sets (VoxelWorld): 0 off, 1 fine, 2 coarse. Not saved;
+## start Godot with `-- --voxel` or `-- --voxel=coarse` to begin in it.
+const VOXEL_WORLD_SIZES: Array[float] = [0.0, 0.1, 0.2]
+var voxel_world_mode: int = 0
 var _fullscreen_user_set: bool = false
 var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
 ## Furthest chapter reached (0 Prologue, 1 Chapter I, 2 Chapter II): the main menu only
@@ -263,6 +270,11 @@ func _ready() -> void:
 	_ensure_input_actions()
 	_apply_custom_cursors()
 	load_settings()
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--voxel":
+			voxel_world_mode = 1
+		elif arg == "--voxel=coarse":
+			voxel_world_mode = 2
 	# Saves from before chapters were unlocked still count as having got that far.
 	match String(get_save_summary().get("chapter", "")):
 		"chapter1":
@@ -297,6 +309,7 @@ func _ensure_input_actions() -> void:
 		"inventory": [KEY_I, KEY_TAB],
 		"sprint": [KEY_SHIFT],
 		"toggle_pixel_style": [KEY_P],
+		"toggle_voxel_world": [KEY_V],
 		"toggle_cira": [KEY_F],
 	}
 	for action_name in bindings.keys():
@@ -331,9 +344,9 @@ func load_settings() -> void:
 	master_volume = clampf(float(cfg.get_value("audio", "master", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music", 0.80)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience", 0.85)), 0.0, 1.0)
-	# Always start in the default visual look (0 = PS1 Calm (1988)); players can still
+	# Always start in the default visual look (DEFAULT_PIXEL_STYLE); players can still
 	# switch styles live during a session with [P] or in Settings.
-	pixel_style_mode = 0
+	pixel_style_mode = DEFAULT_PIXEL_STYLE
 	_fullscreen_user_set = bool(cfg.get_value("video", "fullscreen_user_set", false))
 	if web_build:
 		fullscreen_enabled = false
@@ -473,6 +486,26 @@ func cycle_pixel_style() -> void:
 	pixel_style_mode = (pixel_style_mode + 1) % PIXEL_STYLE_COUNT
 	pixel_style_changed.emit(pixel_style_mode)
 	save_settings()
+
+
+func cycle_voxel_world() -> void:
+	voxel_world_mode = (voxel_world_mode + 1) % VOXEL_WORLD_SIZES.size()
+	voxel_world_changed.emit(voxel_world_mode)
+
+
+## Edge length of one voxel in metres for the current mode (0 = voxel look off).
+func get_voxel_size() -> float:
+	return VOXEL_WORLD_SIZES[voxel_world_mode]
+
+
+func get_voxel_world_name() -> String:
+	match voxel_world_mode:
+		1:
+			return "Voxel (fine)"
+		2:
+			return "Voxel (coarse)"
+		_:
+			return "Smooth"
 
 
 func get_pixel_style_name() -> String:
