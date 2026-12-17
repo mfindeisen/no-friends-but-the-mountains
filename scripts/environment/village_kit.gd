@@ -55,6 +55,11 @@ const MAT_SPECS: Dictionary = {
 	"strata_grey": ["Mat_StrataLimestoneWarmGrey", "#A9A091", 0.97, 0.0],
 	"strata_ochre": ["Mat_StrataLimestoneOchre", "#B0946C", 0.97, 0.0],
 	"strata_bench": ["Mat_StrataLimestoneBench", "#B9AC93", 0.98, 0.0],
+	"grave_earth": ["Mat_GraveEarthDry", "#8A7861", 0.98, 0.0],
+	"path_earth": ["Mat_TroddenEarthPath", "#9A8C75", 0.98, 0.0],
+	"concrete": ["Mat_ConcreteCastStone", "#A8A398", 0.95, 0.0],
+	"concrete_dark": ["Mat_ConcreteCastStoneStained", "#8C887E", 0.96, 0.0],
+	"grave_earth_fresh": ["Mat_GraveEarthFresh", "#6B5A46", 0.98, 0.0],
 }
 const PLASTERS: Array[String] = ["plaster_tan", "plaster_ochre", "plaster_buff"]
 const STONE_TONES: Array[String] = ["lime_chalk", "lime_warm", "lime_buff", "lime_dark"]
@@ -635,3 +640,165 @@ static func stone_wall_run(points: PackedVector2Array, ground_y: Callable, h: fl
 			if collide:
 				boxes.append([Vector3(mid.x, y + h * 0.5, mid.y), Vector3(thick, h + 0.6, sl + 0.1), rad_to_deg(yaw)])
 	return _finish(g, "DryStoneWall", boxes)
+
+
+# ------------------------------------------------------------------------ graves
+
+## A village goristan's graves merged into one mesh: low earth mounds edged with rough
+## limestone kerbs, an upright uncut slab at the head and a smaller one at the foot.
+## No names carved, no railings: a mountain village's burial ground, not a town's.
+## spec: Array of Dictionaries {pos: Vector3 (world, ground at the middle), yaw: radians
+## (local +Z = head end), len, seed, and optional "old" (sunken, stones leaning, no
+## footstone) or "fresh" (a dark new mound, no kerb, only a stick at the head)}.
+static func graves(spec: Array, ground_y: Callable) -> Node3D:
+	var g := Geo.new()
+	for gs in spec:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(gs.get("seed", 1))
+		var length: float = float(gs.get("len", 1.9))
+		var width: float = clampf(length * 0.38, 0.45, 0.72)
+		var old: bool = gs.get("old", false)
+		var fresh: bool = gs.get("fresh", false)
+		var pos: Vector3 = gs["pos"]
+		var yaw: float = float(gs.get("yaw", 0.0))
+		var b := Basis(Vector3.UP, yaw)
+		# Graves are laid level, not along the slope: on a hillside the downhill side stands
+		# on a low dry-stone footing down to the ground, the uphill side is dug in. Only the
+		# old, half-ruined ones have settled a few degrees out of true.
+		var lo: float = INF
+		var hi: float = -INF
+		for c in [Vector2(0, 0), Vector2(0, 1), Vector2(0, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			var q: Vector3 = pos + b * Vector3(c.x * (width * 0.5 + 0.1), 0, c.y * (length * 0.5 + 0.1))
+			var gy: float = float(ground_y.call(q.x, q.z))
+			lo = minf(lo, gy)
+			hi = maxf(hi, gy)
+		var cy: float = lerpf(lo, hi, 0.65)
+		var tilt := Basis.IDENTITY
+		if old:
+			tilt = Basis(Vector3.RIGHT, deg_to_rad(rng.randf_range(-4.0, 4.0))) * Basis(Vector3.FORWARD, deg_to_rad(rng.randf_range(-4.0, 4.0)))
+		var xf := Transform3D(b * tilt, Vector3(pos.x, cy, pos.z))
+		if cy - lo > 0.06:
+			var fh: float = cy - lo + 0.15
+			var foot_key: String = "grave_earth_fresh" if fresh else "lime_dark"
+			g.box(foot_key, Transform3D(b, Vector3(pos.x, cy - fh * 0.5 + 0.02, pos.z)), Vector3(width + 0.34, fh, length + 0.4), [3])
+			if not fresh:
+				# Rough facing stones on the footing's long sides.
+				for side in [-1.0, 1.0]:
+					var z: float = -length * 0.5 - 0.15
+					while z < length * 0.5 + 0.1:
+						var sl: float = rng.randf_range(0.3, 0.5)
+						g.box(STONE_TONES[rng.randi() % STONE_TONES.size()], Transform3D(b * Basis(Vector3.UP, rng.randf_range(-0.08, 0.08)), Vector3(pos.x, cy - fh * 0.5 + 0.02, pos.z) + b * Vector3(side * (width * 0.5 + 0.17), 0, z + sl * 0.5)), Vector3(0.06, fh - 0.04, sl - 0.04), [3])
+						z += sl
+		var hl: float = length * 0.5
+		var hw: float = width * 0.5
+		if fresh:
+			# A heaped mound of dark turned earth, rounded off, clods rolled down its sides.
+			g.box("grave_earth_fresh", xf * _t(Vector3(0, -0.12, 0)), Vector3(width + 0.3, 0.4, length + 0.25), [3])
+			g.box("grave_earth_fresh", xf * _t(Vector3(0, 0.04, 0), rng.randf_range(-3.0, 3.0)), Vector3(width + 0.05, 0.22, length - 0.05), [3])
+			g.box("grave_earth_fresh", xf * _t(Vector3(0, 0.16, 0), rng.randf_range(-3.0, 3.0)), Vector3(width * 0.55, 0.14, length - 0.45), [3])
+			for k in range(6):
+				var side: float = -1.0 if k % 2 == 0 else 1.0
+				g.box("grave_earth_fresh", xf * _t(Vector3(side * (hw + rng.randf_range(0.15, 0.4)), 0.0, rng.randf_range(-hl, hl)), rng.randf_range(0.0, 90.0)), Vector3(0.14, 0.1, 0.16), [3])
+			# Only a bare stick at the head for now; the slabs come later.
+			g.box("wood_weathered", xf * Transform3D(Basis(Vector3.FORWARD, rng.randf_range(-0.12, 0.12)), Vector3(0, 0.25, hl + 0.05)), Vector3(0.05, 0.8, 0.05), [3])
+			continue
+		# Low earth hump inside the kerb, stepped to read as a rounded mound.
+		var mound_h: float = 0.06 if old else 0.13
+		g.box("grave_earth", xf * _t(Vector3(0, mound_h * 0.5 - 0.25, 0)), Vector3(width - 0.1, mound_h + 0.5, length - 0.12), [3])
+		if not old:
+			g.box("grave_earth", xf * _t(Vector3(0, mound_h + 0.04, 0)), Vector3(width * 0.55, 0.08, length - 0.5), [3])
+		for k in range(3):
+			g.box(STONE_TONES[rng.randi() % 3], xf * _t(Vector3(rng.randf_range(-hw, hw) * 0.5, mound_h + 0.02, rng.randf_range(-hl, hl) * 0.7), rng.randf_range(0.0, 90.0)), Vector3(0.09, 0.07, 0.1), [3])
+		# Kerb of rough stones laid flat round the mound, a few missing on the old ones.
+		for side in [-1.0, 1.0]:
+			var z: float = -hl
+			while z < hl - 0.05:
+				var sl: float = minf(rng.randf_range(0.28, 0.46), hl - z)
+				if not (old and rng.randf() < 0.3):
+					var key: String = STONE_TONES[rng.randi() % STONE_TONES.size()]
+					var sh: float = rng.randf_range(0.07, 0.12)
+					g.box(key, xf * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.12, 0.12)), Vector3(side * hw + rng.randf_range(-0.02, 0.02), sh * 0.5 - 0.1, z + sl * 0.5)), Vector3(rng.randf_range(0.15, 0.22), sh + 0.2, sl - 0.04), [3])
+				z += sl
+		# Head slab: an upright uncut limestone stone, slightly askew; shouldered on some.
+		var lean: float = rng.randf_range(-0.05, 0.05) + (rng.randf_range(0.12, 0.25) * (1.0 if rng.randf() < 0.5 else -1.0) if old else 0.0)
+		var sw: float = clampf(width * 0.8, 0.32, 0.5)
+		var shh: float = rng.randf_range(0.75, 1.0) * clampf(length / 1.9, 0.6, 1.0)
+		var head_xf: Transform3D = xf * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.1, 0.1)) * Basis(Vector3.FORWARD, lean) * Basis(Vector3.RIGHT, rng.randf_range(-0.06, 0.04)), Vector3(rng.randf_range(-0.03, 0.03), 0.0, hl + 0.04))
+		var slab_key: String = "lime_chalk" if rng.randf() < 0.6 else "lime_warm"
+		g.box(slab_key, head_xf * _t(Vector3(0, shh * 0.5 - 0.2, 0)), Vector3(sw, shh + 0.4, 0.11), [3])
+		if rng.randf() < 0.6:
+			g.box(slab_key, head_xf * _t(Vector3(0, shh + 0.05, 0)), Vector3(sw * 0.55, 0.12, 0.11), [3])
+		if not old:
+			var fh: float = shh * rng.randf_range(0.4, 0.5)
+			var foot_xf: Transform3D = xf * Transform3D(Basis(Vector3.UP, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.FORWARD, rng.randf_range(-0.07, 0.07)), Vector3(0.0, 0.0, -hl - 0.03))
+			g.box("lime_warm", foot_xf * _t(Vector3(0, fh * 0.5 - 0.2, 0)), Vector3(sw * 0.7, fh + 0.4, 0.09), [3])
+	return _finish(g, "Graves")
+
+
+## A narrow trodden footpath along a world-space polyline (XZ points): a strip of bare
+## packed earth a couple of centimetres over the ground, its edges wandering, with a few
+## flat stones worn into it. No collision.
+static func footpath(points: PackedVector2Array, ground_y: Callable, width: float, seed_v: int) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var g := Geo.new()
+	var samples: Array[Vector2] = []
+	for i in range(points.size() - 1):
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i + 1]
+		var n: int = maxi(1, int(ceil(a.distance_to(b) / 0.35)))
+		for k in range(n):
+			samples.append(a.lerp(b, float(k) / float(n)))
+	samples.append(points[points.size() - 1])
+	var lift: float = 0.025
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	for i in range(samples.size()):
+		var p: Vector2 = samples[i]
+		var dir: Vector2 = (samples[mini(i + 1, samples.size() - 1)] - samples[maxi(i - 1, 0)]).normalized()
+		var side := Vector2(-dir.y, dir.x)
+		# Narrower at both ends, the edges wandering a little.
+		var t: float = float(i) / float(samples.size() - 1)
+		var hw: float = width * 0.5 * clampf(minf(t, 1.0 - t) * 8.0, 0.35, 1.0)
+		var l2: Vector2 = p + side * hw * rng.randf_range(0.8, 1.15)
+		var r2: Vector2 = p - side * hw * rng.randf_range(0.8, 1.15)
+		var l := Vector3(l2.x, float(ground_y.call(l2.x, l2.y)) + lift, l2.y)
+		var r := Vector3(r2.x, float(ground_y.call(r2.x, r2.y)) + lift, r2.y)
+		if i > 0:
+			var nrm: Vector3 = (prev_r - prev_l).cross(l - prev_l).normalized()
+			if nrm.y < 0.0:
+				nrm = -nrm
+			g.quad("path_earth", prev_l, l, r, prev_r, nrm)
+		if i % 4 == 2 and rng.randf() < 0.7:
+			var sp: Vector2 = p + side * rng.randf_range(-hw, hw) * 0.5
+			var key: String = STONE_TONES[rng.randi() % 3]
+			g.box(key, _t(Vector3(sp.x, float(ground_y.call(sp.x, sp.y)) + 0.01, sp.y), rng.randf_range(0.0, 90.0)), Vector3(rng.randf_range(0.16, 0.26), 0.05, rng.randf_range(0.14, 0.22)), [3])
+		prev_l = l
+		prev_r = r
+	return _finish(g, "Footpath", [], false)
+
+
+## A short flight of cast-concrete steps climbing `rise` over `run` metres toward local -Z,
+## `width` wide; origin at the foot of the bottom step, on the ground. Solid down into the
+## ground, low cheek walls either side, edges a little chipped and stained.
+static func concrete_steps(rise: float, width: float, run: float, seed_v: int) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var g := Geo.new()
+	var n: int = maxi(2, int(ceil(rise / 0.19)))
+	var r: float = rise / float(n)
+	# The top step is a landing as deep as two treads.
+	var tread: float = run / float(n + 1)
+	for i in range(n):
+		var z0: float = -tread * float(i)
+		var depth: float = run - tread * float(i)
+		var top: float = r * float(i + 1)
+		var key: String = "concrete" if rng.randf() < 0.75 else "concrete_dark"
+		g.box(key, _t(Vector3(0, (top - 0.4) * 0.5, z0 - depth * 0.5)), Vector3(width, top + 0.4, depth), [3])
+		# A chipped corner on some nosings.
+		if rng.randf() < 0.4:
+			var sx: float = (width * 0.5 - 0.12) * (1.0 if rng.randf() < 0.5 else -1.0)
+			g.box("concrete_dark", _t(Vector3(sx, top - 0.02, z0 - 0.06)), Vector3(0.2, 0.05, 0.1), [3])
+	for side in [-1.0, 1.0]:
+		g.box("concrete_dark", _t(Vector3(side * (width * 0.5 + 0.07), (rise + 0.18 - 0.4) * 0.5, -run * 0.5 - 0.05)), Vector3(0.14, rise + 0.18 + 0.4, run + 0.1), [3])
+	return _finish(g, "ConcreteSteps")

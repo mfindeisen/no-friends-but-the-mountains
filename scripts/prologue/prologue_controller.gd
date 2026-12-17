@@ -622,6 +622,9 @@ const STRANDED: Array[Dictionary] = [
 	# An old couple who got as far as the rocks below the pass, looking back at the village.
 	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(4.4, -41.3), "face": 180.0, "stick": true},
 	{"kind": K.OLD_WOMAN, "pose": SV.SIT_WALL, "at": Vector2(3.8, -41.1), "face": 180.0, "lean": -0.28},
+	# In the goristan across from the mizgeft, an old woman sitting by the fresh grave at its
+	# head, quite still, not leaving it (PrologueSetBuilder._build_goristan).
+	{"kind": K.OLD_WOMAN, "pose": SV.SIT_CROSS, "at": Vector2(-9.2, -37.35), "face": 4.0, "lean": 0.08},
 ]
 
 
