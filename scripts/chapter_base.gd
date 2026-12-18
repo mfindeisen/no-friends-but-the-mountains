@@ -69,6 +69,7 @@ func _exit_tree() -> void:
 	if get_tree().node_added.is_connected(_tune_light):
 		get_tree().node_added.disconnect(_tune_light)
 	WorldStyle.clear_cache()
+	SurfaceMerger.clear_cache()
 	VoxelWorld.clear_cache()
 
 
@@ -77,7 +78,10 @@ func _exit_tree() -> void:
 func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
 	steps.append(func() -> void:
 		if GameState.voxel_world_mode > 0:
-			VoxelWorld.apply(self, GameState.get_voxel_size()))
+			VoxelWorld.apply(self, GameState.get_voxel_size())
+		else:
+			# After WorldStyle (each chapter's last build step): fewer surfaces per mesh.
+			SurfaceMerger.merge_tree(self))
 	if not GameState.voxel_world_changed.is_connected(_on_voxel_world_changed):
 		GameState.voxel_world_changed.connect(_on_voxel_world_changed)
 	if not SceneFader.is_loading_chapter():

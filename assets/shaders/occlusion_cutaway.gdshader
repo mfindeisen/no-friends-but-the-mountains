@@ -18,6 +18,9 @@ uniform float texel_m = 0.09;
 uniform vec3 top_tint : source_color = vec3(1.07, 1.05, 0.99);
 uniform vec3 under_tint : source_color = vec3(0.88, 0.85, 0.80);
 
+// Rows of the pixel-art grid (CozyStyleOverlay sets it per look).
+global uniform float art_rows;
+
 uniform vec3 cut_camera_pos = vec3(0.0);
 uniform vec3 cut_target_pos = vec3(0.0);
 uniform float cut_strength : hint_range(0.0, 1.0) = 0.0;
@@ -60,7 +63,11 @@ void fragment() {
 			float inside = 1.0 - smoothstep(r - cut_softness, r, d);
 			float fade_near_player = 1.0 - smoothstep(0.88, 0.97, t);
 			float cut = inside * fade_near_player * cut_strength;
-			if (cut > bayer4(FRAGCOORD.xy)) {
+			// Dither per art pixel, not per rendered pixel: the world renders at twice the
+			// art grid, and a finer pattern read as a lattice of ink lines (and with MSAA
+			// it cost far more).
+			vec2 art = vec2(max(round(art_rows * VIEWPORT_SIZE.x / max(VIEWPORT_SIZE.y, 1.0)), 1.0), art_rows);
+			if (cut > bayer4(floor(SCREEN_UV * art))) {
 				discard;
 			}
 		}

@@ -3,9 +3,14 @@ extends SceneTree
 ## Render-cost probe: per chapter, what the gameplay camera draws at the start, at every
 ## interactable and along the walked route (Prologue). Prints draw calls, objects,
 ## primitives and frame time per station, plus a scene census (meshes, multimesh
-## instances, lights, shadowed lights). Use the web renderer to see what the browser pays:
+## instances, lights, shadowed lights). Use the web renderer and --web to see what the
+## browser pays (without --web the desktop settings apply, e.g. MSAA 2x, which roughly
+## doubles the frame time on an Intel HD 520):
 ##   godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
-##         --script res://tools/perf_probe.gd -- [--only=prologue] [--frames=60]
+##         --script res://tools/perf_probe.gd -- --web [--only=prologue] [--frames=60] \
+##         [--ablate | --ablate-at=Station] [--reps=3] [--size=1920x1080]
+## Frame times drift by up to ~30 % between runs (GPU clocks, heat): compare numbers from
+## one run, which is what --ablate does (each case between two baselines).
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
 
 const CHAPTERS: Array = [
@@ -23,6 +28,17 @@ var _frames: int = 60
 var _summary: Array[String] = []
 ## --ablate: after the stations, toggle cost factors off one at a time at the worst station.
 var _ablate: bool = false
+## --size=WxH: window size (default 1280x720). Fill-rate costs grow with it.
+var _size: Vector2i = Vector2i(1280, 720)
+## --reps=N: each ablation case is measured N times, each time between two baselines.
+var _reps: int = 3
+## --ablate-at=Name: run the ablation at this station instead of the one with most draws.
+var _ablate_at: String = ""
+## --web: apply the project's .web overrides the desktop run ignores (no MSAA, web
+## shadow filter), so the numbers match what the browser build renders.
+var _web: bool = false
+var _shadow_q: int = 0
+var _shadow_size: int = 4096
 
 
 func _initialize() -> void:
@@ -33,8 +49,25 @@ func _initialize() -> void:
 			_ablate = true
 		elif arg.begins_with("--frames="):
 			_frames = int(arg.substr(9))
+		elif arg.begins_with("--ablate-at="):
+			_ablate_at = arg.substr(12)
+			_ablate = true
+		elif arg == "--web":
+			_web = true
+		elif arg.begins_with("--reps="):
+			_reps = maxi(1, int(arg.substr(7)))
+		elif arg.begins_with("--size="):
+			var wh: PackedStringArray = arg.substr(7).split("x")
+			if wh.size() == 2:
+				_size = Vector2i(int(wh[0]), int(wh[1]))
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_size(Vector2i(1280, 720))
+	DisplayServer.window_set_size(_size)
+	_shadow_q = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", 2))
+	if _web:
+		root.msaa_3d = int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d.web", 0)) as Viewport.MSAA
+		_shadow_q = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality.web", _shadow_q))
+		RenderingServer.directional_soft_shadow_filter_set_quality(_shadow_q as RenderingServer.ShadowQuality)
+	_shadow_size = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096))
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_run.call_deferred()
@@ -42,7 +75,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await _wait_frames(4)
-	print("renderer: ", RenderingServer.get_current_rendering_method(), " / ", RenderingServer.get_video_adapter_name())
+	print("renderer: ", RenderingServer.get_current_rendering_method(), " / ", RenderingServer.get_video_adapter_name(), "  window ", root.size)
 	var gs: Node = root.get_node_or_null("GameState")
 	if gs != null:
 		gs.set("prologue_choice", "kelim")
@@ -100,7 +133,7 @@ func _probe_chapter(tag: String, path: String, gs: Node) -> void:
 			_move_avin(scene, st[1])
 		await _wait_frames(20)
 		var r: Array = await _measure()
-		print("  %-28s draws %5d  objs %5d  prims %8d  frame %6.2f ms   | visible d%5d o%5d p%8d | shadow d%5d o%5d p%8d" % [st[0], r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9]])
+		print("  %-28s draws %5d  prims %8d  frame %6.2f ms  gpu %6.2f  render-cpu %5.2f" % [st[0], r[0], r[2], r[3], r[10], r[11]])
 		for i in 4:
 			tot[i] += r[i]
 			mx[i] = maxf(mx[i], r[i])
@@ -120,6 +153,10 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 			_move_avin(scene, st[1])
 		await _wait_frames(10)
 		var r: Array = await _measure()
+		if _ablate_at != "":
+			if st[0] == _ablate_at:
+				worst = st
+			continue
 		if r[0] > worst_d:
 			worst_d = r[0]
 			worst = st
@@ -134,6 +171,10 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 	var geo: Array = all.filter(func(n): return n is GeometryInstance3D)
 	var outline: Array = all.filter(func(n): return n.name == "PixelOutlinePass")
 	var overlay: Node = scene.get_node_or_null("CozyStyleOverlay")
+	var cutaway: Array = geo.filter(func(n):
+		var gi := n as GeometryInstance3D
+		var m: Material = gi.get_surface_override_material(0) if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null and (gi as MeshInstance3D).get_surface_override_material_count() > 0 else null
+		return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.contains("occlusion_cutaway"))
 	var vp: Viewport = root
 	var cases: Array = [
 		["baseline", func(on): pass],
@@ -146,61 +187,127 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 		["only 1st directional", func(on):
 			for i in range(1, suns.size()): suns[i].visible = on],
 		["no particles", func(on):
-			for x in parts: x.visible = on],
+			for x in parts:
+				if is_instance_valid(x): x.visible = on],
 		["no outline pass", func(on):
 			for x in outline: x.visible = on],
-		["no cozy overlay", func(on):
+		["no overlay (3D at window size, no post)", func(on):
 			if overlay != null: overlay.visible = on],
-		["3D at 50% resolution", func(on):
-			vp.scaling_3d_scale = 1.0 if on else 0.5],
-		["3D at 50% + no sun shadows", func(on):
-			vp.scaling_3d_scale = 1.0 if on else 0.5
-			for l in suns: l.shadow_enabled = on if l.get_meta(&"_probe_sh", false) else l.shadow_enabled],
+		["legacy: 3D at window size", func(on):
+			if overlay != null: overlay.set("world_view_enabled", on)],
+		["world view at 1x art (no supersample)", func(on):
+			var wv: SubViewport = overlay.get_node_or_null("WorldView") as SubViewport if overlay != null else null
+			if wv != null:
+				if not on:
+					wv.set_meta(&"_probe_size", wv.size)
+					wv.size = wv.size / 2
+				else:
+					wv.size = wv.get_meta(&"_probe_size", wv.size)],
+		["sun: 1 cascade (orthogonal)", func(on):
+			for l in suns:
+				(l as DirectionalLight3D).directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if on else DirectionalLight3D.SHADOW_ORTHOGONAL],
+		["sun shadow filter: soft low", func(on):
+			RenderingServer.directional_soft_shadow_filter_set_quality(_shadow_q if on else RenderingServer.SHADOW_QUALITY_SOFT_LOW)],
+		["sun shadow filter: hard", func(on):
+			RenderingServer.directional_soft_shadow_filter_set_quality(_shadow_q if on else RenderingServer.SHADOW_QUALITY_HARD)],
+		["sun shadow atlas 2048", func(on):
+			RenderingServer.directional_shadow_atlas_set_size(_shadow_size if on else 2048, true)],
+		["cutaway meshes hidden", func(on):
+			for x in cutaway: x.visible = on],
+		["surfaces not merged (SurfaceMerger off)", func(on):
+			load("res://scripts/environment/surface_merger.gd").call("set_merged", scene, on)],
 		["no shadows on small meshes", func(on):
 			for g in geo:
+				if not is_instance_valid(g):
+					continue
 				var gi := g as GeometryInstance3D
 				if gi.get_aabb().size.length() < 3.0:
 					gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF],
 	]
 	for l in suns + omni:
 		l.set_meta(&"_probe_sh", (l as Light3D).shadow_enabled)
+	# Each case runs _reps times, each between two baseline measurements; the delta is
+	# the median of (case - mean of its neighbouring baselines), so drift cancels out.
 	var base: Array = []
 	for c in cases:
-		(c[1] as Callable).call(false)
-		await _wait_frames(6)
-		var r: Array = await _measure()
-		(c[1] as Callable).call(true)
+		var deltas: Array[float] = []
+		var gdeltas: Array[float] = []
+		var r: Array = []
+		var b0: Array = await _measure()
 		if base.is_empty():
-			base = r
-		print("  %-34s draws %5d (%+5d)  prims %8d (%+8d)  frame %6.2f ms (%+6.2f)" % [c[0], r[0], r[0] - base[0], r[2], r[2] - base[2], r[3], r[3] - base[3]])
+			base = b0
+		for _k in _reps:
+			(c[1] as Callable).call(false)
+			await _wait_frames(6)
+			r = await _measure()
+			(c[1] as Callable).call(true)
+			await _wait_frames(6)
+			var b1: Array = await _measure()
+			deltas.append(r[3] - 0.5 * (b0[3] + b1[3]))
+			gdeltas.append(r[10] - 0.5 * (b0[10] + b1[10]))
+			b0 = b1
+		print("  %-34s draws %5d (%+5d)  prims %8d (%+8d)  frame %+6.2f ms  gpu %+6.2f ms  (spread %.2f)" % [c[0], r[0], r[0] - base[0], r[2], r[2] - base[2], _median(deltas), _median(gdeltas), deltas.max() - deltas.min()])
 	await _wait_frames(4)
 
 
-## Average draw calls, objects, primitives and frame time (ms) over _frames frames.
+## Average draw calls, objects and primitives over _frames frames; frame time (ms) as
+## the median frame interval, plus median GPU and CPU render times of the root viewport.
+## Returns [draws, objs, prims, frame_ms, vis d/o/p, shadow d/o/p, gpu_ms, cpu_ms].
 func _measure() -> Array:
 	var d: float = 0.0
 	var o: float = 0.0
 	var p: float = 0.0
 	var vp: RID = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
+	# CozyStyleOverlay renders the world into its own SubViewport ("WorldView").
+	var wv_node: Viewport = current_scene.get_node_or_null("CozyStyleOverlay/WorldView") as Viewport if current_scene != null else null
+	var wv: RID = wv_node.get_viewport_rid() if wv_node != null else RID()
+	if wv.is_valid():
+		RenderingServer.viewport_set_measure_render_time(wv, true)
+	var info_vp: RID = wv if wv.is_valid() and root.disable_3d else vp
 	var pv := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var times: Array[float] = []
+	var gpu: Array[float] = []
+	var cpu: Array[float] = []
+
+	await RenderingServer.frame_post_draw
 	var t0: int = Time.get_ticks_usec()
 	for _i in _frames:
 		await RenderingServer.frame_post_draw
+		var t1: int = Time.get_ticks_usec()
+		times.append(float(t1 - t0) / 1000.0)
+		t0 = t1
+		var g: float = RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		var c: float = RenderingServer.viewport_get_measured_render_time_cpu(vp)
+		if wv.is_valid():
+			g += RenderingServer.viewport_get_measured_render_time_gpu(wv)
+			c += RenderingServer.viewport_get_measured_render_time_cpu(wv)
+		gpu.append(g)
+		cpu.append(c)
+
 		d += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		o += Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 		p += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		var k: int = 0
 		for ty in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
-			pv[k] += RenderingServer.viewport_get_render_info(vp, ty, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-			pv[k + 1] += RenderingServer.viewport_get_render_info(vp, ty, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME)
-			pv[k + 2] += RenderingServer.viewport_get_render_info(vp, ty, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+			pv[k] += RenderingServer.viewport_get_render_info(info_vp, ty, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+			pv[k + 1] += RenderingServer.viewport_get_render_info(info_vp, ty, RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME)
+			pv[k + 2] += RenderingServer.viewport_get_render_info(info_vp, ty, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
 			k += 3
-	var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0 / _frames
-	var out: Array = [d / _frames, o / _frames, p / _frames, ms]
+	var out: Array = [d / _frames, o / _frames, p / _frames, _median(times)]
 	for v in pv:
 		out.append(v / _frames)
+	out.append(_median(gpu))
+	out.append(_median(cpu))
 	return out
+
+
+func _median(values: Array[float]) -> float:
+	if values.is_empty():
+		return 0.0
+	var v: Array[float] = values.duplicate()
+	v.sort()
+	return v[v.size() / 2]
 
 
 func _census(tag: String, scene: Node) -> void:
