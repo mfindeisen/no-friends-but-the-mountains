@@ -8,7 +8,7 @@ extends SceneTree
 ## doubles the frame time on an Intel HD 520):
 ##   godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
 ##         --script res://tools/perf_probe.gd -- --web [--only=prologue] [--frames=60] \
-##         [--ablate | --ablate-at=Station] [--reps=3] [--size=1920x1080]
+##         [--ablate | --ablate-at=Station] [--reps=3] [--size=1920x1080] [--no-batch]
 ## Frame times drift by up to ~30 % between runs (GPU clocks, heat): compare numbers from
 ## one run, which is what --ablate does (each case between two baselines).
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
@@ -54,6 +54,10 @@ func _initialize() -> void:
 			_ablate = true
 		elif arg == "--web":
 			_web = true
+		elif arg == "--no-batch":
+			# The chapters as authored: no SurfaceMerger, StaticBatcher, CharacterBatcher.
+			for path in ["res://scripts/environment/surface_merger.gd", "res://scripts/environment/static_batcher.gd", "res://scripts/environment/character_batcher.gd"]:
+				load(path).set("enabled", false)
 		elif arg.begins_with("--reps="):
 			_reps = maxi(1, int(arg.substr(7)))
 		elif arg.begins_with("--size="):
@@ -70,6 +74,9 @@ func _initialize() -> void:
 	_shadow_size = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096))
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Sharp world view throughout: the overlay's automatic render scale would otherwise
+	# react to the probe's own load.
+	Engine.set_meta(&"fixed_render_scale", 2)
 	_run.call_deferred()
 
 
@@ -133,7 +140,12 @@ func _probe_chapter(tag: String, path: String, gs: Node) -> void:
 			_move_avin(scene, st[1])
 		await _wait_frames(20)
 		var r: Array = await _measure()
-		print("  %-28s draws %5d  prims %8d  frame %6.2f ms  gpu %6.2f  render-cpu %5.2f" % [st[0], r[0], r[2], r[3], r[10], r[11]])
+		var sb = scene.get("_static_batcher")
+		var bs: String = ""
+		if sb != null and is_instance_valid(sb):
+			var v: Vector2i = sb.call("stats")
+			bs = "  batched %d cells / %d meshes" % [v.x, v.y]
+		print("  %-28s draws %5d  prims %8d  frame %6.2f ms  gpu %6.2f  render-cpu %5.2f%s" % [st[0], r[0], r[2], r[3], r[10], r[11], bs])
 		for i in 4:
 			tot[i] += r[i]
 			mx[i] = maxf(mx[i], r[i])
@@ -195,14 +207,9 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 			if overlay != null: overlay.visible = on],
 		["legacy: 3D at window size", func(on):
 			if overlay != null: overlay.set("world_view_enabled", on)],
-		["world view at 1x art (no supersample)", func(on):
-			var wv: SubViewport = overlay.get_node_or_null("WorldView") as SubViewport if overlay != null else null
-			if wv != null:
-				if not on:
-					wv.set_meta(&"_probe_size", wv.size)
-					wv.size = wv.size / 2
-				else:
-					wv.size = wv.get_meta(&"_probe_size", wv.size)],
+		["world view at 1x art (auto render scale's fast step)", func(on):
+			Engine.set_meta(&"fixed_render_scale", 2 if on else 1)
+			if overlay != null: overlay.set("supersample", 2 if on else 1)],
 		["sun: 1 cascade (orthogonal)", func(on):
 			for l in suns:
 				(l as DirectionalLight3D).directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if on else DirectionalLight3D.SHADOW_ORTHOGONAL],
@@ -214,7 +221,17 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 			RenderingServer.directional_shadow_atlas_set_size(_shadow_size if on else 2048, true)],
 		["cutaway meshes hidden", func(on):
 			for x in cutaway: x.visible = on],
-		["surfaces not merged (SurfaceMerger off)", func(on):
+		["static set not batched (StaticBatcher off)", func(on):
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)],
+		["characters not skinned (CharacterBatcher off)", func(on):
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb): cb.call("set_batched", on)],
+		["neither merged nor batched", func(on):
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb): cb.call("set_batched", on)
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)
 			load("res://scripts/environment/surface_merger.gd").call("set_merged", scene, on)],
 		["no shadows on small meshes", func(on):
 			for g in geo:

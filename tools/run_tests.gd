@@ -32,6 +32,7 @@ func _run_all() -> void:
 	await _test_chapter1_flow()
 	await _test_chapter2_flow()
 	await _test_chapter3_flow()
+	await _test_render_batching()
 	await _test_click_pathfinding()
 	await _test_save_load_roundtrip()
 
@@ -466,6 +467,51 @@ func _test_chapter3_flow() -> void:
 # ------------------------------------------------------------------
 # Click-to-move pathfinding: routes around props, settles beside blocked targets
 # ------------------------------------------------------------------
+## The load-time draw-call passes (CharacterBatcher, StaticBatcher) build on top of the
+## chapter, follow the animation and step back as soon as the game changes a source.
+func _test_render_batching() -> void:
+	print("[4a] Running render batching checks...")
+	GameState.prologue_choice = "kelim"
+	var c1 := await _load_chapter("res://scenes/chapter1/Chapter1.tscn") as Chapter1Controller
+	if c1 == null:
+		return
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	await get_tree().process_frame
+
+	var cb: CharacterBatcher = c1._character_batcher
+	_assert(cb != null and cb.rig_count() > 0, "Batching: characters drawn as skinned meshes")
+	if cb != null and cb.rig_count() > 0:
+		var rig: Dictionary = cb._rigs.filter(func(r: Dictionary) -> bool: return r.alive)[0]
+		var mi: MeshInstance3D = rig.nodes[0]
+		_assert(mi.get_node_or_null(mi.skeleton) == rig.skel, "Batching: skinned mesh bound to its skeleton")
+		var skel: Skeleton3D = rig.skel
+		var follows: bool = true
+		for b in skel.get_bone_count():
+			if not skel.get_bone_pose(b).is_equal_approx((rig.bones[b] as Node3D).transform):
+				follows = false
+		_assert(follows, "Batching: bones follow the rig's pivots")
+		var before: int = cb.rig_count()
+		(rig.parts[0] as Node3D).visible = false
+		var dropped: bool = await _wait_until(func() -> bool: return cb.rig_count() < before, 3.0)
+		_assert(dropped and not rig.alive, "Batching: hiding a part gives the character its parts back")
+
+	var sb: StaticBatcher = c1._static_batcher
+	_assert(sb != null and sb.stats().x > 0, "Batching: static set batched")
+	if sb != null and sb.stats().x > 0:
+		var batch: Dictionary = sb._batches.filter(func(b: Dictionary) -> bool: return b.alive)[0]
+		var src: MeshInstance3D = batch.sources[0][0]
+		var cells: int = sb.stats().x
+		src.position += Vector3(0.0, 0.5, 0.0)
+		var moved: bool = await _wait_until(func() -> bool: return sb.stats().x < cells, 3.0)
+		_assert(moved and not batch.alive, "Batching: moving a source unbatches its cell")
+		var cells2: int = sb.stats().x
+		if cells2 > 0:
+			var batch2: Dictionary = sb._batches.filter(func(b: Dictionary) -> bool: return b.alive)[0]
+			(batch2.sources[0][0] as Node3D).visible = false
+			_assert(sb.stats().x < cells2 and not batch2.alive, "Batching: hiding a source unbatches its cell at once")
+	await _unload_chapter(c1)
+
+
 func _test_click_pathfinding() -> void:
 	print("[4b] Running click-to-move pathfinding checks...")
 	var c1 := await _load_chapter("res://scenes/chapter1/Chapter1.tscn") as Chapter1Controller

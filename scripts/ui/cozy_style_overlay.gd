@@ -12,13 +12,26 @@ class_name CozyStyleOverlay
 ## The ink outline (CameraRig) is computed on the same grid, so it stays intact; Godot's
 ## scaling_3d_scale upscales bilinearly before the overlay samples and washes it out.
 ## Hidden (screenshot tools), the root viewport renders the world again as before.
-
+##
+## Automatic render scale: when the frame rate stays low (a weak GPU at a large window),
+## the world view drops to one sample per art pixel (about half the GPU time) and tries
+## the sharp 2x2 again after a while, backing off if it is still too slow. Tools fix the
+## scale with Engine meta "fixed_render_scale" (1 or 2).
 const COZY_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama.gdshader")
 const PS1_CALM_SHADER: Shader = preload("res://assets/shaders/ps1_calm.gdshader")
 const COZY_SCENE_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama_scene.gdshader")
 const PS1_CALM_SCENE_SHADER: Shader = preload("res://assets/shaders/ps1_calm_scene.gdshader")
 ## World render resolution in art pixels per axis (2 = each art pixel from 2x2 samples).
 const SUPERSAMPLE: int = 2
+## Drop to 1x when the median frame of the last second is longer than this (48 fps)...
+const SLOW_FRAME_SEC: float = 1.0 / 48.0
+## ...and try 2x again after AUTO_RETRY_SEC at 1x with median frames shorter than this.
+const FAST_FRAME_SEC: float = 1.0 / 57.0
+const AUTO_RETRY_SEC: float = 10.0
+const AUTO_RETRY_MAX_SEC: float = 160.0
+## Frames sampled for the median; longer gaps (hitches, background tab) are ignored.
+const AUTO_WINDOW: int = 60
+const AUTO_IGNORE_SEC: float = 0.25
 
 @onready var _rect: ColorRect = $StyleRect
 
@@ -33,6 +46,16 @@ var world_view_enabled: bool = true:
 		if is_node_ready():
 			_apply_mode(GameState.pixel_style_mode)
 			_update_world_view_active()
+## Samples per art pixel and axis the world view renders at: 2 (sharp) or 1 (fast).
+var supersample: int = SUPERSAMPLE:
+	set(v):
+		supersample = clampi(v, 1, SUPERSAMPLE)
+		_resize_world_view()
+
+var _frame_times: PackedFloat32Array = PackedFloat32Array()
+var _frames_since_eval: int = 0
+var _scale_changed_at: float = 0.0
+var _retry_wait: float = AUTO_RETRY_SEC
 
 
 func _ready() -> void:
@@ -64,9 +87,10 @@ func _input(event: InputEvent) -> void:
 
 ## Late in the frame (after CameraRig and cutscene code moved the camera), the world
 ## camera takes over whatever camera is current in the root viewport.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _world_view == null or not _world_view_active():
 		return
+	_auto_render_scale(delta)
 	var src: Camera3D = get_tree().root.get_camera_3d()
 	if src == null:
 		return
@@ -102,7 +126,9 @@ func _build_world_view() -> void:
 	_world_view.screen_space_aa = root.screen_space_aa
 	_world_view.use_taa = root.use_taa
 	_world_view.use_debanding = root.use_debanding
-	_world_view.mesh_lod_threshold = root.mesh_lod_threshold
+	# The world view renders 2 x 2 pixels per art pixel: the same LOD error in art pixels
+	# as the window allows in screen pixels.
+	_world_view.mesh_lod_threshold = root.mesh_lod_threshold * float(supersample)
 	_world_view.positional_shadow_atlas_size = root.positional_shadow_atlas_size
 	_world_view.positional_shadow_atlas_16_bits = root.positional_shadow_atlas_16_bits
 	for q in 4:
@@ -140,11 +166,50 @@ func _resize_world_view() -> void:
 		return
 	var rows: float = get_art_rows(GameState.pixel_style_mode)
 	var cols: float = maxf(roundf(rows * win.x / win.y), 1.0)
-	var want := Vector2i(int(cols) * SUPERSAMPLE, int(rows) * SUPERSAMPLE)
+	var want := Vector2i(int(cols) * supersample, int(rows) * supersample)
 	if want.y >= int(win.y):
 		want = Vector2i(win)
 	if _world_view.size != want:
 		_world_view.size = want
+	# The same LOD error in art pixels as the window allows in screen pixels.
+	_world_view.mesh_lod_threshold = get_tree().root.mesh_lod_threshold * float(supersample)
+
+
+## See the class notes. Evaluated twice a second on the median of recent frames, so a
+## single hitch (shader compile, autosave) never flips the scale.
+func _auto_render_scale(delta: float) -> void:
+	if Engine.has_meta(&"fixed_render_scale"):
+		var fixed: int = int(Engine.get_meta(&"fixed_render_scale"))
+		if supersample != fixed:
+			supersample = fixed
+		return
+	if GameState.is_transitioning or delta > AUTO_IGNORE_SEC or delta <= 0.0:
+		return
+	_frame_times.append(delta)
+	if _frame_times.size() > AUTO_WINDOW:
+		_frame_times.remove_at(0)
+	_frames_since_eval += 1
+	if _frames_since_eval < AUTO_WINDOW / 2 or _frame_times.size() < AUTO_WINDOW:
+		return
+	_frames_since_eval = 0
+	var sorted := _frame_times.duplicate()
+	sorted.sort()
+	var median: float = sorted[sorted.size() / 2]
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if supersample > 1 and median > SLOW_FRAME_SEC:
+		# Too slow right after trying 2x again: wait longer before the next try.
+		if now - _scale_changed_at < AUTO_RETRY_SEC * 0.5:
+			_retry_wait = minf(_retry_wait * 2.0, AUTO_RETRY_MAX_SEC)
+		_set_auto_scale(1, now)
+	elif supersample == 1 and median < FAST_FRAME_SEC and now - _scale_changed_at > _retry_wait:
+		_set_auto_scale(SUPERSAMPLE, now)
+
+
+func _set_auto_scale(v: int, now: float) -> void:
+	supersample = v
+	_scale_changed_at = now
+	_frame_times.clear()
+	_frames_since_eval = 0
 
 
 func _apply_mode(mode: int) -> void:
