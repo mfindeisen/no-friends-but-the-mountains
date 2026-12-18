@@ -16,7 +16,8 @@ Writes:
   assets/audio/sfx/step_gravel_N.wav      Steps on limestone scree (ridge, trail, cave).
   assets/audio/sfx/foley_<kind>.wav       Things in Avîn's hands: cloth, herb, wood, water,
                                           beads, glass, fire (AudioManager.play_foley).
-  assets/audio/sfx/flare_thump.wav        A distant illumination flare launch (Prologue).
+  assets/audio/sfx/flare_thump.wav        A distant illumination flare launch (Prologue),
+  assets/audio/sfx/flare_pop.wav          and its shell bursting open high above.
   assets/audio/amb_<layer>.ogg            Ambience loops (wind, wind_soft, fire, river,
                                           rotor) until there are field recordings.
 
@@ -283,10 +284,23 @@ def flare_thump(rng):
     return _fade(lowpass(out, 3200), 60)
 
 
+def flare_pop(rng):
+    """The shell bursting open high above to free the flare: a small, flat, far-off pop,
+    softened by distance, with a short echo off the valley walls."""
+    n = int(STEP_SR * 1.6)
+    t = np.arange(n) / STEP_SR
+    out = coloured_noise(rng, n, 120, 1400) * _env(t, 0.002, 0.035) * 0.9
+    out += np.sin(2 * np.pi * 95.0 * t) * _env(t, 0.003, 0.06) * 0.4
+    k = int(0.62 * STEP_SR)
+    out[k:] += lowpass(out[: n - k], 700) * 0.22
+    return _fade(lowpass(out, 2200), 60)
+
+
 def make_flare():
-    data = flare_thump(np.random.default_rng(61))
-    data = data / max(np.abs(data).max(), 1e-9) * 0.8
-    write_wav(SFX / "flare_thump.wav", data, STEP_SR)
+    for name, fn, seed in (("flare_thump", flare_thump, 61), ("flare_pop", flare_pop, 67)):
+        data = fn(np.random.default_rng(seed))
+        data = data / max(np.abs(data).max(), 1e-9) * 0.8
+        write_wav(SFX / f"{name}.wav", data, STEP_SR)
 
 
 def make_ui_chime():
@@ -696,7 +710,7 @@ if __name__ == "__main__":
         print("wrote", (SFX / "ui_chime.wav").relative_to(ROOT))
     if "flare" in parts:
         make_flare()
-        print("wrote", (SFX / "flare_thump.wav").relative_to(ROOT))
+        print("wrote", (SFX / "flare_*.wav").relative_to(ROOT))
     if "music" in parts:
         make_music()
     if "ambience" in parts:

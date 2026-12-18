@@ -146,10 +146,31 @@ static func plateau_y(x: float, z: float) -> float:
 	return base + north_rise * (0.45 if rx < -15.5 else 1.0) + river_cut + west_terrace
 
 
+## The trodden path from the top of the goristan's steps up between the graves to the
+## fresh one (dx off the route, z).
+const GORISTAN_PATH: Array[Vector2] = [
+	Vector2(-6.0, -38.1), Vector2(-6.9, -38.3), Vector2(-7.8, -38.15), Vector2(-8.1, -37.7),
+	Vector2(-8.2, -37.1),
+]
+
+
 ## Levelled ground (dx off the route, z, radius across, radius along, height above the
-## lane there): the mizgeft's terrace.
+## lane there, optional rectangular instead of round, optional edge: the width of the
+## blend out to the surrounding ground in metres instead of 0.6 radii): the mizgeft's terrace, and the
+## goristan's four flat terraces across the lane, stepping up the hillside so its graves
+## lie level (_build_goristan).
 const TERRAIN_PADS: Array = [
 	[11.6, -33.0, 7.4, 6.6, 0.3],
+	# The goristan's terraces end within a metre of their walls (edge), so the ground they
+	# raise at the downhill end stays inside the enclosure, clear of the house below.
+	[-10.0, -38.1, 2.1, 3.7, 0.9, true, 1.0],
+	[-13.75, -38.1, 1.55, 3.7, 2.35, true, 1.0],
+	[-17.6, -38.1, 1.55, 3.7, 3.7, true, 1.0],
+	# The front step along the lane wall, kept narrow so the lane itself is not raised, and
+	# only a little below the next, so a grassy bank and no wall runs between them.
+	[-6.85, -38.1, 0.9, 3.7, 0.65, true, 1.0],
+	# The dooryard of the house below the goristan, level with its floor (HOUSE_LIFT).
+	[-5.6, -31.3, 0.65, 1.9, 0.1, true, 0.9],
 ]
 
 
@@ -175,6 +196,7 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 
 	var verts: Array[Vector3] = []
 	var colors: Array[Color] = []
+	var foot_path: PackedVector2Array = _trail_line(GORISTAN_PATH)
 
 	for r in range(rows + 1):
 		var vz: float = lerpf(z_max, z_min, float(r) / float(rows))
@@ -219,9 +241,18 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 				vy -= (vx - trail_x - 8.5) * 0.95 * east_open
 			for pad in TERRAIN_PADS:
 				var pc := Vector2(PrologueController.path_x(pad[1]) + float(pad[0]), float(pad[1]))
-				var pd: float = Vector2((vx - pc.x) / float(pad[2]), (vz - pc.y) / float(pad[3])).length()
+				var pad_y: float = PrologueController.slope_y(pc.y) + float(pad[4])
+				if pad.size() > 6:
+					# Rectangle with a fixed-width edge.
+					var edge: float = float(pad[6])
+					var out_d: float = maxf(absf(vx - pc.x) - float(pad[2]), absf(vz - pc.y) - float(pad[3]))
+					if out_d < edge:
+						vy = lerpf(vy, pad_y, smoothstep(edge, 0.0, out_d) * (1.0 - plateau_t))
+						riser *= smoothstep(-0.2, edge, out_d)
+					continue
+				var pq := Vector2((vx - pc.x) / float(pad[2]), (vz - pc.y) / float(pad[3]))
+				var pd: float = maxf(absf(pq.x), absf(pq.y)) if pad.size() > 5 and pad[5] else pq.length()
 				if pd < 1.6:
-					var pad_y: float = PrologueController.slope_y(pc.y) + float(pad[4])
 					vy = lerpf(vy, pad_y, smoothstep(1.6, 1.0, pd) * (1.0 - plateau_t))
 					riser *= smoothstep(0.9, 1.4, pd)
 			vy = carve_waterfall_basin(vx, vz, vy)
@@ -247,6 +278,15 @@ static func _build_terrain(ctrl: PrologueController) -> void:
 				col = col.lerp(plat_col, plateau_t)
 				var plat_wild: float = clampf(1.0 - camp_t * 1.35, 0.0, 1.0)
 				wild = lerpf(wild, plat_wild, plateau_t)
+			# The goristan path: trodden bare, no grass on it.
+			var pdist: float = INF
+			for i in range(foot_path.size() - 1):
+				var cp: Vector2 = Geometry2D.get_closest_point_to_segment(Vector2(vx, vz), foot_path[i], foot_path[i + 1])
+				pdist = minf(pdist, cp.distance_to(Vector2(vx, vz)))
+			if pdist < 1.3:
+				var pt: float = smoothstep(1.3, 0.4, pdist)
+				col = col.lerp(road_col, pt * 0.7)
+				wild *= 1.0 - pt
 			col.a = wild # wildness for GroundKit: trodden alley/camp 0, open verges/plateau 1
 			colors.append(col)
 
@@ -368,7 +408,8 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 		{"dx": -10.4, "z": -12.8, "rot": -108.0, "w": 6.0, "d": 4.6, "h": 2.85, "seed": 102, "kelim": true,
 			"opts": {"annex": "cinder", "annex_side": 1.0, "annex_w": 2.7, "door_x": -0.7, "plaster": "plaster_tan"}},
 		# West, the last house before the cart: tin awning over the door, water tank on the roof.
-		{"dx": -8.2, "z": -29.6, "rot": -62.0, "w": 5.8, "d": 4.4, "h": 2.8, "seed": 103, "cans": true,
+		# Raised off the lowest corner of its plot (lift) so the door is not buried in the bank.
+		{"dx": -8.2, "z": -29.6, "rot": -62.0, "w": 5.8, "d": 4.4, "h": 2.8, "seed": 103, "cans": true, "lift": 0.47,
 			"opts": {"awning": true, "tank": true, "door_x": -1.2, "plaster": "plaster_buff", "shutters": ""}},
 		# Up the western slope: the family's own stable above the courtyard.
 		{"dx": -13.8, "z": 0.6, "rot": -95.0, "w": 4.8, "d": 3.8, "h": 2.5, "seed": 104,
@@ -389,7 +430,7 @@ static func _build_village_props(ctrl: PrologueController) -> void:
 	]
 	for kh in kit_houses:
 		var house: Node3D = VillageKit.house(kh["w"], kh["d"], kh["h"], kh["seed"], kh["opts"])
-		_place_kit(ctrl, house, kh["dx"], kh["z"], kh["rot"], maxf(kh["w"], kh["d"]) * 0.45)
+		_place_kit(ctrl, house, kh["dx"], kh["z"], kh["rot"], maxf(kh["w"], kh["d"]) * 0.45, 0.06 - float(kh.get("lift", 0.0)))
 		if float(kh["dx"]) > 0.0 and float(kh["dx"]) < 11.0:
 			ctrl._setup_house_cutaway(house)
 		if kh.get("kelim", false):
@@ -724,8 +765,13 @@ static func _build_orchards_and_yards(ctrl: PrologueController) -> void:
 		# Eastern orchard behind the lane walls at z -16.1 / -23.6 (gate at z -18 .. -20).
 		[[Vector2(4.75, -20.1), Vector2(4.7, -22.0)], 0.95],
 		[[Vector2(4.85, -25.3), Vector2(8.5, -25.7), Vector2(12.2, -25.2), Vector2(12.6, -19.5), Vector2(12.0, -13.7), Vector2(8.2, -14.0), Vector2(5.0, -14.5)], 1.0],
-		# Western orchard between the last house and the trail.
-		[[Vector2(-5.4, -34.2), Vector2(-5.5, -37.6), Vector2(-5.7, -41.6), Vector2(-9.2, -42.2), Vector2(-13.4, -41.7), Vector2(-13.8, -37.6), Vector2(-13.1, -33.7), Vector2(-9.2, -33.3), Vector2(-6.8, -33.8)], 1.0],
+		# Western walled ground opposite the mizgeft: the village goristan under its trees.
+		# It runs back up the terraces toward the mountain, around the old berû oak there.
+		# Its one way in is the concrete steps up from the lane in the middle of the lane-side
+		# wall (z -37.45 .. -38.75, _build_goristan).
+		[[Vector2(-5.5, -38.75), Vector2(-5.7, -41.6), Vector2(-9.2, -42.2), Vector2(-13.4, -41.7),
+			Vector2(-17.3, -42.5), Vector2(-21.0, -42.0), Vector2(-21.6, -37.8), Vector2(-21.2, -33.7), Vector2(-17.4, -33.2),
+			Vector2(-13.1, -34.0), Vector2(-9.2, -34.0), Vector2(-6.8, -34.4), Vector2(-5.4, -34.8), Vector2(-5.5, -37.45)], 1.0],
 		# Yards in front of the set-back houses on either side of the lower lane.
 		[[Vector2(4.9, -0.3), Vector2(8.4, 0.4), Vector2(9.4, -0.2)], 0.9],
 		[[Vector2(-4.8, -10.2), Vector2(-7.6, -9.6)], 0.9],
@@ -748,10 +794,9 @@ static func _build_orchards_and_yards(ctrl: PrologueController) -> void:
 		{"scene": POM_TREE_SCENE, "dx": 10.4, "z": -22.8, "rot": 75.0, "sc": 0.92},
 		{"scene": POM_TREE_SCENE, "dx": 7.1, "z": -15.9, "rot": 130.0, "sc": 0.88},
 		{"scene": POM_TREE_SCENE, "dx": 10.9, "z": -15.3, "rot": -60.0, "sc": 0.95},
+		# The goristan's two old trees, left standing among the graves.
 		{"scene": WALNUT_SCENE, "dx": -10.0, "z": -36.4, "rot": -15.0, "sc": 0.9},
-		{"scene": POM_TREE_SCENE, "dx": -7.6, "z": -39.6, "rot": 50.0, "sc": 0.95},
-		{"scene": POM_TREE_SCENE, "dx": -11.7, "z": -39.9, "rot": -110.0, "sc": 0.9},
-		{"scene": POM_TREE_SCENE, "dx": -7.5, "z": -35.6, "rot": 15.0, "sc": 0.86},
+		{"scene": POM_TREE_SCENE, "dx": -10.9, "z": -35.3, "rot": -110.0, "sc": 0.9},
 	]
 	for ot in orchard_trees:
 		var p: Vector3 = _on_trail(ot["dx"], ot["z"])
@@ -760,6 +805,70 @@ static func _build_orchards_and_yards(ctrl: PrologueController) -> void:
 		var tree: Node3D = ctrl._place_prop(ot["scene"], p, ot["rot"], Vector3(sc, sc, sc))
 		_tint_foliage(tree, green_cache, Color("#5E7246"), 0.22)
 		ctrl._sway_nodes.append(tree)
+	_build_goristan(ctrl)
+
+
+## The graves in the walled ground across the lane from the mizgeft, running back up the
+## terraces toward the mountain. Each lies
+## across the qibla (the mizgeft's mihrab wall faces it, local +Z), the body on its right
+## side facing Mecca, so the head slab stands at the end 90 degrees to the left of the
+## qibla. Two children's graves, old sunken ones up the slope, and one fresh mound from
+## this spring, by which an old woman sits (PrologueController.STRANDED).
+static func _build_goristan(ctrl: PrologueController) -> void:
+	var mosque: Node3D = ctrl.get_meta("mizgeft", null) as Node3D
+	var base_yaw: float = (mosque.rotation_degrees.y if mosque != null else _trail_rot(90.0, -33.0)) - 90.0
+	var spec: Array = []
+	# dx, z, length, yaw jitter, kind. In columns on the four levelled terraces
+	# (TERRAIN_PADS), never across a riser.
+	for gd in [
+		# Front step, just inside the lane wall.
+		[-6.85, -36.5, 2.05, -2.0, ""],
+		[-6.85, -39.8, 1.25, 4.0, ""],
+		# Next step, under the walnut: the family's newest, and the fresh grave.
+		[-9.2, -35.65, 1.8, 2.0, ""],
+		[-9.2, -38.95, 2.0, 1.0, "fresh"],
+		[-10.6, -39.2, 1.1, 4.0, ""],
+		[-10.6, -40.9, 1.8, -3.0, ""],
+		# Second step.
+		[-13.1, -35.5, 1.9, 5.0, "old"],
+		[-13.1, -38.1, 1.85, -2.0, ""],
+		[-13.1, -40.7, 1.8, -5.0, "old"],
+		[-14.4, -35.7, 1.9, 3.0, ""],
+		[-14.4, -38.5, 1.0, -1.0, ""],
+		[-14.4, -40.7, 1.95, 2.0, "old"],
+		# Top step, by the old oak: the oldest rows, stones leaning, kerbs gone in places.
+		[-16.9, -37.6, 1.9, -4.0, "old"],
+		[-16.9, -40.5, 1.85, 6.0, "old"],
+		[-18.2, -37.8, 1.8, 3.0, "old"],
+		[-18.2, -40.6, 1.9, -2.0, "old"],
+	]:
+		var p: Vector3 = _on_trail(gd[0], gd[1])
+		spec.append({
+			"pos": p, "yaw": deg_to_rad(base_yaw + float(gd[3])), "len": gd[2],
+			"seed": 7100 + spec.size() * 17, "old": gd[4] == "old", "fresh": gd[4] == "fresh",
+		})
+	var gy := func(x: float, z: float) -> float: return ctrl._ground.height(x, z)
+	ctrl.env_root.add_child(VillageKit.graves(spec, gy))
+	ctrl.env_root.add_child(VillageKit.footpath(_trail_line(GORISTAN_PATH), gy, 0.78, 7350))
+	# Small cast-concrete steps up from the lane through the gap in the lane-side wall.
+	var st_z: float = -38.1
+	var st_bottom: Vector3 = _on_trail(-4.55, st_z)
+	var st_top: Vector3 = _on_trail(-6.0, st_z)
+	var st_low: float = ctrl._ground.height(st_bottom.x, st_bottom.z)
+	var steps: Node3D = VillageKit.concrete_steps(ctrl._ground.height(st_top.x, st_top.z) - st_low, 1.1, st_bottom.distance_to(st_top), 7360)
+	steps.position = Vector3(st_bottom.x, st_low, st_bottom.z)
+	steps.rotation_degrees.y = _trail_rot(90.0, st_z)
+	ctrl.env_root.add_child(steps)
+	# Dry-stone retaining walls holding up the two upper terraces.
+	var seed_v: int = 7300
+	# [dx, lower terrace pad, upper terrace pad]: each wall stands on the lower terrace (its
+	# ground sampled a metre toward the lane) and finishes flush with the upper one.
+	for rw in [[-12.0, 1, 2], [-15.8, 2, 3]]:
+		var line: PackedVector2Array = _trail_line([Vector2(rw[0], -34.3), Vector2(rw[0] - 0.05, -38.1), Vector2(rw[0], -41.9)])
+		var h: float = float(TERRAIN_PADS[rw[2]][4]) - float(TERRAIN_PADS[rw[1]][4]) - 0.08
+		var low_y := func(x: float, z: float) -> float: return ctrl._ground.height(x + 1.0, z)
+		ctrl.env_root.add_child(VillageKit.stone_wall_run(line, low_y, h, seed_v, false, 0.6))
+		seed_v += 11
 
 
 ## The understated 1980s layer: a leaning line of wooden utility poles with sagging wires

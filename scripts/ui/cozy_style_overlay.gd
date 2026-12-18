@@ -3,19 +3,52 @@ class_name CozyStyleOverlay
 
 ## Toggleable Cozy Pixel-Miniatur post-process overlay (Layer 2 — behind HUD & Dialogue).
 ## Press [P] anytime to cycle: Cozy Pixel (640x360) -> Retro Pixel (480x270) -> Soft Miniature (HD).
+##
+## While visible it also renders the 3D world: into a SubViewport at twice the art grid
+## (720 rows for Cozy's 360, never more than the window), which the style shader reads.
+## The root viewport then draws no 3D at all. The overlay shrinks the image to the art
+## grid anyway, so the world no longer pays for full-window pixels (2.25x fewer at 1080p,
+## 4x at 1440p) and an art pixel is exactly 2x2 texels, one bilinear tap in the shader.
+## The ink outline (CameraRig) is computed on the same grid, so it stays intact; Godot's
+## scaling_3d_scale upscales bilinearly before the overlay samples and washes it out.
+## Hidden (screenshot tools), the root viewport renders the world again as before.
 
 const COZY_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama.gdshader")
 const PS1_CALM_SHADER: Shader = preload("res://assets/shaders/ps1_calm.gdshader")
+const COZY_SCENE_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama_scene.gdshader")
+const PS1_CALM_SCENE_SHADER: Shader = preload("res://assets/shaders/ps1_calm_scene.gdshader")
+## World render resolution in art pixels per axis (2 = each art pixel from 2x2 samples).
+const SUPERSAMPLE: int = 2
 
 @onready var _rect: ColorRect = $StyleRect
 
 var _mat: ShaderMaterial = null
+var _world_view: SubViewport = null
+var _world_cam: Camera3D = null
+## Off: the root viewport renders the world at window size and the shader samples the
+## screen, as before the world view existed (A/B comparisons in tools/capture_compare.gd).
+var world_view_enabled: bool = true:
+	set(v):
+		world_view_enabled = v
+		if is_node_ready():
+			_apply_mode(GameState.pixel_style_mode)
+			_update_world_view_active()
 
 
 func _ready() -> void:
+	process_priority = 1000 # after everything that moves the camera this frame
 	_mat = _rect.material as ShaderMaterial
 	GameState.pixel_style_changed.connect(_apply_mode)
+	_build_world_view()
 	_apply_mode(GameState.pixel_style_mode)
+	visibility_changed.connect(_update_world_view_active)
+	get_tree().root.size_changed.connect(_resize_world_view)
+	_update_world_view_active()
+
+
+func _exit_tree() -> void:
+	# The next scene (menu, another chapter) gets a root viewport that renders 3D again.
+	get_tree().root.disable_3d = false
 
 
 func _input(event: InputEvent) -> void:
@@ -29,16 +62,109 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Late in the frame (after CameraRig and cutscene code moved the camera), the world
+## camera takes over whatever camera is current in the root viewport.
+func _process(_delta: float) -> void:
+	if _world_view == null or not _world_view_active():
+		return
+	var src: Camera3D = get_tree().root.get_camera_3d()
+	if src == null:
+		return
+	var cam := _world_cam
+	cam.global_transform = src.global_transform
+	if cam.projection != src.projection:
+		cam.projection = src.projection
+	cam.fov = src.fov
+	cam.size = src.size
+	cam.near = src.near
+	cam.far = src.far
+	cam.h_offset = src.h_offset
+	cam.v_offset = src.v_offset
+	cam.frustum_offset = src.frustum_offset
+	cam.keep_aspect = src.keep_aspect
+	cam.cull_mask = src.cull_mask
+	if cam.environment != src.environment:
+		cam.environment = src.environment
+	if cam.attributes != src.attributes:
+		cam.attributes = src.attributes
+
+
+func _build_world_view() -> void:
+	var root: Window = get_tree().root
+	_world_view = SubViewport.new()
+	_world_view.name = "WorldView"
+	_world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_world_view.handle_input_locally = false
+	_world_view.gui_disable_input = true
+	_world_view.audio_listener_enable_3d = false
+	# Same 3D quality settings as the root viewport (project settings land there).
+	_world_view.msaa_3d = root.msaa_3d
+	_world_view.screen_space_aa = root.screen_space_aa
+	_world_view.use_taa = root.use_taa
+	_world_view.use_debanding = root.use_debanding
+	_world_view.mesh_lod_threshold = root.mesh_lod_threshold
+	_world_view.positional_shadow_atlas_size = root.positional_shadow_atlas_size
+	_world_view.positional_shadow_atlas_16_bits = root.positional_shadow_atlas_16_bits
+	for q in 4:
+		_world_view.set_positional_shadow_atlas_quadrant_subdiv(q, root.get_positional_shadow_atlas_quadrant_subdiv(q))
+	_world_view.anisotropic_filtering_level = root.anisotropic_filtering_level
+	_world_view.texture_mipmap_bias = root.texture_mipmap_bias
+	_world_cam = Camera3D.new()
+	_world_cam.name = "WorldCamera"
+	_world_view.add_child(_world_cam)
+	add_child(_world_view)
+	_world_cam.current = true
+
+
+func _world_view_active() -> bool:
+	return world_view_enabled and visible and _world_view != null
+
+
+func _update_world_view_active() -> void:
+	if _world_view == null:
+		return
+	var on: bool = _world_view_active()
+	_world_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	get_tree().root.disable_3d = on
+	_resize_world_view()
+	_process(0.0)
+
+
+## Twice the art grid, with the window's aspect (so the camera frames the same view) and
+## its columns matching the outline shader's grid; at most the window's own size.
+func _resize_world_view() -> void:
+	if _world_view == null:
+		return
+	var win: Vector2 = Vector2(get_tree().root.size)
+	if win.x < 1.0 or win.y < 1.0:
+		return
+	var rows: float = get_art_rows(GameState.pixel_style_mode)
+	var cols: float = maxf(roundf(rows * win.x / win.y), 1.0)
+	var want := Vector2i(int(cols) * SUPERSAMPLE, int(rows) * SUPERSAMPLE)
+	if want.y >= int(win.y):
+		want = Vector2i(win)
+	if _world_view.size != want:
+		_world_view.size = want
+
+
 func _apply_mode(mode: int) -> void:
-	apply_mode_to_material(_mat, mode)
+	RenderingServer.global_shader_parameter_set(&"art_rows", get_art_rows(mode))
+	apply_mode_to_material(_mat, mode, world_view_enabled)
+	if _mat != null and _world_view != null and world_view_enabled:
+		_mat.set_shader_parameter("screen_texture", _world_view.get_texture())
+	_resize_world_view()
 
 
-static func apply_mode_to_material(mat: ShaderMaterial, mode: int) -> void:
+## [param scene_view]: the material samples the overlay's world SubViewport (the
+## *_scene shader variants) instead of the screen (main menu background).
+static func apply_mode_to_material(mat: ShaderMaterial, mode: int, scene_view: bool = false) -> void:
 	if mat == null:
 		return
+	var cozy: Shader = COZY_SCENE_SHADER if scene_view else COZY_SHADER
 	if mode == 0: # PS1 Calm (1988): area-filtered 270p, static Bayer dither, soft quantization, zero grain
-		if mat.shader != PS1_CALM_SHADER:
-			mat.shader = PS1_CALM_SHADER
+		var ps1: Shader = PS1_CALM_SCENE_SHADER if scene_view else PS1_CALM_SHADER
+		if mat.shader != ps1:
+			mat.shader = ps1
 		mat.set_shader_parameter("target_height", 270.0)
 		mat.set_shader_parameter("dither_strength", 0.032)
 		mat.set_shader_parameter("color_steps", 22.0)
@@ -50,8 +176,8 @@ static func apply_mode_to_material(mat: ShaderMaterial, mode: int) -> void:
 		mat.set_shader_parameter("shadow_cool", 1.55)
 		return
 
-	if mat.shader != COZY_SHADER:
-		mat.shader = COZY_SHADER
+	if mat.shader != cozy:
+		mat.shader = cozy
 
 	# Reset optional effects to neutral defaults before applying the chosen look.
 	mat.set_shader_parameter("saturation", 1.04)

@@ -26,12 +26,19 @@ const FAREWELL_Z: float = -62.5
 const FAREWELL_RANGE: float = 4.0
 ## At the pass exit the three count as with Avîn within this distance (flat metres).
 const WAIT_RANGE: float = 7.0
-## Illumination flares: when Avîn climbs past `trigger_z`, a flare is fired and ignites
-## above `at` (x off the route, height above the trail, z), drifting with `drift`.
-const FLARES: Array[Dictionary] = [
-	{"trigger_z": -36.0, "at": Vector3(-6.0, 30.0, -50.0), "drift": Vector3(0.5, -1.05, 0.2)},
-	{"trigger_z": -54.0, "at": Vector3(7.0, 32.0, -68.0), "drift": Vector3(-0.35, -1.15, 0.25)},
-]
+## Illumination flares. The first is fired as Avîn climbs past FLARE_TRIGGER_Z; the next
+## FLARE_CHAIN_DELAY seconds later, so it opens while the first is guttering out.
+## Each opens FLARE_AHEAD metres ahead of Avîn, between the camera's view direction and
+## straight uphill, at about the camera's own height: with the camera's upward glance,
+## Avîn at the bottom of the frame and the flare at the top fit into the 38° view.
+const FLARE_TRIGGER_Z: float = -24.0
+const FLARE_COUNT: int = 2
+const FLARE_CHAIN_DELAY: float = 24.0
+const FLARE_AHEAD: Array[float] = [13.0, 25.0]
+const FLARE_GLANCE: Array[float] = [7.5, 5.0]
+## Minimum height of the opening chute over the ground below it (m).
+## It sinks about 8 m while it burns and should still go out well above the ground.
+const FLARE_MIN_CLEARANCE: float = 14.0
 ## The helicopter, never seen: its rotors circle high over the gorge, echoing off the walls.
 const HELI_ORBIT_CENTER := Vector3(-14.0, 26.0, -52.0)
 const HELI_ORBIT_RADIUS: float = 22.0
@@ -51,6 +58,8 @@ var _escort: GrandmotherEscort = null
 var _farewell_done: bool = false
 var _helicopter: Node3D = null
 var _heli_t: float = 0.0
+## Eyes used to the flare's glare: the night looks darker for a moment after it (1 = normal).
+var _night_dim: float = 1.0
 var _way_back_closed: bool = false
 ## Burning house nodes kept so roof/window fires and the animated roof collapse align
 ## directly in each house's local space.
@@ -528,20 +537,39 @@ func _update_helicopter(delta: float) -> void:
 	)
 
 
-## Fires illumination flare `index` of FLARES (once each). Dapîr Gulê stops to catch her
-## breath under the first one, if she has not already.
+## Fires illumination flare `index` (0..FLARE_COUNT-1); each one chains the next. Dapîr
+## Gulê stops to catch her breath under the first, if she has not already; the camera
+## glances up at each as it opens.
 func _fire_flare(index: int) -> void:
-	var spec: Dictionary = FLARES[index]
-	var at: Vector3 = spec["at"]
+	if index >= FLARE_COUNT or _pass_reached or avin == null or camera_rig == null:
+		return
 	var flare := FLARE_SCRIPT.new() as IlluminationFlare
 	flare.name = "IlluminationFlare%d" % index
-	flare.drift = spec["drift"]
-	flare.position = Vector3(at.x + path_x(at.z), slope_y(at.z) + at.y, at.z)
+	flare.position = _flare_spot(FLARE_AHEAD[index])
+	flare.drift = Vector3(0.3 if index == 0 else -0.3, -0.28, 0.1)
 	env_root.add_child(flare)
-	if index == 0:
-		flare.ignited.connect(func() -> void:
-			if _escort != null and _escort.pause_for_breath():
-				_trigger_whisper("gule_breath", 3.5))
+	flare.ignited.connect(func() -> void:
+		camera_rig.glance_up(flare.flare_position, FLARE_GLANCE[index])
+		if index == 0 and _escort != null and _escort.pause_for_breath():
+			_trigger_whisper("gule_breath", 3.5))
+	flare.burnt_out.connect(func() -> void:
+		_night_dim = 0.6)
+	if index + 1 < FLARE_COUNT:
+		get_tree().create_timer(FLARE_CHAIN_DELAY).timeout.connect(_fire_flare.bind(index + 1))
+
+
+## Where a flare's chute opens: FLARE_AHEAD metres from Avîn, between the camera's view
+## direction and straight uphill, kept over the gorge, about level with the camera.
+func _flare_spot(ahead: float) -> Vector3:
+	var cam: Vector3 = camera_rig.camera.global_position
+	var view: Vector3 = -camera_rig.camera.global_transform.basis.z
+	view.y = 0.0
+	var dir: Vector3 = (view.normalized() * 0.55 + Vector3.FORWARD * 0.45).normalized()
+	var p: Vector3 = avin.global_position + dir * ahead
+	p.x = clampf(p.x, path_x(p.z) - 5.0, path_x(p.z) + 5.0)
+	var ground_y: float = _flee_point(p.x, p.z).y
+	p.y = maxf(cam.y - 1.5, ground_y + FLARE_MIN_CLEARANCE)
+	return p
 
 
 # Uphill escape line through the alley (x, z): weaves past the bundles, threads the
@@ -622,6 +650,9 @@ const STRANDED: Array[Dictionary] = [
 	# An old couple who got as far as the rocks below the pass, looking back at the village.
 	{"kind": K.OLD_MAN, "pose": SV.SIT_WALL, "at": Vector2(4.4, -41.3), "face": 180.0, "stick": true},
 	{"kind": K.OLD_WOMAN, "pose": SV.SIT_WALL, "at": Vector2(3.8, -41.1), "face": 180.0, "lean": -0.28},
+	# In the goristan across from the mizgeft, an old woman sitting by the fresh grave at its
+	# head, quite still, not leaving it (PrologueSetBuilder._build_goristan).
+	{"kind": K.OLD_WOMAN, "pose": SV.SIT_CROSS, "at": Vector2(-9.2, -37.35), "face": 4.0, "lean": 0.08},
 ]
 
 
@@ -753,8 +784,7 @@ func _build_story_triggers() -> void:
 		AudioManager.set_prologue_mix(0.75, 0.72)
 		_trigger_whisper("cart_bottleneck")
 	)
-	for f in range(FLARES.size()):
-		_add_corridor_trigger("FlareTrigger%d" % f, FLARES[f]["trigger_z"], 11.0, _fire_flare.bind(f))
+	_add_corridor_trigger("FlareTrigger", FLARE_TRIGGER_Z, 11.0, _fire_flare.bind(0))
 	_add_corridor_trigger("GorgeRidgeTrigger", -40.0, 11.0, func() -> void:
 		AudioManager.set_prologue_mix(0.35, 0.95)
 		AudioManager.set_prologue_music_swell(-10.0)
@@ -797,7 +827,8 @@ func _process(delta: float) -> void:
 		env.volumetric_fog_albedo = Color(0.26, 0.25, 0.29).lerp(Color(0.46, 0.54, 0.62), pass_t)
 		env.volumetric_fog_emission_energy = lerpf(0.22, 0.03, pass_t)
 		if moon_light != null:
-			moon_light.light_energy = lerpf(0.55, 0.85, pass_t)
+			_night_dim = move_toward(_night_dim, 1.0, delta * 0.12)
+			moon_light.light_energy = lerpf(0.55, 0.85, pass_t) * _night_dim
 
 
 ## Gives a foreground alley house a dithered cutaway shell (keeping its original mesh as

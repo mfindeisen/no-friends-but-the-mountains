@@ -45,6 +45,10 @@ void fragment() {
 	vec2 px_step = 1.0 / art;
 
 	float z = linear_depth(uv, INV_PROJECTION_MATRIX);
+	// Beyond fade_end the line is invisible anyway: skip the neighbour reads.
+	if (z >= fade_end) {
+		discard;
+	}
 	vec3 n = view_normal(uv);
 
 	vec2 offs[4] = vec2[4](vec2(px_step.x, 0.0), vec2(-px_step.x, 0.0), vec2(0.0, px_step.y), vec2(0.0, -px_step.y));

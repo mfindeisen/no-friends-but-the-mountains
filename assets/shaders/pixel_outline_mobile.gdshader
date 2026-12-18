@@ -36,6 +36,10 @@ void fragment() {
 	vec2 px_step = 1.0 / art;
 
 	float z = linear_depth(uv, INV_PROJECTION_MATRIX);
+	// Beyond fade_end the line is invisible anyway: skip the four neighbour reads.
+	if (z >= fade_end) {
+		discard;
+	}
 	float denom = max(z, 0.001);
 
 	float zr = linear_depth(uv + vec2(px_step.x, 0.0), INV_PROJECTION_MATRIX);
