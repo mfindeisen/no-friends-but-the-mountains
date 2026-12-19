@@ -9,7 +9,10 @@ extends CanvasLayer
 ##  F4  the chapter's draw-call batching (CharacterBatcher, StaticBatcher) on / off
 ##  F5  world render scale: auto -> sharp 2x -> fast 1x -> auto
 
+##  ?bench=chapter1 (browser) or -- --bench=chapter1 (desktop): see web_bench.gd
+
 const SAMPLE_SEC: float = 0.5
+const WEB_BENCH: Script = preload("res://scripts/autoload/web_bench.gd")
 
 var _label: Label = null
 var _acc: float = 0.0
@@ -31,6 +34,13 @@ func _ready() -> void:
 	visible = false
 	if OS.has_feature("web"):
 		visible = bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('perf')"))
+	var bench: Dictionary = WEB_BENCH.requested()
+	if not bench.is_empty():
+		visible = true
+		var runner: Node = WEB_BENCH.new()
+		runner.name = "WebBench"
+		add_child(runner)
+		runner.call("start", bench)
 	set_process(visible)
 
 
