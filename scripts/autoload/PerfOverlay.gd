@@ -98,7 +98,8 @@ func _process(delta: float) -> void:
 		return
 	var avg_ms: float = _acc / float(_frames) * 1000.0
 	var size: Vector2i = get_tree().root.size
-	var wv := get_tree().current_scene.get_node_or_null("CozyStyleOverlay/WorldView") as SubViewport if get_tree().current_scene != null else null
+	var ov: Node = get_tree().current_scene.get_node_or_null("CozyStyleOverlay") if get_tree().current_scene != null else null
+	var wv := ov.get("_world_view") as SubViewport if ov != null else null
 	if wv != null and get_tree().root.disable_3d:
 		size = wv.size
 	var scale: String = "auto"

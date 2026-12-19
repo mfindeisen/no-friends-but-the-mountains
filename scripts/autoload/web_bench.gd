@@ -2,13 +2,18 @@ extends Node
 
 ## Frame-time benchmark that also runs in the browser build, where tools/perf_probe.gd
 ## cannot (tools/ is not exported). Started by PerfOverlay only when asked for:
-##   browser: index.html?bench=chapter1[&nobatch][&scale=1|2]
-##   desktop: godot --path . -- --bench=chapter1 [--nobatch] [--scale=1|2]
+##   browser: index.html?bench=chapter1[&nobatch][&scale=1|2][&noart]
+##   desktop: godot --path . -- --bench=chapter1 [--nobatch] [--scale=1|2] [--noart]
 ## Loads the chapter straight away (no menu, nothing saved), skips the intro, then
 ## measures a few seconds at the start and at up to three interactables, and prints
 ## one "BENCH" line per station and a "BENCH RESULT" line (to the browser console).
 ##  nobatch: the chapter as authored (no SurfaceMerger, StaticBatcher, CharacterBatcher)
 ##  scale:   fixed world render scale instead of the automatic one
+##  noart:   style shader on every window pixel instead of once per art pixel
+##  off=a,b: switch cost factors off for the whole run: sunshadow, lights, particles,
+##           glow, outline, characters, smallshadows, fog, overlay, batching
+##  ablate=a,b: instead of the stations, toggle each factor off and on in turn at the start
+##           and print what it costs (frame and render CPU time), measured within this load
 
 const CHAPTERS: Dictionary = {
 	"prologue": "res://scenes/prologue/Prologue.tscn",
@@ -19,6 +24,8 @@ const CHAPTERS: Dictionary = {
 const WARMUP_SEC: float = 4.0
 const MEASURE_SEC: float = 6.0
 const MAX_STATIONS: int = 4
+const ABLATE_SEC: float = 2.0
+const ABLATE_REPS: int = 3
 
 var _chapter: String = ""
 
@@ -64,10 +71,16 @@ func _run(params: Dictionary) -> void:
 		await tree.process_frame
 	var scene: Node = tree.current_scene
 	_skip_intro(scene)
+	if params.has("noart"):
+		var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+		if ov != null:
+			ov.set("art_view_enabled", false)
+	for what in String(params.get("off", "")).split(",", false):
+		_switch(scene, what, false)
 	await _wait(WARMUP_SEC)
-	print("BENCH %s renderer=%s adapter=%s window=%s batching=%s scale=%s" % [
+	print("BENCH %s renderer=%s adapter=%s window=%s batching=%s scale=%s art_view=%s off=%s" % [
 		_chapter, RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
-		tree.root.size, not params.has("nobatch"), params.get("scale", "auto")])
+		tree.root.size, not params.has("nobatch"), params.get("scale", "auto"), not params.has("noart"), params.get("off", "-")])
 	if OS.has_feature("web"):
 		# The adapter name above is masked by the browser; ask WebGL for the real one.
 		print("BENCH gpu=%s" % str(JavaScriptBridge.eval("(function(){var g=document.createElement('canvas').getContext('webgl2');var e=g&&g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()")))
@@ -79,6 +92,24 @@ func _run(params: Dictionary) -> void:
 			stations.append([String(z.name), (z as Node3D).global_position + Vector3(0.0, 0.2, 1.2)])
 	var all: PackedFloat32Array = PackedFloat32Array()
 	var draws_sum: float = 0.0
+	# Where the frame goes: script/process and physics time (Performance monitors), and the
+	# CPU / GPU time the renderer reports for the window, the world view and the art view.
+	var vps: Array[RID] = [tree.root.get_viewport_rid()]
+	var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+	for key in ["_world_view", "_art_view"]:
+		var v: Viewport = ov.get(key) as Viewport if ov != null else null
+		if v != null:
+			vps.append(v.get_viewport_rid())
+	for v in vps:
+		RenderingServer.viewport_set_measure_render_time(v, true)
+	if params.has("ablate"):
+		await _ablate(scene, String(params["ablate"]).split(",", false), vps)
+		print("BENCH DONE")
+		if not OS.has_feature("web"):
+			tree.quit()
+		return
+	var split := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+	var split_n: int = 0
 	for st in stations:
 		if st[1] != null:
 			_move_avin(scene, st[1])
@@ -92,11 +123,19 @@ func _run(params: Dictionary) -> void:
 			var dt: float = get_process_delta_time()
 			times.append(dt)
 			draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+			split[1] += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+			for v in vps:
+				split[2] += RenderingServer.viewport_get_measured_render_time_cpu(v) / 1000.0
+				split[3] += RenderingServer.viewport_get_measured_render_time_gpu(v) / 1000.0
+			split_n += 1
 			t += dt
 		all.append_array(times)
 		draws_sum += draws / float(times.size())
 		print("BENCH %-24s %s  draws %d" % [st[0], _stats(times), roundi(draws / float(times.size()))])
 	print("BENCH RESULT %s %s  draws %d" % [_chapter, _stats(all), roundi(draws_sum / float(stations.size()))])
+	var n: float = maxf(float(split_n), 1.0)
+	print("BENCH SPLIT %s physics %.2f ms  render-cpu %.2f ms  gpu %.2f ms" % [
+		_chapter, split[1] / n * 1000.0, split[2] / n * 1000.0, split[3] / n * 1000.0])
 	if not OS.has_feature("web"):
 		tree.quit()
 
@@ -117,6 +156,94 @@ func _wait(sec: float) -> void:
 	while t < sec:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+
+
+## Switches one cost factor off (on=false) or back to how it was (on=true).
+func _switch(scene: Node, what: String, on: bool) -> void:
+	var nodes: Array[Node] = scene.find_children("*", "", true, false)
+	match what:
+		"sunshadow":
+			for n in nodes:
+				if n is DirectionalLight3D:
+					_set_kept(n, &"shadow_enabled", on, false)
+		"lights":
+			for n in nodes:
+				if n is OmniLight3D or n is SpotLight3D:
+					_set_kept(n, &"visible", on, false)
+		"particles":
+			for n in nodes:
+				if n is GPUParticles3D or n is CPUParticles3D:
+					_set_kept(n, &"visible", on, false)
+		"glow", "fog":
+			for n in nodes:
+				if n is WorldEnvironment and (n as WorldEnvironment).environment != null:
+					_set_kept((n as WorldEnvironment).environment, &"glow_enabled" if what == "glow" else &"fog_enabled", on, false)
+		"outline":
+			for n in nodes:
+				if n.name == "PixelOutlinePass":
+					_set_kept(n, &"visible", on, false)
+		"characters":
+			for n in get_tree().get_nodes_in_group("characters"):
+				if n is Node3D:
+					_set_kept(n, &"visible", on, false)
+		"smallshadows":
+			for n in nodes:
+				if n is GeometryInstance3D and (n as GeometryInstance3D).get_aabb().size.length() < 3.0:
+					_set_kept(n, &"cast_shadow", on, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		"overlay":
+			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+			if ov != null:
+				_set_kept(ov, &"visible", on, false)
+		"batching":
+			for key in ["_static_batcher", "_character_batcher"]:
+				var b = scene.get(key)
+				if b != null and is_instance_valid(b):
+					b.call("set_batched", on)
+
+
+## Sets [param prop] to [param off_value], remembering the value it had; on=true restores it.
+func _set_kept(obj: Object, prop: StringName, on: bool, off_value: Variant) -> void:
+	var key := StringName("_bench_" + prop)
+	if not obj.has_meta(key):
+		obj.set_meta(key, obj.get(prop))
+	obj.set(prop, obj.get_meta(key) if on else off_value)
+
+
+## Average frame time and render CPU time (ms) over [param sec] seconds.
+func _sample(sec: float, vps: Array[RID]) -> Vector2:
+	var t: float = 0.0
+	var n: int = 0
+	var cpu: float = 0.0
+	while t < sec:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		for v in vps:
+			cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
+		n += 1
+	return Vector2(t / float(n) * 1000.0, cpu / float(n))
+
+
+## Each factor off for ABLATE_SEC between two baselines, ABLATE_REPS times, in one page
+## load: browser timings drift too much between loads to compare separate runs.
+func _ablate(scene: Node, cases: PackedStringArray, vps: Array[RID]) -> void:
+	for what in cases:
+		var df: Array[float] = []
+		var dc: Array[float] = []
+		var b0: Vector2 = await _sample(ABLATE_SEC, vps)
+		for _k in ABLATE_REPS:
+			_switch(scene, what, false)
+			await _wait(0.3)
+			var r: Vector2 = await _sample(ABLATE_SEC, vps)
+			_switch(scene, what, true)
+			await _wait(0.3)
+			var b1: Vector2 = await _sample(ABLATE_SEC, vps)
+			df.append(r.x - 0.5 * (b0.x + b1.x))
+			dc.append(r.y - 0.5 * (b0.y + b1.y))
+			b0 = b1
+		df.sort()
+		dc.sort()
+		print("BENCH ABLATE %s %-12s frame %+.2f ms  render-cpu %+.2f ms  (base frame %.2f, render-cpu %.2f)" % [
+			_chapter, what, df[df.size() / 2], dc[dc.size() / 2], b0.x, b0.y])
 
 
 func _skip_intro(scene: Node) -> void:

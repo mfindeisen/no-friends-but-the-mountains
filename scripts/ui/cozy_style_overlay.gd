@@ -13,6 +13,13 @@ class_name CozyStyleOverlay
 ## scaling_3d_scale upscales bilinearly before the overlay samples and washes it out.
 ## Hidden (screenshot tools), the root viewport renders the world again as before.
 ##
+## The pixel looks shade one colour per art pixel, so the style shader runs once per art
+## pixel: into a SubViewport of the art grid ("ArtView", 640x360 for Cozy), which the
+## StyleRect then scales up to the window with nearest filtering (the same cells as
+## shading every window pixel, ~9x fewer shader runs at 1080p). The looks without a grid
+## (HD), the legacy path and windows smaller than the grid shade the window directly.
+## The world view sits inside the art view so it is rendered first in the frame.
+##
 ## Automatic render scale: when the frame rate stays low (a weak GPU at a large window),
 ## the world view drops to one sample per art pixel (about half the GPU time) and tries
 ## the sharp 2x2 again after a while, backing off if it is still too slow. Tools fix the
@@ -21,6 +28,8 @@ const COZY_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama.gds
 const PS1_CALM_SHADER: Shader = preload("res://assets/shaders/ps1_calm.gdshader")
 const COZY_SCENE_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama_scene.gdshader")
 const PS1_CALM_SCENE_SHADER: Shader = preload("res://assets/shaders/ps1_calm_scene.gdshader")
+## Shows the art view on the window, one art pixel per cell.
+const ART_BLIT_CODE: String = "shader_type canvas_item;\nuniform sampler2D art : repeat_disable, filter_nearest;\nvoid fragment() { COLOR = vec4(texture(art, SCREEN_UV).rgb, 1.0); }\n"
 ## World render resolution in art pixels per axis (2 = each art pixel from 2x2 samples).
 const SUPERSAMPLE: int = 2
 ## Drop to 1x when the median frame of the last second is longer than this (48 fps)...
@@ -38,6 +47,14 @@ const AUTO_IGNORE_SEC: float = 0.25
 var _mat: ShaderMaterial = null
 var _world_view: SubViewport = null
 var _world_cam: Camera3D = null
+var _art_view: SubViewport = null
+var _art_rect: ColorRect = null
+var _blit_mat: ShaderMaterial = null
+## Off: the style shader shades every window pixel (A/B comparisons, tools).
+var art_view_enabled: bool = true:
+	set(v):
+		art_view_enabled = v
+		_update_art_view()
 ## Off: the root viewport renders the world at window size and the shader samples the
 ## screen, as before the world view existed (A/B comparisons in tools/capture_compare.gd).
 var world_view_enabled: bool = true:
@@ -138,7 +155,26 @@ func _build_world_view() -> void:
 	_world_cam = Camera3D.new()
 	_world_cam.name = "WorldCamera"
 	_world_view.add_child(_world_cam)
-	add_child(_world_view)
+	_art_view = SubViewport.new()
+	_art_view.name = "ArtView"
+	_art_view.disable_3d = true
+	_art_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_art_view.handle_input_locally = false
+	_art_view.gui_disable_input = true
+	_art_view.audio_listener_enable_2d = false
+	_art_rect = ColorRect.new()
+	_art_rect.name = "ArtRect"
+	_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art_view.add_child(_art_rect)
+	_art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var blit := Shader.new()
+	blit.code = ART_BLIT_CODE
+	_blit_mat = ShaderMaterial.new()
+	_blit_mat.shader = blit
+	add_child(_art_view)
+	# Inside the art view: a viewport's children are rendered before it, so the art view
+	# shades this frame's world image.
+	_art_view.add_child(_world_view)
 	_world_cam.current = true
 
 
@@ -154,6 +190,42 @@ func _update_world_view_active() -> void:
 	get_tree().root.disable_3d = on
 	_resize_world_view()
 	_process(0.0)
+
+
+## The grid the style shader shades in the current look at this window size, or (0, 0)
+## for the looks that shade every window pixel. Read from the material, so it always
+## matches what the shader computes.
+func _style_grid() -> Vector2i:
+	if _mat == null or _mat.shader == null:
+		return Vector2i.ZERO
+	var win: Vector2 = Vector2(get_tree().root.size)
+	if win.y < 1.0:
+		return Vector2i.ZERO
+	if _mat.shader == PS1_CALM_SCENE_SHADER:
+		var rows: float = float(_mat.get_shader_parameter("target_height"))
+		return Vector2i(int(maxf(roundf(rows * win.x / win.y), 1.0)), int(rows))
+	if _mat.shader == COZY_SCENE_SHADER and float(_mat.get_shader_parameter("pixel_enabled")) > 0.5:
+		var res: Vector2 = _mat.get_shader_parameter("target_resolution")
+		return Vector2i(res)
+	return Vector2i.ZERO
+
+
+func _update_art_view() -> void:
+	if _art_view == null or _rect == null:
+		return
+	var grid: Vector2i = _style_grid() if art_view_enabled and _world_view_active() else Vector2i.ZERO
+	var win: Vector2i = get_tree().root.size
+	var on: bool = grid.x > 0 and grid.y > 0 and grid.x <= win.x and grid.y <= win.y
+	_art_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		if _art_view.size != grid:
+			_art_view.size = grid
+		_art_rect.material = _mat
+		_blit_mat.set_shader_parameter("art", _art_view.get_texture())
+		_rect.material = _blit_mat
+	else:
+		_art_rect.material = null
+		_rect.material = _mat
 
 
 ## Twice the art grid, with the window's aspect (so the camera frames the same view) and
@@ -173,6 +245,7 @@ func _resize_world_view() -> void:
 		_world_view.size = want
 	# The same LOD error in art pixels as the window allows in screen pixels.
 	_world_view.mesh_lod_threshold = get_tree().root.mesh_lod_threshold * float(supersample)
+	_update_art_view()
 
 
 ## See the class notes. Evaluated twice a second on the median of recent frames, so a

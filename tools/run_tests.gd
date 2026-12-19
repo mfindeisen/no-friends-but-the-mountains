@@ -509,6 +509,29 @@ func _test_render_batching() -> void:
 			var batch2: Dictionary = sb._batches.filter(func(b: Dictionary) -> bool: return b.alive)[0]
 			(batch2.sources[0][0] as Node3D).visible = false
 			_assert(sb.stats().x < cells2 and not batch2.alive, "Batching: hiding a source unbatches its cell at once")
+
+	# The pixel looks shade once per art pixel (art view), scaled up to the window.
+	var ov := c1.get_node_or_null("CozyStyleOverlay") as CozyStyleOverlay
+	_assert(ov != null, "Art view: chapter has the style overlay")
+	if ov != null:
+		# Headless windows are tiny (smaller than the grid: no art view), so pretend 720p.
+		var old_size: Vector2i = get_tree().root.size
+		get_tree().root.size = Vector2i(1280, 720)
+		await get_tree().process_frame
+		var grid: Vector2i = ov._style_grid()
+		var win: Vector2i = get_tree().root.size
+		_assert(grid.x > 0 and grid.x <= win.x and grid.y <= win.y, "Art view: default look has an art grid that fits 720p")
+		if grid.x > 0 and grid.x <= win.x and grid.y <= win.y:
+			_assert(ov._art_view.render_target_update_mode == SubViewport.UPDATE_ALWAYS and ov._art_view.size == grid, "Art view: style shader runs on the art grid")
+			_assert(ov._art_rect.material == ov._mat and ov._rect.material != ov._mat, "Art view: window shows the art view")
+			_assert(ov._world_view.get_parent() == ov._art_view, "Art view: world view rendered before the art view")
+		ov.art_view_enabled = false
+		_assert(ov._rect.material == ov._mat and ov._art_view.render_target_update_mode == SubViewport.UPDATE_DISABLED, "Art view: off shades every window pixel")
+		ov.art_view_enabled = true
+		get_tree().root.size = old_size
+		await get_tree().process_frame
+		if old_size.x < grid.x or old_size.y < grid.y:
+			_assert(ov._rect.material == ov._mat, "Art view: a window smaller than the grid shades every window pixel")
 	await _unload_chapter(c1)
 
 
