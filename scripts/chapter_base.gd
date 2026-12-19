@@ -221,8 +221,14 @@ func _bake_nav_grid() -> void:
 func _warm_up_hidden_nodes() -> void:
 	var shown: Array[Node3D] = []
 	var started: Array[GPUParticles3D] = []
+	var warmed: Array[Node3D] = []
 	for n in _shader_warmup_nodes:
 		if not is_instance_valid(n):
+			continue
+		# Nodes that know how to look "in use" (a lit flare) show themselves.
+		if n.has_method("warm_up"):
+			n.call("warm_up", true)
+			warmed.append(n)
 			continue
 		if not n.visible:
 			n.visible = true
@@ -230,17 +236,109 @@ func _warm_up_hidden_nodes() -> void:
 		if n is GPUParticles3D and not (n as GPUParticles3D).emitting:
 			(n as GPUParticles3D).emitting = true
 			started.append(n)
-	if shown.is_empty() and started.is_empty():
-		return
 	for i in 3:
 		await RenderingServer.frame_post_draw
+	await _warm_up_light_variants()
 	for n in shown:
 		if is_instance_valid(n):
 			n.visible = false
+	for n in warmed:
+		if is_instance_valid(n):
+			n.call("warm_up", false)
 	for p in started:
 		if is_instance_valid(p):
 			p.restart()  # clears the warm-up particles
 			p.emitting = false
+
+
+## Browser build (Compatibility renderer): a material's shader is compiled once per
+## combination of light kinds touching the object (none / omni / spot / both), on the frame
+## that combination is first drawn, and the browser compiles slowly: an illumination
+## flare's spot light opening over the village stalled frames for ~140 ms, again for every
+## shader it reached. So while loading, the whole set is drawn once from above with each
+## combination: a spot light over everything on and off, the set's own lights on and off,
+## inside and beyond the sun's shadow distance.
+func _warm_up_light_variants() -> void:
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility" or not is_inside_tree():
+		return
+	var bounds := AABB()
+	var any: bool = false
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var box: AABB = g.global_transform * g.get_aabb()
+		bounds = bounds.merge(box) if any else box
+		any = true
+	if not any:
+		return
+	var c: Vector3 = bounds.get_center()
+	var above := Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(c.x, bounds.end.y + 100.0, c.z))
+	var cam := Camera3D.new()
+	cam.name = "WarmUpCamera"
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = maxf(bounds.size.x, bounds.size.z) * 1.1
+	cam.near = 0.05
+	cam.far = bounds.size.y + 300.0
+	add_child(cam)
+	cam.global_transform = above
+	var spot := SpotLight3D.new()
+	spot.name = "WarmUpSpot"
+	add_child(spot)
+	spot.global_transform = above
+	spot.spot_angle = 89.0
+	spot.spot_range = bounds.size.length() + 300.0
+	spot.light_energy = 0.01
+	spot.shadow_enabled = false
+	spot.distance_fade_enabled = false # after add_child: _tune_light turned it on
+	# The set's own lights, kept lit from the camera far above (their distance fade).
+	var lights: Array[Light3D] = []
+	var kept: Dictionary = {}
+	for n in find_children("*", "Light3D", true, false):
+		if n == spot or n is DirectionalLight3D or not (n as Light3D).is_visible_in_tree():
+			continue
+		var l := n as Light3D
+		lights.append(l)
+		kept[l] = l.distance_fade_enabled
+		l.distance_fade_enabled = false
+	var overlay: Node = get_node_or_null("CozyStyleOverlay")
+	var prev_cam: Camera3D = get_viewport().get_camera_3d()
+	if overlay != null and overlay.get("_world_view") != null and get_viewport().disable_3d:
+		overlay.set("warm_up_camera", cam)
+	else:
+		cam.make_current()
+	# Objects inside the sun's shadow distance draw with other shader variants than those
+	# beyond it: once with the whole set inside, once as it is.
+	var suns: Array[DirectionalLight3D] = []
+	var sun_dist: Dictionary = {}
+	for n in find_children("*", "DirectionalLight3D", true, false):
+		var dl := n as DirectionalLight3D
+		if dl.shadow_enabled and dl.is_visible_in_tree():
+			suns.append(dl)
+			sun_dist[dl] = dl.directional_shadow_max_distance
+	for far_shadows in [true, false]:
+		for dl in suns:
+			dl.directional_shadow_max_distance = cam.far + 100.0 if far_shadows else sun_dist[dl]
+		for combo in [[true, true], [true, false], [false, true], [false, false]]:
+			spot.visible = combo[0]
+			for l in lights:
+				if is_instance_valid(l):
+					l.visible = combo[1]
+			for i in 2:
+				await RenderingServer.frame_post_draw
+	for dl in suns:
+		if is_instance_valid(dl):
+			dl.directional_shadow_max_distance = sun_dist[dl]
+	for l in lights:
+		if is_instance_valid(l):
+			l.visible = true
+			l.distance_fade_enabled = kept[l]
+	if overlay != null and is_instance_valid(overlay):
+		overlay.set("warm_up_camera", null)
+	if prev_cam != null and is_instance_valid(prev_cam) and not prev_cam.current:
+		prev_cam.make_current()
+	spot.queue_free()
+	cam.queue_free()
 
 
 func _wait_sec(seconds: float) -> bool:

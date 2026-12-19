@@ -14,6 +14,11 @@ class_name IlluminationFlare
 ##
 ## The light is one SpotLight3D aimed down (a single shadow map); in the browser build
 ## ChapterBase strips its shadow like every other light's.
+##
+## Built with autostart off, it waits (hidden, nothing running) until launch(): the chapter
+## builds its flares while loading and shows them once, lit, with warm_up(), so neither
+## building them nor compiling their shaders (and those of everything their light falls
+## on) stalls the frame when they are fired. The browser compiles shaders on first use.
 
 signal ignited
 signal burnt_out
@@ -23,6 +28,8 @@ const POP_PATH: String = "res://assets/audio/sfx/flare_pop.wav"
 const THUMP_DB: float = -8.0
 const POP_DB: float = -15.0
 
+## Off: built and hidden, waiting for launch().
+@export var autostart: bool = true
 ## Seconds from the launch thump to the shell bursting open.
 @export var ignite_delay: float = 2.6
 ## Seconds the flare burns once lit, sputtering included.
@@ -66,6 +73,11 @@ var _lit: bool = false
 var _done: bool = false
 var _rng := RandomNumberGenerator.new()
 var _swing_phase: float = 0.0
+var _ember_mat: StandardMaterial3D = null
+var _thump: AudioStream = null
+var _pop: AudioStream = null
+var _launched: bool = false
+var _warm_from: Variant = null
 
 
 func _ready() -> void:
@@ -75,7 +87,8 @@ func _ready() -> void:
 		light_energy *= 0.5
 	_rng.randomize()
 	_swing_phase = _rng.randf_range(0.0, TAU)
-	_play(THUMP_PATH, THUMP_DB)
+	_thump = load(THUMP_PATH) as AudioStream if ResourceLoader.exists(THUMP_PATH) else null
+	_pop = load(POP_PATH) as AudioStream if ResourceLoader.exists(POP_PATH) else null
 	_hanger = Node3D.new()
 	_hanger.name = "Hanger"
 	add_child(_hanger)
@@ -84,7 +97,57 @@ func _ready() -> void:
 	_build_point()
 	_build_trail()
 	_build_burst()
+	_build_ember()
 	visible = false
+	if autostart:
+		launch()
+	else:
+		set_process(false)
+
+
+## Fires the flare: the launch thump now, the shell bursting open ignite_delay later.
+func launch() -> void:
+	if _launched:
+		return
+	if _warm_from != null:
+		warm_up(false)
+	_launched = true
+	_t = 0.0
+	# Built during loading, ChapterBase gave the light the usual distance fade; this one
+	# must stay lit from anywhere below it.
+	_light.distance_fade_enabled = false
+	_play(_thump, THUMP_DB)
+	set_process(true)
+
+
+## Shows the flare as if burning (light, glare, chute, all its particles) where the
+## current camera looks, or puts it back hidden (on=false). For the chapter's shader
+## warm-up while the loading veil is still up; only before launch().
+func warm_up(on: bool) -> void:
+	if _launched or _hanger == null:
+		return
+	if on:
+		var cam: Camera3D = get_viewport().get_camera_3d()
+		_warm_from = global_position
+		if cam != null:
+			var fwd: Vector3 = -cam.global_transform.basis.z
+			global_position = cam.global_position + fwd * 12.0 + Vector3(0.0, 3.0, 0.0)
+		visible = true
+		_light.light_energy = light_energy
+		_ember.visible = true
+		for p in [_smoke, _sparks, _burst]:
+			(p as GPUParticles3D).global_position = global_position
+			(p as GPUParticles3D).emitting = true
+	else:
+		visible = false
+		_light.light_energy = 0.0
+		_ember.visible = false
+		for p in [_smoke, _sparks, _burst]:
+			(p as GPUParticles3D).restart() # drops the warm-up particles
+			(p as GPUParticles3D).emitting = false
+		if _warm_from != null:
+			global_position = _warm_from
+		_warm_from = null
 
 
 ## The flare itself: the hot point at the end of the line, swinging under the chute.
@@ -96,11 +159,11 @@ func is_burning() -> bool:
 	return _lit and not _done
 
 
-func _play(path: String, db: float) -> void:
-	if not ResourceLoader.exists(path):
+func _play(stream: AudioStream, db: float) -> void:
+	if stream == null:
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = load(path) as AudioStream
+	p.stream = stream
 	p.bus = AudioManager.SFX_BUS
 	p.volume_db = db
 	p.pitch_scale = _rng.randf_range(0.93, 1.04)
@@ -245,6 +308,27 @@ func _build_point() -> void:
 	_point.add_child(haze)
 
 
+## What is left of the flare once it gutters out: a falling ember (shown by _burn_out).
+func _build_ember() -> void:
+	var ember := MeshInstance3D.new()
+	ember.name = "Ember"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.45, 0.45)
+	ember.mesh = quad
+	_ember_mat = StandardMaterial3D.new()
+	_ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ember_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ember_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_ember_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_ember_mat.albedo_texture = _radial_texture(32)
+	_ember_mat.albedo_color = dying_color
+	ember.material_override = _ember_mat
+	ember.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ember.visible = false
+	add_child(ember)
+	_ember = ember
+
+
 func _radial_texture(size: int) -> GradientTexture2D:
 	var grad := Gradient.new()
 	grad.set_color(0, Color(1, 1, 1, 1))
@@ -373,7 +457,7 @@ func _process(delta: float) -> void:
 		if _t >= ignite_delay:
 			_ignite()
 		return
-	if _ember != null:
+	if _done and _ember != null:
 		_update_ember(delta)
 	if _done:
 		return
@@ -424,7 +508,7 @@ func _ignite() -> void:
 	_lit = true
 	_t = 0.0
 	visible = true
-	_play(POP_PATH, POP_DB)
+	_play(_pop, POP_DB)
 	_burst.emitting = true
 	_smoke.emitting = true
 	_sparks.emitting = true
@@ -440,20 +524,7 @@ func _burn_out() -> void:
 	_chute.visible = false
 	var start: Vector3 = _point.global_position
 	_point.visible = false
-	_ember = MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.45, 0.45)
-	(_ember as MeshInstance3D).mesh = quad
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.albedo_texture = _radial_texture(32)
-	mat.albedo_color = dying_color
-	(_ember as MeshInstance3D).material_override = mat
-	(_ember as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_ember)
+	_ember.visible = true
 	_ember.global_position = start
 	_ember_vel = Vector3(drift.x, -0.5, drift.z)
 	_t = 0.0
@@ -466,8 +537,7 @@ func _update_ember(delta: float) -> void:
 	_ember_vel.y -= 4.5 * delta
 	_ember.global_position += _ember_vel * delta
 	var a: float = clampf(1.0 - _t / 2.2, 0.0, 1.0)
-	var mat := (_ember as MeshInstance3D).material_override as StandardMaterial3D
-	mat.albedo_color = Color(dying_color, a * (0.7 + 0.3 * _rng.randf()))
+	_ember_mat.albedo_color = Color(dying_color, a * (0.7 + 0.3 * _rng.randf()))
 	if a <= 0.0:
 		_ember.queue_free()
 		_ember = null
