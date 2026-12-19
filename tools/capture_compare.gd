@@ -10,7 +10,12 @@ extends SceneTree
 ## Variants: base (as built), base2 (a second base shot: the noise floor, shaders keep
 ## animating while paused), legacy (3D at window size, before CozyStyleOverlay's world
 ## view), pcf_low / pcf_hard (sun shadow filter), atlas1k / atlas2k / atlas4k (sun
-## shadow atlas), unmerged (SurfaceMerger undone), ortho (one shadow cascade), noshadow.
+## shadow atlas), unmerged (SurfaceMerger, StaticBatcher and CharacterBatcher undone;
+## characters then draw their original parts), unbatched (StaticBatcher undone),
+## unskinned (CharacterBatcher undone), art1x (world view at one sample per art pixel, the automatic
+## render scale's fast step), ortho (one shadow cascade), noshadow, perpixel (style shader
+## on every window pixel, not once per art pixel), style0 / style0pp / style7 (PS1 Calm look,
+## the same per window pixel, Soft Miniature HD look).
 ## Compare the PNGs with any image diff; differences at the base2 level are noise.
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
 
@@ -47,6 +52,7 @@ func _initialize() -> void:
 				_size = Vector2i(int(wh[0]), int(wh[1]))
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(_size)
+	Engine.set_meta(&"fixed_render_scale", 2)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	_run.call_deferred()
 
@@ -71,7 +77,42 @@ func _set_variant(variant: String, on: bool, scene: Node) -> void:
 		"atlas4k":
 			RenderingServer.directional_shadow_atlas_set_size(4096 if on else int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096)), true)
 		"unmerged":
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb):
+				sb.call("set_batched", not on)
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb):
+				cb.call("set_batched", not on)
 			load("res://scripts/environment/surface_merger.gd").call("set_merged", scene, not on)
+		"unbatched":
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb):
+				sb.call("set_batched", not on)
+		"unskinned":
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb):
+				cb.call("set_batched", not on)
+		"art1x":
+			Engine.set_meta(&"fixed_render_scale", 1 if on else 2)
+			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+			if ov != null:
+				ov.set("supersample", 1 if on else 2)
+		"perpixel":
+			# Style shader on every window pixel instead of once per art pixel (art view).
+			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+			if ov != null:
+				ov.set("art_view_enabled", not on)
+		"style0", "style0pp", "style7":
+			# Another look (0 = PS1 Calm, 7 = Soft Miniature HD); "pp": per window pixel.
+			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+			var gs: Node = root.get_node_or_null("GameState")
+			if ov != null and gs != null:
+				if on:
+					ov.set_meta(&"_cmp_mode", gs.get("pixel_style_mode"))
+				var mode: int = int(variant.substr(5, 1)) if on else int(ov.get_meta(&"_cmp_mode", 2))
+				gs.set("pixel_style_mode", mode)
+				ov.call("_apply_mode", mode)
+				ov.set("art_view_enabled", not (on and variant.ends_with("pp")))
 		"ortho":
 			for l in scene.find_children("*", "DirectionalLight3D", true, false):
 				(l as DirectionalLight3D).directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if on else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

@@ -63,6 +63,12 @@ var _env_time: float = 0.0
 ## compiles their shaders and light/shadow variants there: WebGL keeps no shader cache,
 ## so otherwise the first reveal stalls the browser for seconds.
 var _shader_warmup_nodes: Array[Node3D] = []
+## Draws the static set in bulk once the chapter is built (see StaticBatcher); null in
+## the voxel test look or when batching is off.
+var _static_batcher: StaticBatcher = null
+## Draws each character as one skinned mesh (see CharacterBatcher); null in the voxel
+## test look or when it is off.
+var _character_batcher: CharacterBatcher = null
 
 
 func _exit_tree() -> void:
@@ -80,7 +86,9 @@ func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
 		if GameState.voxel_world_mode > 0:
 			VoxelWorld.apply(self, GameState.get_voxel_size())
 		else:
-			# After WorldStyle (each chapter's last build step): fewer surfaces per mesh.
+			# After WorldStyle (each chapter's last build step): one skinned mesh per
+			# character, then fewer surfaces per mesh for everything else.
+			_character_batcher = CharacterBatcher.batch_tree(self)
 			SurfaceMerger.merge_tree(self))
 	if not GameState.voxel_world_changed.is_connected(_on_voxel_world_changed):
 		GameState.voxel_world_changed.connect(_on_voxel_world_changed)
@@ -89,6 +97,7 @@ func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
 			step.call()
 		on_complete.call(false)
 		_tune_shadows()
+		_batch_static_set()
 		_bake_nav_grid()
 		return
 	set_process(false)
@@ -109,6 +118,7 @@ func _run_chapter_setup_async(steps: Array[Callable], on_complete: Callable) -> 
 		return
 	on_complete.call(true)
 	_tune_shadows()
+	_batch_static_set()
 	await _warm_up_hidden_nodes()
 	if not is_inside_tree():
 		return
@@ -163,10 +173,25 @@ func _drop_small_casters(node: Node) -> void:
 		_drop_small_casters(c)
 
 
+## After the build and the shadow tuning (which still changes cast_shadow on set meshes):
+## the static set is drawn in bulk from here on.
+func _batch_static_set() -> void:
+	if GameState.voxel_world_mode > 0 or is_instance_valid(_static_batcher):
+		return
+	_static_batcher = StaticBatcher.batch(self, _sway_nodes)
+
+
 ## Live switch of the voxel test look (Settings "World" or [V]).
 func _on_voxel_world_changed(mode: int) -> void:
+	if is_instance_valid(_character_batcher):
+		_character_batcher.unbatch_all()
+	if is_instance_valid(_static_batcher):
+		_static_batcher.unbatch_all()
+		_static_batcher.queue_free()
+		_static_batcher = null
 	if mode == 0:
 		VoxelWorld.revert(self)
+		_batch_static_set.call_deferred()
 	else:
 		VoxelWorld.apply(self, GameState.get_voxel_size())
 

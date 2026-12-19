@@ -8,7 +8,8 @@ extends SceneTree
 ## doubles the frame time on an Intel HD 520):
 ##   godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
 ##         --script res://tools/perf_probe.gd -- --web [--only=prologue] [--frames=60] \
-##         [--ablate | --ablate-at=Station] [--reps=3] [--size=1920x1080]
+##         [--ablate | --ablate-at=Station] [--ablate-base=Case] [--reps=3] [--size=1920x1080]
+##         [--no-batch] [--scale=1|2]
 ## Frame times drift by up to ~30 % between runs (GPU clocks, heat): compare numbers from
 ## one run, which is what --ablate does (each case between two baselines).
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
@@ -34,6 +35,12 @@ var _size: Vector2i = Vector2i(1280, 720)
 var _reps: int = 3
 ## --ablate-at=Name: run the ablation at this station instead of the one with most draws.
 var _ablate_at: String = ""
+## --ablate-base=Case: keep this ablation case switched off for the whole ablation (e.g.
+## "camera sees nothing (post only)" to break down the cost that does not depend on the scene).
+var _ablate_base: String = ""
+## --scale=1: measure the world view at one sample per art pixel (the automatic render
+## scale's fast step, what weak GPUs run) instead of the sharp 2x.
+var _scale: int = 2
 ## --web: apply the project's .web overrides the desktop run ignores (no MSAA, web
 ## shadow filter), so the numbers match what the browser build renders.
 var _web: bool = false
@@ -54,6 +61,14 @@ func _initialize() -> void:
 			_ablate = true
 		elif arg == "--web":
 			_web = true
+		elif arg.begins_with("--scale="):
+			_scale = clampi(int(arg.substr(8)), 1, 2)
+		elif arg.begins_with("--ablate-base="):
+			_ablate_base = arg.substr(14)
+		elif arg == "--no-batch":
+			# The chapters as authored: no SurfaceMerger, StaticBatcher, CharacterBatcher.
+			for path in ["res://scripts/environment/surface_merger.gd", "res://scripts/environment/static_batcher.gd", "res://scripts/environment/character_batcher.gd"]:
+				load(path).set("enabled", false)
 		elif arg.begins_with("--reps="):
 			_reps = maxi(1, int(arg.substr(7)))
 		elif arg.begins_with("--size="):
@@ -70,6 +85,9 @@ func _initialize() -> void:
 	_shadow_size = int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096))
 	Engine.max_fps = 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	# Sharp world view throughout: the overlay's automatic render scale would otherwise
+	# react to the probe's own load.
+	Engine.set_meta(&"fixed_render_scale", _scale)
 	_run.call_deferred()
 
 
@@ -133,7 +151,12 @@ func _probe_chapter(tag: String, path: String, gs: Node) -> void:
 			_move_avin(scene, st[1])
 		await _wait_frames(20)
 		var r: Array = await _measure()
-		print("  %-28s draws %5d  prims %8d  frame %6.2f ms  gpu %6.2f  render-cpu %5.2f" % [st[0], r[0], r[2], r[3], r[10], r[11]])
+		var sb = scene.get("_static_batcher")
+		var bs: String = ""
+		if sb != null and is_instance_valid(sb):
+			var v: Vector2i = sb.call("stats")
+			bs = "  batched %d cells / %d meshes" % [v.x, v.y]
+		print("  %-28s draws %5d  prims %8d  frame %6.2f ms  gpu %6.2f  render-cpu %5.2f%s" % [st[0], r[0], r[2], r[3], r[10], r[11], bs])
 		for i in 4:
 			tot[i] += r[i]
 			mx[i] = maxf(mx[i], r[i])
@@ -176,6 +199,17 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 		var m: Material = gi.get_surface_override_material(0) if gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null and (gi as MeshInstance3D).get_surface_override_material_count() > 0 else null
 		return m is ShaderMaterial and (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.resource_path.contains("occlusion_cutaway"))
 	var vp: Viewport = root
+	var env: Environment = null
+	for n in all:
+		if n is WorldEnvironment and (n as WorldEnvironment).environment != null:
+			env = (n as WorldEnvironment).environment
+			break
+	if env != null:
+		env.set_meta(&"_probe_glow", env.glow_enabled)
+		env.set_meta(&"_probe_fog", env.fog_enabled)
+		env.set_meta(&"_probe_tm", env.tonemap_mode)
+		env.set_meta(&"_probe_adj", env.adjustment_enabled)
+		env.set_meta(&"_probe_bg", env.background_mode)
 	var cases: Array = [
 		["baseline", func(on): pass],
 		["no sun shadows", func(on):
@@ -195,14 +229,9 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 			if overlay != null: overlay.visible = on],
 		["legacy: 3D at window size", func(on):
 			if overlay != null: overlay.set("world_view_enabled", on)],
-		["world view at 1x art (no supersample)", func(on):
-			var wv: SubViewport = overlay.get_node_or_null("WorldView") as SubViewport if overlay != null else null
-			if wv != null:
-				if not on:
-					wv.set_meta(&"_probe_size", wv.size)
-					wv.size = wv.size / 2
-				else:
-					wv.size = wv.get_meta(&"_probe_size", wv.size)],
+		["world view at 1x art (auto render scale's fast step)", func(on):
+			Engine.set_meta(&"fixed_render_scale", _scale if on else 1)
+			if overlay != null: overlay.set("supersample", _scale if on else 1)],
 		["sun: 1 cascade (orthogonal)", func(on):
 			for l in suns:
 				(l as DirectionalLight3D).directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if on else DirectionalLight3D.SHADOW_ORTHOGONAL],
@@ -214,8 +243,73 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 			RenderingServer.directional_shadow_atlas_set_size(_shadow_size if on else 2048, true)],
 		["cutaway meshes hidden", func(on):
 			for x in cutaway: x.visible = on],
-		["surfaces not merged (SurfaceMerger off)", func(on):
+		["static set not batched (StaticBatcher off)", func(on):
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)],
+		["characters not skinned (CharacterBatcher off)", func(on):
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb): cb.call("set_batched", on)],
+		["neither merged nor batched", func(on):
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb): cb.call("set_batched", on)
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)
 			load("res://scripts/environment/surface_merger.gd").call("set_merged", scene, on)],
+		["no glow", func(on):
+			if env != null: env.glow_enabled = on and env.get_meta(&"_probe_glow", false)],
+		["no fog", func(on):
+			if env != null: env.fog_enabled = on and env.get_meta(&"_probe_fog", false)],
+		["no tonemap / adjustments", func(on):
+			if env != null:
+				env.tonemap_mode = env.get_meta(&"_probe_tm", 0) if on else Environment.TONE_MAPPER_LINEAR
+				env.adjustment_enabled = on and env.get_meta(&"_probe_adj", false)],
+		["unshaded (debug draw)", func(on):
+			var wv = overlay.get("_world_view") if overlay != null else null
+			if wv != null: (wv as Viewport).debug_draw = Viewport.DEBUG_DRAW_DISABLED if on else Viewport.DEBUG_DRAW_UNSHADED],
+		["camera sees nothing (post only)", func(on):
+			var c: Camera3D = root.get_camera_3d()
+			if c != null:
+				if not c.has_meta(&"_probe_mask"): c.set_meta(&"_probe_mask", c.cull_mask)
+				c.cull_mask = c.get_meta(&"_probe_mask") if on else 0],
+		["sky -> clear colour", func(on):
+			if env != null: env.background_mode = env.get_meta(&"_probe_bg", 0) if on else Environment.BG_CLEAR_COLOR],
+		["style shader per window pixel (no art view)", func(on):
+			if overlay != null: overlay.set("art_view_enabled", on)],
+		["post shader off (plain copy)", func(on):
+			var r = overlay.get("_rect") if overlay != null else null
+			if r != null:
+				if not (r as CanvasItem).has_meta(&"_probe_mat"): (r as CanvasItem).set_meta(&"_probe_mat", (r as CanvasItem).material)
+				var plain := ShaderMaterial.new()
+				plain.shader = Shader.new()
+				plain.shader.code = "shader_type canvas_item; uniform sampler2D screen_texture : filter_nearest; void fragment() { COLOR = texture(screen_texture, SCREEN_UV); }"
+				plain.set_shader_parameter("screen_texture", (overlay.get("_world_view") as Viewport).get_texture())
+				overlay.set("art_view_enabled", on)
+				(r as CanvasItem).material = (r as CanvasItem).get_meta(&"_probe_mat") if on else plain],
+		["other canvas layers hidden (HUD, UI)", func(on):
+			for n in root.find_children("*", "CanvasLayer", true, false):
+				if n != overlay and is_instance_valid(n):
+					if not n.has_meta(&"_probe_vis"): n.set_meta(&"_probe_vis", (n as CanvasLayer).visible)
+					(n as CanvasLayer).visible = on and n.get_meta(&"_probe_vis")],
+		["characters hidden", func(on):
+			for n in scene.get_tree().get_nodes_in_group("characters"):
+				if n is Node3D and is_instance_valid(n): (n as Node3D).visible = on],
+		["characters cast no shadow", func(on):
+			for n in scene.get_tree().get_nodes_in_group("characters"):
+				if not is_instance_valid(n):
+					continue
+				for g in n.find_children("*", "GeometryInstance3D", true, false):
+					if not g.has_meta(&"_probe_cs"): g.set_meta(&"_probe_cs", (g as GeometryInstance3D).cast_shadow)
+					(g as GeometryInstance3D).cast_shadow = g.get_meta(&"_probe_cs") if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF],
+		["glow + tonemap + adjustments off", func(on):
+			if env != null:
+				env.glow_enabled = on and env.get_meta(&"_probe_glow", false)
+				env.tonemap_mode = env.get_meta(&"_probe_tm", 0) if on else Environment.TONE_MAPPER_LINEAR
+				env.adjustment_enabled = on and env.get_meta(&"_probe_adj", false)],
+		["world view LOD threshold x2", func(on):
+			var wv = overlay.get("_world_view") if overlay != null else null
+			if wv != null:
+				if not (wv as Viewport).has_meta(&"_probe_lod"): (wv as Viewport).set_meta(&"_probe_lod", (wv as Viewport).mesh_lod_threshold)
+				(wv as Viewport).mesh_lod_threshold = (wv as Viewport).get_meta(&"_probe_lod") * (1.0 if on else 2.0)],
 		["no shadows on small meshes", func(on):
 			for g in geo:
 				if not is_instance_valid(g):
@@ -226,6 +320,14 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 	]
 	for l in suns + omni:
 		l.set_meta(&"_probe_sh", (l as Light3D).shadow_enabled)
+	if _ablate_base != "":
+		for c in cases:
+			if (c[0] as String).begins_with(_ablate_base):
+				print("  (kept off for the whole ablation: %s)" % c[0])
+				(c[1] as Callable).call(false)
+				cases.erase(c)
+				break
+		await _wait_frames(6)
 	# Each case runs _reps times, each between two baseline measurements; the delta is
 	# the median of (case - mean of its neighbouring baselines), so drift cancels out.
 	var base: Array = []
@@ -259,11 +361,17 @@ func _measure() -> Array:
 	var p: float = 0.0
 	var vp: RID = root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
-	# CozyStyleOverlay renders the world into its own SubViewport ("WorldView").
-	var wv_node: Viewport = current_scene.get_node_or_null("CozyStyleOverlay/WorldView") as Viewport if current_scene != null else null
+	# CozyStyleOverlay renders the world into its own SubViewport ("WorldView") and runs
+	# the style shader in another one at the art grid ("ArtView").
+	var ov: Node = current_scene.get_node_or_null("CozyStyleOverlay") if current_scene != null else null
+	var wv_node: Viewport = ov.get("_world_view") as Viewport if ov != null else null
+	var av_node: Viewport = ov.get("_art_view") as Viewport if ov != null else null
 	var wv: RID = wv_node.get_viewport_rid() if wv_node != null else RID()
+	var av: RID = av_node.get_viewport_rid() if av_node != null else RID()
 	if wv.is_valid():
 		RenderingServer.viewport_set_measure_render_time(wv, true)
+	if av.is_valid():
+		RenderingServer.viewport_set_measure_render_time(av, true)
 	var info_vp: RID = wv if wv.is_valid() and root.disable_3d else vp
 	var pv := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var times: Array[float] = []
@@ -282,6 +390,9 @@ func _measure() -> Array:
 		if wv.is_valid():
 			g += RenderingServer.viewport_get_measured_render_time_gpu(wv)
 			c += RenderingServer.viewport_get_measured_render_time_cpu(wv)
+		if av.is_valid() and (av_node as SubViewport).render_target_update_mode == SubViewport.UPDATE_ALWAYS:
+			g += RenderingServer.viewport_get_measured_render_time_gpu(av)
+			c += RenderingServer.viewport_get_measured_render_time_cpu(av)
 		gpu.append(g)
 		cpu.append(c)
 

@@ -12,19 +12,49 @@ class_name CozyStyleOverlay
 ## The ink outline (CameraRig) is computed on the same grid, so it stays intact; Godot's
 ## scaling_3d_scale upscales bilinearly before the overlay samples and washes it out.
 ## Hidden (screenshot tools), the root viewport renders the world again as before.
-
+##
+## The pixel looks shade one colour per art pixel, so the style shader runs once per art
+## pixel: into a SubViewport of the art grid ("ArtView", 640x360 for Cozy), which the
+## StyleRect then scales up to the window with nearest filtering (the same cells as
+## shading every window pixel, ~9x fewer shader runs at 1080p). The looks without a grid
+## (HD), the legacy path and windows smaller than the grid shade the window directly.
+## The world view sits inside the art view so it is rendered first in the frame.
+##
+## Automatic render scale: when the frame rate stays low (a weak GPU at a large window),
+## the world view drops to one sample per art pixel (about half the GPU time) and tries
+## the sharp 2x2 again after a while, backing off if it is still too slow. Tools fix the
+## scale with Engine meta "fixed_render_scale" (1 or 2).
 const COZY_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama.gdshader")
 const PS1_CALM_SHADER: Shader = preload("res://assets/shaders/ps1_calm.gdshader")
 const COZY_SCENE_SHADER: Shader = preload("res://assets/shaders/cozy_pixel_diorama_scene.gdshader")
 const PS1_CALM_SCENE_SHADER: Shader = preload("res://assets/shaders/ps1_calm_scene.gdshader")
+## Shows the art view on the window, one art pixel per cell.
+const ART_BLIT_CODE: String = "shader_type canvas_item;\nuniform sampler2D art : repeat_disable, filter_nearest;\nvoid fragment() { COLOR = vec4(texture(art, SCREEN_UV).rgb, 1.0); }\n"
 ## World render resolution in art pixels per axis (2 = each art pixel from 2x2 samples).
 const SUPERSAMPLE: int = 2
+## Drop to 1x when the median frame of the last second is longer than this (48 fps)...
+const SLOW_FRAME_SEC: float = 1.0 / 48.0
+## ...and try 2x again after AUTO_RETRY_SEC at 1x with median frames shorter than this.
+const FAST_FRAME_SEC: float = 1.0 / 57.0
+const AUTO_RETRY_SEC: float = 10.0
+const AUTO_RETRY_MAX_SEC: float = 160.0
+## Frames sampled for the median; longer gaps (hitches, background tab) are ignored.
+const AUTO_WINDOW: int = 60
+const AUTO_IGNORE_SEC: float = 0.25
 
 @onready var _rect: ColorRect = $StyleRect
 
 var _mat: ShaderMaterial = null
 var _world_view: SubViewport = null
 var _world_cam: Camera3D = null
+var _art_view: SubViewport = null
+var _art_rect: ColorRect = null
+var _blit_mat: ShaderMaterial = null
+## Off: the style shader shades every window pixel (A/B comparisons, tools).
+var art_view_enabled: bool = true:
+	set(v):
+		art_view_enabled = v
+		_update_art_view()
 ## Off: the root viewport renders the world at window size and the shader samples the
 ## screen, as before the world view existed (A/B comparisons in tools/capture_compare.gd).
 var world_view_enabled: bool = true:
@@ -33,6 +63,16 @@ var world_view_enabled: bool = true:
 		if is_node_ready():
 			_apply_mode(GameState.pixel_style_mode)
 			_update_world_view_active()
+## Samples per art pixel and axis the world view renders at: 2 (sharp) or 1 (fast).
+var supersample: int = SUPERSAMPLE:
+	set(v):
+		supersample = clampi(v, 1, SUPERSAMPLE)
+		_resize_world_view()
+
+var _frame_times: PackedFloat32Array = PackedFloat32Array()
+var _frames_since_eval: int = 0
+var _scale_changed_at: float = 0.0
+var _retry_wait: float = AUTO_RETRY_SEC
 
 
 func _ready() -> void:
@@ -64,9 +104,10 @@ func _input(event: InputEvent) -> void:
 
 ## Late in the frame (after CameraRig and cutscene code moved the camera), the world
 ## camera takes over whatever camera is current in the root viewport.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _world_view == null or not _world_view_active():
 		return
+	_auto_render_scale(delta)
 	var src: Camera3D = get_tree().root.get_camera_3d()
 	if src == null:
 		return
@@ -102,7 +143,9 @@ func _build_world_view() -> void:
 	_world_view.screen_space_aa = root.screen_space_aa
 	_world_view.use_taa = root.use_taa
 	_world_view.use_debanding = root.use_debanding
-	_world_view.mesh_lod_threshold = root.mesh_lod_threshold
+	# The world view renders 2 x 2 pixels per art pixel: the same LOD error in art pixels
+	# as the window allows in screen pixels.
+	_world_view.mesh_lod_threshold = root.mesh_lod_threshold * float(supersample)
 	_world_view.positional_shadow_atlas_size = root.positional_shadow_atlas_size
 	_world_view.positional_shadow_atlas_16_bits = root.positional_shadow_atlas_16_bits
 	for q in 4:
@@ -112,7 +155,26 @@ func _build_world_view() -> void:
 	_world_cam = Camera3D.new()
 	_world_cam.name = "WorldCamera"
 	_world_view.add_child(_world_cam)
-	add_child(_world_view)
+	_art_view = SubViewport.new()
+	_art_view.name = "ArtView"
+	_art_view.disable_3d = true
+	_art_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_art_view.handle_input_locally = false
+	_art_view.gui_disable_input = true
+	_art_view.audio_listener_enable_2d = false
+	_art_rect = ColorRect.new()
+	_art_rect.name = "ArtRect"
+	_art_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art_view.add_child(_art_rect)
+	_art_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var blit := Shader.new()
+	blit.code = ART_BLIT_CODE
+	_blit_mat = ShaderMaterial.new()
+	_blit_mat.shader = blit
+	add_child(_art_view)
+	# Inside the art view: a viewport's children are rendered before it, so the art view
+	# shades this frame's world image.
+	_art_view.add_child(_world_view)
 	_world_cam.current = true
 
 
@@ -130,6 +192,42 @@ func _update_world_view_active() -> void:
 	_process(0.0)
 
 
+## The grid the style shader shades in the current look at this window size, or (0, 0)
+## for the looks that shade every window pixel. Read from the material, so it always
+## matches what the shader computes.
+func _style_grid() -> Vector2i:
+	if _mat == null or _mat.shader == null:
+		return Vector2i.ZERO
+	var win: Vector2 = Vector2(get_tree().root.size)
+	if win.y < 1.0:
+		return Vector2i.ZERO
+	if _mat.shader == PS1_CALM_SCENE_SHADER:
+		var rows: float = float(_mat.get_shader_parameter("target_height"))
+		return Vector2i(int(maxf(roundf(rows * win.x / win.y), 1.0)), int(rows))
+	if _mat.shader == COZY_SCENE_SHADER and float(_mat.get_shader_parameter("pixel_enabled")) > 0.5:
+		var res: Vector2 = _mat.get_shader_parameter("target_resolution")
+		return Vector2i(res)
+	return Vector2i.ZERO
+
+
+func _update_art_view() -> void:
+	if _art_view == null or _rect == null:
+		return
+	var grid: Vector2i = _style_grid() if art_view_enabled and _world_view_active() else Vector2i.ZERO
+	var win: Vector2i = get_tree().root.size
+	var on: bool = grid.x > 0 and grid.y > 0 and grid.x <= win.x and grid.y <= win.y
+	_art_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		if _art_view.size != grid:
+			_art_view.size = grid
+		_art_rect.material = _mat
+		_blit_mat.set_shader_parameter("art", _art_view.get_texture())
+		_rect.material = _blit_mat
+	else:
+		_art_rect.material = null
+		_rect.material = _mat
+
+
 ## Twice the art grid, with the window's aspect (so the camera frames the same view) and
 ## its columns matching the outline shader's grid; at most the window's own size.
 func _resize_world_view() -> void:
@@ -140,11 +238,51 @@ func _resize_world_view() -> void:
 		return
 	var rows: float = get_art_rows(GameState.pixel_style_mode)
 	var cols: float = maxf(roundf(rows * win.x / win.y), 1.0)
-	var want := Vector2i(int(cols) * SUPERSAMPLE, int(rows) * SUPERSAMPLE)
+	var want := Vector2i(int(cols) * supersample, int(rows) * supersample)
 	if want.y >= int(win.y):
 		want = Vector2i(win)
 	if _world_view.size != want:
 		_world_view.size = want
+	# The same LOD error in art pixels as the window allows in screen pixels.
+	_world_view.mesh_lod_threshold = get_tree().root.mesh_lod_threshold * float(supersample)
+	_update_art_view()
+
+
+## See the class notes. Evaluated twice a second on the median of recent frames, so a
+## single hitch (shader compile, autosave) never flips the scale.
+func _auto_render_scale(delta: float) -> void:
+	if Engine.has_meta(&"fixed_render_scale"):
+		var fixed: int = int(Engine.get_meta(&"fixed_render_scale"))
+		if supersample != fixed:
+			supersample = fixed
+		return
+	if GameState.is_transitioning or delta > AUTO_IGNORE_SEC or delta <= 0.0:
+		return
+	_frame_times.append(delta)
+	if _frame_times.size() > AUTO_WINDOW:
+		_frame_times.remove_at(0)
+	_frames_since_eval += 1
+	if _frames_since_eval < AUTO_WINDOW / 2 or _frame_times.size() < AUTO_WINDOW:
+		return
+	_frames_since_eval = 0
+	var sorted := _frame_times.duplicate()
+	sorted.sort()
+	var median: float = sorted[sorted.size() / 2]
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if supersample > 1 and median > SLOW_FRAME_SEC:
+		# Too slow right after trying 2x again: wait longer before the next try.
+		if now - _scale_changed_at < AUTO_RETRY_SEC * 0.5:
+			_retry_wait = minf(_retry_wait * 2.0, AUTO_RETRY_MAX_SEC)
+		_set_auto_scale(1, now)
+	elif supersample == 1 and median < FAST_FRAME_SEC and now - _scale_changed_at > _retry_wait:
+		_set_auto_scale(SUPERSAMPLE, now)
+
+
+func _set_auto_scale(v: int, now: float) -> void:
+	supersample = v
+	_scale_changed_at = now
+	_frame_times.clear()
+	_frames_since_eval = 0
 
 
 func _apply_mode(mode: int) -> void:
