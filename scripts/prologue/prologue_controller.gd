@@ -70,6 +70,8 @@ var _roof_collapsed: bool = false
 var _tower_roof_parts: Dictionary = {}
 var _tower_roof_fire: FireEmitter = null
 var _tower_window_fires: Array[FireEmitter] = []
+## The illumination flares, built while loading and waiting for _fire_flare.
+var _flares: Array[IlluminationFlare] = []
 
 
 func _ready() -> void:
@@ -88,6 +90,7 @@ func _ready() -> void:
 		_build_grandmother_escort()
 		_build_story_triggers())
 	steps.append(func() -> void: WorldStyle.stylize(self))
+	steps.append(_build_flares)
 	_run_chapter_setup(steps, _finalize_ready.bind(is_loading))
 
 
@@ -543,19 +546,44 @@ func _update_helicopter(delta: float) -> void:
 func _fire_flare(index: int) -> void:
 	if index >= FLARE_COUNT or _pass_reached or avin == null or camera_rig == null:
 		return
-	var flare := FLARE_SCRIPT.new() as IlluminationFlare
-	flare.name = "IlluminationFlare%d" % index
+	var flare: IlluminationFlare = _flares[index] if index < _flares.size() and is_instance_valid(_flares[index]) else null
+	if flare == null:
+		flare = _new_flare(index)
+		env_root.add_child(flare)
 	flare.position = _flare_spot(FLARE_AHEAD[index])
 	flare.drift = Vector3(0.3 if index == 0 else -0.3, -0.28, 0.1)
-	env_root.add_child(flare)
 	flare.ignited.connect(func() -> void:
 		camera_rig.glance_up(flare.flare_position, FLARE_GLANCE[index])
 		if index == 0 and _escort != null and _escort.pause_for_breath():
 			_trigger_whisper("gule_breath", 3.5))
 	flare.burnt_out.connect(func() -> void:
 		_night_dim = 0.6)
+	flare.launch()
 	if index + 1 < FLARE_COUNT:
 		get_tree().create_timer(FLARE_CHAIN_DELAY).timeout.connect(_fire_flare.bind(index + 1))
+
+
+## Builds the flares ahead (hidden, waiting) so firing one costs nothing; the first is
+## shown once, lit, while loading (ChapterBase shader warm-up), so its shaders and those of
+## everything its light falls on are compiled before play, not when it bursts open.
+func _build_flares() -> void:
+	if env_root == null:
+		return
+	for i in FLARE_COUNT:
+		var flare := _new_flare(i)
+		env_root.add_child(flare)
+		_flares.append(flare)
+	_shader_warmup_nodes.append(_flares[0])
+
+
+func _new_flare(index: int) -> IlluminationFlare:
+	var flare := FLARE_SCRIPT.new() as IlluminationFlare
+	flare.name = "IlluminationFlare%d" % index
+	flare.autostart = false
+	# Moves and changes on its own: never merged into or batched with the static set.
+	flare.set_meta(&"no_surface_merge", true)
+	flare.set_meta(&"no_static_batch", true)
+	return flare
 
 
 ## Where a flare's chute opens: FLARE_AHEAD metres from Avîn, between the camera's view

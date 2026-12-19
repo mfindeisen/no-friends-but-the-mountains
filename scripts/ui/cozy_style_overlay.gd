@@ -50,6 +50,9 @@ var _world_cam: Camera3D = null
 var _art_view: SubViewport = null
 var _art_rect: ColorRect = null
 var _blit_mat: ShaderMaterial = null
+## While set, the world view renders from this camera instead of the current one
+## (ChapterBase's shader warm-up looks at the whole set from above while loading).
+var warm_up_camera: Camera3D = null
 ## Off: the style shader shades every window pixel (A/B comparisons, tools).
 var art_view_enabled: bool = true:
 	set(v):
@@ -108,7 +111,7 @@ func _process(delta: float) -> void:
 	if _world_view == null or not _world_view_active():
 		return
 	_auto_render_scale(delta)
-	var src: Camera3D = get_tree().root.get_camera_3d()
+	var src: Camera3D = warm_up_camera if is_instance_valid(warm_up_camera) else get_tree().root.get_camera_3d()
 	if src == null:
 		return
 	var cam := _world_cam

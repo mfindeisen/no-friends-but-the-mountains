@@ -11,7 +11,12 @@ extends Node
 ##  scale:   fixed world render scale instead of the automatic one
 ##  noart:   style shader on every window pixel instead of once per art pixel
 ##  off=a,b: switch cost factors off for the whole run: sunshadow, lights, particles,
-##           glow, outline, characters, smallshadows, fog, overlay, batching
+##           glow, outline, characters, smallshadows, fog, overlay, batching, shadow40
+##           (sun shadows to 40 m), casters2m (no shadows from set pieces under 2 m),
+##           physics30 (30 physics ticks per second)
+##  shot=/abs.png (desktop): with event, save the window image at the end
+##  event=flare|idle: instead of the stations, fire the illumination flares (prologue) or
+##           do nothing, and list every frame longer than HITCH_SEC in the next EVENT_SEC
 ##  ablate=a,b: instead of the stations, toggle each factor off and on in turn at the start
 ##           and print what it costs (frame and render CPU time), measured within this load
 
@@ -26,6 +31,8 @@ const MEASURE_SEC: float = 6.0
 const MAX_STATIONS: int = 4
 const ABLATE_SEC: float = 2.0
 const ABLATE_REPS: int = 3
+const EVENT_SEC: float = 14.0
+const HITCH_SEC: float = 0.04
 
 var _chapter: String = ""
 
@@ -48,7 +55,11 @@ static func requested() -> Dictionary:
 	return out
 
 
+var _shot: String = ""
+
+
 func start(params: Dictionary) -> void:
+	_shot = String(params.get("shot", ""))
 	_chapter = String(params.get("bench", "chapter1"))
 	if not CHAPTERS.has(_chapter):
 		_chapter = "chapter1"
@@ -66,7 +77,10 @@ func start(params: Dictionary) -> void:
 func _run(params: Dictionary) -> void:
 	var tree := get_tree()
 	await tree.process_frame
-	tree.change_scene_to_file(CHAPTERS[_chapter])
+	# The way the game loads a chapter (loading card, async build, shader warm-up).
+	await SceneFader.change_scene(CHAPTERS[_chapter], SceneFader.DEFAULT_COLOR, 0.05)
+	while SceneFader.is_busy():
+		await tree.process_frame
 	for _i in 6:
 		await tree.process_frame
 	var scene: Node = tree.current_scene
@@ -77,13 +91,13 @@ func _run(params: Dictionary) -> void:
 			ov.set("art_view_enabled", false)
 	for what in String(params.get("off", "")).split(",", false):
 		_switch(scene, what, false)
+	if OS.has_feature("web"):
+		# (Before the warm-up: a second WebGL context stalls a frame.) The adapter name below is masked by the browser; ask WebGL for the real one.
+		print("BENCH gpu=%s" % str(JavaScriptBridge.eval("(function(){var g=document.createElement('canvas').getContext('webgl2');var e=g&&g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()")))
 	await _wait(WARMUP_SEC)
 	print("BENCH %s renderer=%s adapter=%s window=%s batching=%s scale=%s art_view=%s off=%s" % [
 		_chapter, RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(),
 		tree.root.size, not params.has("nobatch"), params.get("scale", "auto"), not params.has("noart"), params.get("off", "-")])
-	if OS.has_feature("web"):
-		# The adapter name above is masked by the browser; ask WebGL for the real one.
-		print("BENCH gpu=%s" % str(JavaScriptBridge.eval("(function(){var g=document.createElement('canvas').getContext('webgl2');var e=g&&g.getExtension('WEBGL_debug_renderer_info');return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'unknown';})()")))
 	var stations: Array = [["start", null]]
 	for z in tree.get_nodes_in_group("interactable"):
 		if stations.size() >= MAX_STATIONS:
@@ -102,6 +116,12 @@ func _run(params: Dictionary) -> void:
 			vps.append(v.get_viewport_rid())
 	for v in vps:
 		RenderingServer.viewport_set_measure_render_time(v, true)
+	if params.has("event"):
+		await _event(scene, String(params["event"]))
+		print("BENCH DONE")
+		if not OS.has_feature("web"):
+			tree.quit()
+		return
 	if params.has("ablate"):
 		await _ablate(scene, String(params["ablate"]).split(",", false), vps)
 		print("BENCH DONE")
@@ -194,11 +214,44 @@ func _switch(scene: Node, what: String, on: bool) -> void:
 			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
 			if ov != null:
 				_set_kept(ov, &"visible", on, false)
+		"shadow40":
+			for n in nodes:
+				if n is DirectionalLight3D:
+					_set_kept(n, &"directional_shadow_max_distance", on, 40.0)
+		"casters2m":
+			# No shadows from set pieces under 2 m (ChapterBase drops those under 1 m);
+			# characters keep theirs. The static set is batched by shadow flag: rebuild it.
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb):
+				sb.call("unbatch_all")
+				sb.queue_free()
+			for n in nodes:
+				if not (n is GeometryInstance3D) or n is MultiMeshInstance3D or n.name == "BatchMesh":
+					continue
+				var gi := n as GeometryInstance3D
+				if _in_character(gi):
+					continue
+				var box: AABB = gi.global_transform * gi.get_aabb()
+				if box.size[box.get_longest_axis_index()] < 2.0 and (gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or gi.has_meta(&"_bench_cast_shadow")):
+					_set_kept(gi, &"cast_shadow", on, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			scene.set("_static_batcher", StaticBatcher.batch(scene, scene.get("_sway_nodes")))
+		"physics30":
+			if not has_meta(&"_bench_ticks"):
+				set_meta(&"_bench_ticks", Engine.physics_ticks_per_second)
+			Engine.physics_ticks_per_second = int(get_meta(&"_bench_ticks")) if on else 30
 		"batching":
 			for key in ["_static_batcher", "_character_batcher"]:
 				var b = scene.get(key)
 				if b != null and is_instance_valid(b):
 					b.call("set_batched", on)
+
+
+func _in_character(n: Node) -> bool:
+	while n != null:
+		if n.is_in_group("characters") or n is CharacterBody3D:
+			return true
+		n = n.get_parent()
+	return false
 
 
 ## Sets [param prop] to [param off_value], remembering the value it had; on=true restores it.
@@ -221,6 +274,47 @@ func _sample(sec: float, vps: Array[RID]) -> Vector2:
 			cpu += RenderingServer.viewport_get_measured_render_time_cpu(v)
 		n += 1
 	return Vector2(t / float(n) * 1000.0, cpu / float(n))
+
+
+## Triggers a scripted moment and lists the frames that took longer than HITCH_SEC.
+func _event(scene: Node, what: String) -> void:
+	match what:
+		"idle":
+			pass # nothing triggered: hitches the scene has by itself
+		"flare":
+			if scene.has_method("_fire_flare"):
+				scene.call("_fire_flare", 0)
+			else:
+				print("BENCH event flare needs the prologue (bench=prologue)")
+				return
+	var t: float = 0.0
+	var n: int = 0
+	var hitches: PackedStringArray = PackedStringArray()
+	var worst: float = 0.0
+	# What entered the tree just before each long frame (new lights, fires, players...).
+	var added: Array[String] = []
+	var on_added := func(node: Node) -> void:
+		added.append("%s(%s)" % [node.name, node.get_class()])
+	get_tree().node_added.connect(on_added)
+	var prev_added: Array[String] = []
+	while t < EVENT_SEC:
+		await get_tree().process_frame
+		var dt: float = get_process_delta_time()
+		t += dt
+		n += 1
+		worst = maxf(worst, dt)
+		if dt > HITCH_SEC:
+			hitches.append("%.2fs:%dms" % [t, roundi(dt * 1000.0)])
+			if dt > 0.09:
+				var names: Array[String] = prev_added + added
+				print("BENCH HITCH %.2fs %d ms  new nodes: %s" % [t, roundi(dt * 1000.0), ", ".join(names.slice(0, 10)) if not names.is_empty() else "-"])
+		prev_added = added.duplicate()
+		added.clear()
+	get_tree().node_added.disconnect(on_added)
+	if not OS.has_feature("web") and _shot != "":
+		get_viewport().get_texture().get_image().save_png(_shot)
+	print("BENCH EVENT %s %s frames %d  worst %d ms  hitches(>%d ms) %d: %s" % [
+		_chapter, what, n, roundi(worst * 1000.0), roundi(HITCH_SEC * 1000.0), hitches.size(), " ".join(hitches)])
 
 
 ## Each factor off for ABLATE_SEC between two baselines, ABLATE_REPS times, in one page
