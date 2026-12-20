@@ -14,7 +14,7 @@ extends SceneTree
 ## characters then draw their original parts), unbatched (StaticBatcher undone),
 ## unskinned (CharacterBatcher undone), art1x (world view at one sample per art pixel, the automatic
 ## render scale's fast step), ortho (one shadow cascade), noshadow, perpixel (style shader
-## on every window pixel, not once per art pixel), style0 / style0pp / style7 (PS1 Calm look,
+## on every window pixel, not once per art pixel), msaa (project MSAA on the supersampled view), style0 / style0pp / style7 (PS1 Calm look,
 ## the same per window pixel, Soft Miniature HD look).
 ## Compare the PNGs with any image diff; differences at the base2 level are noise.
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
@@ -97,6 +97,11 @@ func _set_variant(variant: String, on: bool, scene: Node) -> void:
 			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
 			if ov != null:
 				ov.set("supersample", 1 if on else 2)
+		"msaa":
+			# The project's MSAA (desktop 2x) on top of the 2 x 2 supersampled world view.
+			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")
+			if ov != null:
+				ov.set("msaa_with_supersampling", on)
 		"perpixel":
 			# Style shader on every window pixel instead of once per art pixel (art view).
 			var ov: Node = scene.get_node_or_null("CozyStyleOverlay")

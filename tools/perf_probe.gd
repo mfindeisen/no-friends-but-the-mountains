@@ -9,7 +9,7 @@ extends SceneTree
 ##   godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
 ##         --script res://tools/perf_probe.gd -- --web [--only=prologue] [--frames=60] \
 ##         [--ablate | --ablate-at=Station] [--ablate-base=Case] [--reps=3] [--size=1920x1080]
-##         [--no-batch] [--scale=1|2]
+##         [--no-batch] [--scale=1|2] [--cases=name,part]
 ## Frame times drift by up to ~30 % between runs (GPU clocks, heat): compare numbers from
 ## one run, which is what --ablate does (each case between two baselines).
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
@@ -41,6 +41,8 @@ var _ablate_base: String = ""
 ## --scale=1: measure the world view at one sample per art pixel (the automatic render
 ## scale's fast step, what weak GPUs run) instead of the sharp 2x.
 var _scale: int = 2
+## --cases=a,b: only the ablation cases whose name contains one of these (plus baseline).
+var _cases: PackedStringArray = PackedStringArray()
 ## --web: apply the project's .web overrides the desktop run ignores (no MSAA, web
 ## shadow filter), so the numbers match what the browser build renders.
 var _web: bool = false
@@ -61,6 +63,8 @@ func _initialize() -> void:
 			_ablate = true
 		elif arg == "--web":
 			_web = true
+		elif arg.begins_with("--cases="):
+			_cases = arg.substr(8).split(",", false)
 		elif arg.begins_with("--scale="):
 			_scale = clampi(int(arg.substr(8)), 1, 2)
 		elif arg.begins_with("--ablate-base="):
@@ -310,6 +314,8 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 			if wv != null:
 				if not (wv as Viewport).has_meta(&"_probe_lod"): (wv as Viewport).set_meta(&"_probe_lod", (wv as Viewport).mesh_lod_threshold)
 				(wv as Viewport).mesh_lod_threshold = (wv as Viewport).get_meta(&"_probe_lod") * (1.0 if on else 2.0)],
+		["world view MSAA as the project's (desktop 2x)", func(on):
+			if overlay != null: overlay.set("msaa_with_supersampling", not on)],
 		["no shadows on small meshes", func(on):
 			for g in geo:
 				if not is_instance_valid(g):
@@ -320,6 +326,14 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 	]
 	for l in suns + omni:
 		l.set_meta(&"_probe_sh", (l as Light3D).shadow_enabled)
+	if not _cases.is_empty():
+		cases = cases.filter(func(c: Array) -> bool:
+			if c[0] == "baseline" or (_ablate_base != "" and (c[0] as String).begins_with(_ablate_base)):
+				return true
+			for k in _cases:
+				if (c[0] as String).contains(k):
+					return true
+			return false)
 	if _ablate_base != "":
 		for c in cases:
 			if (c[0] as String).begins_with(_ablate_base):

@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="no friends but the mountains"
-config/version="0.5.7"
+config/version="0.5.8"
 run/main_scene="res://scenes/ui/LanguageSelect.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.0784314, 0.0784314, 0.0862745, 1)

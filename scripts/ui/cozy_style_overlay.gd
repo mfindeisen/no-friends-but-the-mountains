@@ -50,6 +50,11 @@ var _world_cam: Camera3D = null
 var _art_view: SubViewport = null
 var _art_rect: ColorRect = null
 var _blit_mat: ShaderMaterial = null
+## On: the project's MSAA also when supersampling (A/B comparisons in the tools).
+var msaa_with_supersampling: bool = false:
+	set(v):
+		msaa_with_supersampling = v
+		_resize_world_view()
 ## While set, the world view renders from this camera instead of the current one
 ## (ChapterBase's shader warm-up looks at the whole set from above while loading).
 var warm_up_camera: Camera3D = null
@@ -242,10 +247,20 @@ func _resize_world_view() -> void:
 	var rows: float = get_art_rows(GameState.pixel_style_mode)
 	var cols: float = maxf(roundf(rows * win.x / win.y), 1.0)
 	var want := Vector2i(int(cols) * supersample, int(rows) * supersample)
+	var supersampled: bool = supersample > 1
 	if want.y >= int(win.y):
 		want = Vector2i(win)
+		supersampled = false
 	if _world_view.size != want:
 		_world_view.size = want
+	# At 2 x 2 samples per art pixel the style shader averages them already (supersampling):
+	# MSAA on top (desktop: 2x) smooths nothing visible and nearly doubled the frame time
+	# on an Intel HD 520. Without supersampling (1x, HD looks) the project's MSAA applies.
+	var msaa: Viewport.MSAA = get_tree().root.msaa_3d
+	if supersampled and not msaa_with_supersampling:
+		msaa = Viewport.MSAA_DISABLED
+	if _world_view.msaa_3d != msaa:
+		_world_view.msaa_3d = msaa
 	# The same LOD error in art pixels as the window allows in screen pixels.
 	_world_view.mesh_lod_threshold = get_tree().root.mesh_lod_threshold * float(supersample)
 	_update_art_view()
