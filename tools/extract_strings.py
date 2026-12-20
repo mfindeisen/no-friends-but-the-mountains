@@ -23,18 +23,18 @@ LOCALES = ["de", "ckb", "ku"]
 # Single-word UI strings that the "has a space" heuristic misses.
 EXTRA = [
     "Gentle", "Fast", "Normal", "Fullscreen", "Windowed", "Prologue", "Language",
-    "Afterwards", "Keepsakes", "Carried", "Loading", "Smooth",
+    "Afterwards", "Keepsakes", "Carried", "Loading", "Smooth", "Auto", "Sharp",
 ]
 
 # Scene placeholders that code always overwrites before they are shown.
 IGNORE = {
     "I  Carried  0", "Visual Style:  Cozy Pixel", "Display:  Windowed",
     "Dialogue Speed:  Normal", "World:  Smooth", "E   Examine",
-    "Language  ‹ English ›", "Kurdî (Kurmancî)",
+    "Language  ‹ English ›", "Kurdî (Kurmancî)", "Graphics:  Auto",
 }
 
 # Literal fragments that are code, not text.
-CODE_HINTS = ("res://", "user://", "#", "%0", "::", "_zone", "Zone", "window.")
+CODE_HINTS = ("res://", "user://", "#", "%0", "::", "_zone", "Zone", "window.", "shader_type", "%.2f", "[F4]")
 GD_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 
 

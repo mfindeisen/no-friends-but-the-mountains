@@ -81,6 +81,10 @@ var _frame_times: PackedFloat32Array = PackedFloat32Array()
 var _frames_since_eval: int = 0
 var _scale_changed_at: float = 0.0
 var _retry_wait: float = AUTO_RETRY_SEC
+## The automatic scale carries over to the next chapter (0: not decided yet), so a slow
+## machine does not start every chapter sharp and stutter until it drops again.
+static var _auto_scale: int = 0
+static var _auto_retry_wait: float = AUTO_RETRY_SEC
 
 
 func _ready() -> void:
@@ -88,6 +92,13 @@ func _ready() -> void:
 	_mat = _rect.material as ShaderMaterial
 	GameState.pixel_style_changed.connect(_apply_mode)
 	_build_world_view()
+	# Where to start in automatic mode: as decided earlier this session, else fast in the
+	# browser (most machines that open a link run it there, and 2x is tried after
+	# AUTO_RETRY_SEC if frames are fast) and sharp on the desktop.
+	if not Engine.has_meta(&"fixed_render_scale") and GameState.get_fixed_render_scale() == 0:
+		supersample = _auto_scale if _auto_scale > 0 else (1 if OS.has_feature("web") else SUPERSAMPLE)
+		_retry_wait = _auto_retry_wait
+		_scale_changed_at = Time.get_ticks_msec() / 1000.0
 	_apply_mode(GameState.pixel_style_mode)
 	visibility_changed.connect(_update_world_view_active)
 	get_tree().root.size_changed.connect(_resize_world_view)
@@ -269,8 +280,9 @@ func _resize_world_view() -> void:
 ## See the class notes. Evaluated twice a second on the median of recent frames, so a
 ## single hitch (shader compile, autosave) never flips the scale.
 func _auto_render_scale(delta: float) -> void:
-	if Engine.has_meta(&"fixed_render_scale"):
-		var fixed: int = int(Engine.get_meta(&"fixed_render_scale"))
+	# Tools fix the scale with Engine meta "fixed_render_scale"; players in Settings.
+	var fixed: int = int(Engine.get_meta(&"fixed_render_scale")) if Engine.has_meta(&"fixed_render_scale") else GameState.get_fixed_render_scale()
+	if fixed > 0:
 		if supersample != fixed:
 			supersample = fixed
 		return
@@ -298,6 +310,8 @@ func _auto_render_scale(delta: float) -> void:
 
 func _set_auto_scale(v: int, now: float) -> void:
 	supersample = v
+	_auto_scale = v
+	_auto_retry_wait = _retry_wait
 	_scale_changed_at = now
 	_frame_times.clear()
 	_frames_since_eval = 0

@@ -241,6 +241,9 @@ const VOXEL_WORLD_SIZES: Array[float] = [0.0, 0.1, 0.2]
 var voxel_world_mode: int = 0
 var _fullscreen_user_set: bool = false
 var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
+## World render quality: 0 = Auto (CozyStyleOverlay picks by frame rate), 1 = Sharp
+## (2 x 2 samples per art pixel), 2 = Fast (one sample per art pixel).
+var render_quality_mode: int = 0
 ## Furthest chapter reached (0 Prologue, 1 Chapter I, 2 Chapter II): the main menu only
 ## offers the chapters up to it. Kept in settings.cfg, so it survives a new game.
 var unlocked_chapter: int = 0
@@ -358,6 +361,7 @@ func load_settings() -> void:
 	else:
 		fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", true)) if _fullscreen_user_set else true
 	text_speed_mode = clampi(int(cfg.get_value("gameplay", "text_speed_mode", 1)), 0, 2)
+	render_quality_mode = clampi(int(cfg.get_value("video", "render_quality", 0)), 0, 2)
 	unlocked_chapter = clampi(int(cfg.get_value("progress", "unlocked_chapter", 0)), 0, 3)
 	if not web_build:
 		_apply_window_mode()
@@ -375,6 +379,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "fullscreen", fullscreen_enabled)
 	cfg.set_value("video", "fullscreen_user_set", _fullscreen_user_set)
 	cfg.set_value("gameplay", "text_speed_mode", text_speed_mode)
+	cfg.set_value("video", "render_quality", render_quality_mode)
 	cfg.set_value("general", "language", Localization.current_language)
 	cfg.set_value("progress", "unlocked_chapter", unlocked_chapter)
 	cfg.save(SETTINGS_PATH)
@@ -485,6 +490,26 @@ func get_text_speed_name() -> String:
 			return "Fast"
 		_:
 			return "Normal"
+
+
+func cycle_render_quality() -> void:
+	render_quality_mode = (render_quality_mode + 1) % 3
+	save_settings()
+
+
+func get_render_quality_name() -> String:
+	match render_quality_mode:
+		1:
+			return "Sharp"
+		2:
+			return "Fast"
+		_:
+			return "Auto"
+
+
+## Samples per art pixel the player fixed in Settings (2 or 1), or 0 for automatic.
+func get_fixed_render_scale() -> int:
+	return [0, 2, 1][render_quality_mode]
 
 
 func cycle_pixel_style() -> void:

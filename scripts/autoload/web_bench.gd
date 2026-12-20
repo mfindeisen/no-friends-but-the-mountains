@@ -151,7 +151,8 @@ func _run(params: Dictionary) -> void:
 			t += dt
 		all.append_array(times)
 		draws_sum += draws / float(times.size())
-		print("BENCH %-24s %s  draws %d" % [st[0], _stats(times), roundi(draws / float(times.size()))])
+		var ovs: Node = scene.get_node_or_null("CozyStyleOverlay")
+		print("BENCH %-24s %s  draws %d  scale %s" % [st[0], _stats(times), roundi(draws / float(times.size())), str(ovs.get("supersample")) if ovs != null else "-"])
 	print("BENCH RESULT %s %s  draws %d" % [_chapter, _stats(all), roundi(draws_sum / float(stations.size()))])
 	var n: float = maxf(float(split_n), 1.0)
 	print("BENCH SPLIT %s physics %.2f ms  render-cpu %.2f ms  gpu %.2f ms" % [

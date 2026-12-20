@@ -528,6 +528,15 @@ func _test_render_batching() -> void:
 		ov.art_view_enabled = false
 		_assert(ov._rect.material == ov._mat and ov._art_view.render_target_update_mode == SubViewport.UPDATE_DISABLED, "Art view: off shades every window pixel")
 		ov.art_view_enabled = true
+		# The Graphics setting fixes the world render scale; Auto leaves it to the overlay.
+		var old_quality: int = GameState.render_quality_mode
+		GameState.render_quality_mode = 2
+		ov._auto_render_scale(0.016)
+		_assert(ov.supersample == 1, "Graphics Fast: one sample per art pixel")
+		GameState.render_quality_mode = 1
+		ov._auto_render_scale(0.016)
+		_assert(ov.supersample == 2, "Graphics Sharp: 2 x 2 samples per art pixel")
+		GameState.render_quality_mode = old_quality
 		get_tree().root.size = old_size
 		await get_tree().process_frame
 		if old_size.x < grid.x or old_size.y < grid.y:

@@ -190,6 +190,11 @@ layout_mode = 2
 text = "Visual Style:  Cozy Pixel"
 alignment = 0
 
+[node name="BtnQuality" type="Button" parent="Center/Panel/VBox/Columns/SettingsCol"]
+layout_mode = 2
+text = "Graphics:  Auto"
+alignment = 0
+
 [node name="BtnVoxel" type="Button" parent="Center/Panel/VBox/Columns/SettingsCol"]
 layout_mode = 2
 text = "World:  Smooth"
