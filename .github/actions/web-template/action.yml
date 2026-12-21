@@ -1,0 +1,51 @@
+name: Game web template
+description: >-
+  Builds this game's smaller web export template (tools/web_template) from Godot's
+  source, cached per Godot version, Emscripten version and profile, and points the
+  "Web" export preset at it. If the build fails, the export keeps the official template.
+inputs:
+  godot-version:
+    description: Godot tag, e.g. 4.7.2-stable
+    required: true
+  em-version:
+    description: Emscripten version Godot's own CI uses for this tag (web_builds.yml)
+    required: false
+    default: "4.0.11"
+runs:
+  using: composite
+  steps:
+    - name: Restore game web template
+      id: cache
+      uses: actions/cache@v5
+      with:
+        path: ~/nfbtm-web-template
+        key: nfbtm-web-template-${{ inputs.godot-version }}-em${{ inputs.em-version }}-${{ hashFiles('tools/web_template/**') }}
+
+    - name: Set up Emscripten
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: emscripten-core/setup-emsdk@v16
+      with:
+        version: ${{ inputs.em-version }}
+        no-cache: true
+
+    - name: Build game web template
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GODOT_TAG: ${{ inputs.godot-version }}
+      run: |
+        set -euo pipefail
+        pipx install scons
+        git clone -q --depth 1 --branch "$GODOT_TAG" https://github.com/godotengine/godot.git ~/godot-src
+        tools/web_template/build.sh ~/godot-src ~/nfbtm-web-template/web_release.zip \
+          || { echo "::warning::Game web template failed to build; exporting with the official one"; rm -rf ~/nfbtm-web-template; }
+        rm -rf ~/godot-src
+
+    - name: Use game web template
+      shell: bash
+      run: |
+        if [ -f ~/nfbtm-web-template/web_release.zip ]; then
+          python3 tools/web_template/use_template.py "$HOME/nfbtm-web-template/web_release.zip"
+        else
+          echo "::warning::No game web template; exporting with the official one"
+        fi

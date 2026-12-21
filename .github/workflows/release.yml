@@ -510,7 +510,7 @@ jobs:
     name: Build Web (HTML5 / WebGL 2)
     needs: prepare-and-test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -544,6 +544,11 @@ jobs:
           unzip -q -o ~/godot-linux/templates.tpz -d ~/godot-linux/templates_tmp
           mv ~/godot-linux/templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${TEMPLATE_DIR_NAME}/"
           rm -rf ~/godot-linux/templates.tpz ~/godot-linux/templates_tmp
+
+      - name: Game web template (smaller engine build)
+        uses: ./.github/actions/web-template
+        with:
+          godot-version: ${{ env.GODOT_VERSION }}
 
       - name: Import & export Web (HTML5)
         env:
