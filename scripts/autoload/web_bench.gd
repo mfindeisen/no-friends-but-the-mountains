@@ -16,7 +16,8 @@ extends Node
 ##           physics30 (30 physics ticks per second), nocasters (empty sun shadow map),
 ##           proxies (ShadowProxies off: every piece casts its own shadow), charlod
 ##           (figures with full detail, not CharacterBatcher.base_lod_error), batchlod
-##           (StaticBatcher cells at full detail at any distance)
+##           (StaticBatcher cells at full detail at any distance), twins (GPU particles
+##           as authored, no ParticleTwins)
 ##  shot=/abs.png (desktop): with event, save the window image at the end
 ##  event=flare|idle: instead of the stations, fire the illumination flares (prologue) or
 ##           do nothing, and list every frame longer than HITCH_SEC in the next EVENT_SEC
@@ -262,6 +263,11 @@ func _switch(scene: Node, what: String, on: bool) -> void:
 			var sb = scene.get("_static_batcher")
 			if sb != null and is_instance_valid(sb):
 				sb.call("set_full_detail", not on)
+		"twins":
+			# Off = the GPU particle systems as authored (no CPU twins).
+			var tw = scene.get("_particle_twins")
+			if tw != null and is_instance_valid(tw):
+				tw.call("set_twinned", on)
 		"proxies":
 			var sp = scene.get("_shadow_proxies")
 			if sp != null and is_instance_valid(sp):

@@ -68,7 +68,7 @@ func _ready() -> void:
 func trigger_collapse_flare(boost: float = 1.75) -> void:
 	_flare = maxf(_flare, boost)
 	if _burst != null:
-		_burst.restart()
+		ParticleTwins.restart(_burst)
 
 
 ## Pulsing fire-lit interior pane tucked inside a recessed window opening.
@@ -368,5 +368,5 @@ func _process(delta: float) -> void:
 	_burst_timer -= delta
 	if _burst_timer <= 0.0:
 		_burst_timer = randf_range(3.5, 9.0)
-		_burst.restart()
+		ParticleTwins.restart(_burst)
 		_flare = 1.0

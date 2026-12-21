@@ -143,7 +143,7 @@ func warm_up(on: bool) -> void:
 		_light.light_energy = 0.0
 		_ember.visible = false
 		for p in [_smoke, _sparks, _burst]:
-			(p as GPUParticles3D).restart() # drops the warm-up particles
+			ParticleTwins.restart(p as GPUParticles3D) # drops the warm-up particles
 			(p as GPUParticles3D).emitting = false
 		if _warm_from != null:
 			global_position = _warm_from

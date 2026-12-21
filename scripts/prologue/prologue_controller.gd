@@ -503,7 +503,7 @@ func _collapse_tower_roof(animate: bool) -> void:
 	await tw.finished
 
 	# Phase 3: impact dust cloud, spark shower, window flame surge & camera jolt
-	dust.restart()
+	ParticleTwins.restart(dust)
 	AudioManager.play_foley("wood")
 	AudioManager.play_foley("fire")
 	camera_rig.shake(0.15, 0.48)

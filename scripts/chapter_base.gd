@@ -71,11 +71,15 @@ var _shadow_proxies: ShadowProxies = null
 ## Draws each character as one skinned mesh (see CharacterBatcher); null in the voxel
 ## test look or when it is off.
 var _character_batcher: CharacterBatcher = null
+## Browser build: CPU twins for the small GPU particle systems.
+var _particle_twins: ParticleTwins = null
 
 
 func _exit_tree() -> void:
 	if get_tree().node_added.is_connected(_tune_light):
 		get_tree().node_added.disconnect(_tune_light)
+	if get_tree().node_added.is_connected(_on_particles_added):
+		get_tree().node_added.disconnect(_on_particles_added)
 	WorldStyle.clear_cache()
 	SurfaceMerger.clear_cache()
 	VoxelWorld.clear_cache()
@@ -100,6 +104,7 @@ func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
 		on_complete.call(false)
 		_tune_shadows()
 		_batch_static_set()
+		_twin_particles()
 		_bake_nav_grid()
 		return
 	set_process(false)
@@ -121,6 +126,7 @@ func _run_chapter_setup_async(steps: Array[Callable], on_complete: Callable) -> 
 	on_complete.call(true)
 	_tune_shadows()
 	_batch_static_set()
+	_twin_particles()
 	await _warm_up_hidden_nodes()
 	if not is_inside_tree():
 		return
@@ -182,6 +188,21 @@ func _batch_static_set() -> void:
 		return
 	_static_batcher = StaticBatcher.batch(self, _sway_nodes)
 	_shadow_proxies = ShadowProxies.build(self, _sway_nodes, _static_batcher)
+
+
+## Browser build: small particle systems drawn by CPU twins (before the warm-up, so the
+## twins' shaders compile there too); systems made later get one once configured.
+func _twin_particles() -> void:
+	if is_instance_valid(_particle_twins):
+		return
+	_particle_twins = ParticleTwins.build(self)
+	if _particle_twins != null and not get_tree().node_added.is_connected(_on_particles_added):
+		get_tree().node_added.connect(_on_particles_added)
+
+
+func _on_particles_added(node: Node) -> void:
+	if node is GPUParticles3D and is_instance_valid(_particle_twins) and is_ancestor_of(node):
+		_particle_twins.adopt.call_deferred(node)
 
 
 ## Live switch of the voxel test look (Settings "World" or [V]).
@@ -254,7 +275,7 @@ func _warm_up_hidden_nodes() -> void:
 			n.call("warm_up", false)
 	for p in started:
 		if is_instance_valid(p):
-			p.restart()  # clears the warm-up particles
+			ParticleTwins.restart(p)  # clears the warm-up particles
 			p.emitting = false
 
 

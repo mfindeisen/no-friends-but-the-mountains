@@ -504,6 +504,29 @@ func _test_render_batching() -> void:
 		var dropped: bool = await _wait_until(func() -> bool: return cb.rig_count() < before, 3.0)
 		_assert(dropped and not rig.alive, "Batching: hiding a part gives the character its parts back")
 
+	# Particle twins (browser build; built by hand here, the tests run on the desktop renderer).
+	var gpus: Array = c1.find_children("*", "GPUParticles3D", true, false).filter(func(n: Node) -> bool: return (n as GPUParticles3D).is_visible_in_tree() and not (n as GPUParticles3D).one_shot)
+	_assert(not gpus.is_empty(), "Particle twins: chapter has GPU particles")
+	if not gpus.is_empty():
+		var tw := ParticleTwins.new()
+		c1.add_child(tw)
+		var gp: GPUParticles3D = gpus[0]
+		var was: bool = gp.emitting
+		tw.adopt(gp)
+		var twin = gp.get_meta(&"_particle_twin") if gp.has_meta(&"_particle_twin") else null
+		_assert(twin is CPUParticles3D and tw.count() == 1 and twin.amount == gp.amount, "Particle twins: a GPU system gets a CPU twin")
+		if twin is CPUParticles3D:
+			gp.emitting = not was
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_assert(twin.emitting == gp.emitting, "Particle twins: twin follows emitting")
+			gp.emitting = was
+		tw.set_twinned(false)
+		tw.queue_free()
+		if twin is CPUParticles3D:
+			(twin as Node).queue_free()
+		gp.remove_meta(&"_particle_twin")
+
 	# Shadow proxies: a static caster's surfaces drawn into the shadow map as one mesh.
 	var sp: ShadowProxies = c1._shadow_proxies
 	_assert(sp != null and sp.stats().x > 0, "Shadow proxies: static casters get one-draw shadow twins")
