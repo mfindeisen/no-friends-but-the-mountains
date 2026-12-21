@@ -256,6 +256,12 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 		["static set not batched (StaticBatcher off)", func(on):
 			var sb = scene.get("_static_batcher")
 			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)],
+		["static batches at full detail (no LODs)", func(on):
+			var sb = scene.get("_static_batcher")
+			if sb != null and is_instance_valid(sb): sb.call("set_full_detail", not on)],
+		["characters with full detail (no base LOD)", func(on):
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb): cb.call("set_full_detail", not on)],
 		["shadow proxies off (every piece casts its own)", func(on):
 			var sp = scene.get("_shadow_proxies")
 			if sp != null and is_instance_valid(sp): sp.call("set_batched", on)],

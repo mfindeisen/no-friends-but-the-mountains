@@ -23,6 +23,13 @@ class_name CharacterBatcher
 ## Off: batch_tree() does nothing (A/B comparisons; set before the chapter builds).
 static var enabled: bool = true
 
+## Geometric error (m) of the detail the batched figures keep: the parts' finest LOD
+## steps go below it (an art pixel is ~3.3 cm at the closest dialogue zoom in the default
+## look, 1.25 cm in the finest HD look), and only the vertices still used are kept. The
+## web renderer skins every vertex of every figure each frame, whatever LOD is drawn.
+## 0 keeps the full detail.
+static var base_lod_error: float = 0.012
+
 ## Parts compared against how they were batched per frame (round robin).
 const WATCH_PER_FRAME: int = 8
 
@@ -98,6 +105,16 @@ func set_batched(on: bool) -> void:
 		for p in r.parts:
 			if is_instance_valid(p) and (p as Node3D).is_inside_tree():
 				RenderingServer.instance_set_visible((p as MeshInstance3D).get_instance(), (p as Node3D).is_visible_in_tree() and not on)
+
+
+## A/B: the skinned meshes with the parts' full detail (on) or from base_lod_error (off).
+func set_full_detail(on: bool) -> void:
+	for r in _rigs:
+		if not r.alive:
+			continue
+		for mi in r.nodes:
+			if (mi as Object).has_meta(&"_lod_meshes"):
+				(mi as MeshInstance3D).mesh = (mi as Object).get_meta(&"_lod_meshes")[1 if on else 0]
 
 
 ## Every character draws its parts again; the skinned meshes are dropped.
@@ -294,6 +311,8 @@ func _batch_rig(root: Node3D) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "BatchMesh"
 		mi.mesh = mesh
+		if (cached.full as Dictionary).has(fkey):
+			mi.set_meta(&"_lod_meshes", [mesh, cached.full[fkey]])
 		mi.skin = skin
 		mi.skeleton = NodePath("..")
 		# No custom AABB: Godot bounds skinned meshes by their bones' poses, and a
@@ -344,6 +363,7 @@ func _default_locals(root: Node3D) -> Dictionary:
 ## regenerated if the parts had them) and the skin, for _geometry_cache.
 func _build_geometry(flag_groups: Dictionary, had_lods: bool, skin: Skin) -> Dictionary:
 	var meshes: Dictionary = {}
+	var full: Dictionary = {}
 	for fkey in flag_groups:
 		var im := ImporterMesh.new()
 		for gkey in flag_groups[fkey]:
@@ -351,8 +371,60 @@ func _build_geometry(flag_groups: Dictionary, had_lods: bool, skin: Skin) -> Dic
 			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, _skinned_arrays(entries, String(gkey).begins_with("pal|")), [], {}, null)
 		if had_lods:
 			im.generate_lods(SurfaceMerger.LOD_NORMAL_MERGE_ANGLE, SurfaceMerger.LOD_NORMAL_SPLIT_ANGLE, [])
+			if base_lod_error > 0.0:
+				full[fkey] = im.get_mesh()
+				im = _coarser_base(im, base_lod_error)
+				im.generate_lods(SurfaceMerger.LOD_NORMAL_MERGE_ANGLE, SurfaceMerger.LOD_NORMAL_SPLIT_ANGLE, [])
 		meshes[fkey] = im.get_mesh()
-	return {"meshes": meshes, "skin": skin}
+	return {"meshes": meshes, "full": full, "skin": skin}
+
+
+## The same surfaces drawn from their coarsest LOD under [param error] (m), with only
+## the vertices that LOD still uses (every per-vertex array remapped alike).
+static func _coarser_base(im: ImporterMesh, error: float) -> ImporterMesh:
+	var out := ImporterMesh.new()
+	for s in im.get_surface_count():
+		var arrays: Array = im.get_surface_arrays(s)
+		var pick: int = -1
+		for l in im.get_surface_lod_count(s):
+			if im.get_surface_lod_size(s, l) <= error:
+				pick = l
+		if pick >= 0:
+			arrays = _compact(arrays, im.get_surface_lod_indices(s, pick))
+		out.add_surface(im.get_surface_primitive_type(s), arrays, [], {}, im.get_surface_material(s), im.get_surface_name(s))
+	return out
+
+
+static func _compact(arrays: Array, indices: PackedInt32Array) -> Array:
+	var count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var remap := PackedInt32Array()
+	remap.resize(count)
+	remap.fill(-1)
+	var order := PackedInt32Array()
+	var new_idx := PackedInt32Array()
+	new_idx.resize(indices.size())
+	for k in indices.size():
+		var old: int = indices[k]
+		if remap[old] < 0:
+			remap[old] = order.size()
+			order.append(old)
+		new_idx[k] = remap[old]
+	var out: Array = []
+	out.resize(Mesh.ARRAY_MAX)
+	for a in Mesh.ARRAY_MAX:
+		var src = arrays[a]
+		if a == Mesh.ARRAY_INDEX or src == null or not (typeof(src) >= TYPE_PACKED_BYTE_ARRAY and typeof(src) <= TYPE_PACKED_VECTOR4_ARRAY):
+			continue
+		var stride: int = src.size() / count
+		var dst = src.duplicate()
+		dst.resize(order.size() * stride)
+		for i in order.size():
+			var o: int = order[i] * stride
+			for j in stride:
+				dst[i * stride + j] = src[o + j]
+		out[a] = dst
+	out[Mesh.ARRAY_INDEX] = new_idx
+	return out
 
 
 func _group_material(gkey: String, entries: Array) -> Material:

@@ -113,6 +113,13 @@ func set_batched(on: bool) -> void:
 				RenderingServer.instance_set_visible(gi.get_instance(), gi.is_visible_in_tree() and not on)
 
 
+## A/B: the cell batches at full detail at any distance (on) or with their LODs (off).
+func set_full_detail(on: bool) -> void:
+	for b in _batches:
+		if b.alive and b.node is MeshInstance3D:
+			(b.node as GeometryInstance3D).lod_bias = 1000.0 if on else 1.0
+
+
 ## Gives every source back its own draw and drops all batches.
 func unbatch_all() -> void:
 	for i in _batches.size():
@@ -473,11 +480,20 @@ func _add_merged(list: Array) -> void:
 			var tmp := ArrayMesh.new()
 			tmp.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _world_arrays(m.mesh, s, xf))
 			(tools[key] as SurfaceTool).append_from(tmp, 0, Transform3D.IDENTITY)
-	var out := ArrayMesh.new()
+	# The pieces' LODs (SurfaceMerger regenerates them) are regenerated for the cell too,
+	# else a far cell would draw every house and wall at full detail.
+	var had_lods: bool = false
+	for mi in list:
+		var rid: RID = (mi as MeshInstance3D).mesh.get_rid()
+		if not (RenderingServer.mesh_get_surface(rid, 0).get("lods", []) as Array).is_empty():
+			had_lods = true
+			break
+	var im := ImporterMesh.new()
 	for key in tools:
-		var arrays: Array = (tools[key] as SurfaceTool).commit_to_arrays()
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.surface_set_material(out.get_surface_count() - 1, mats[key])
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, (tools[key] as SurfaceTool).commit_to_arrays(), [], {}, mats[key])
+	if had_lods:
+		im.generate_lods(SurfaceMerger.LOD_NORMAL_MERGE_ANGLE, SurfaceMerger.LOD_NORMAL_SPLIT_ANGLE, [])
+	var out: ArrayMesh = im.get_mesh()
 	var node := MeshInstance3D.new()
 	node.name = "Batch_cell"
 	node.mesh = out

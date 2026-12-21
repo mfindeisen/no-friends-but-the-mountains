@@ -490,6 +490,15 @@ func _test_render_batching() -> void:
 			if not skel.get_bone_pose(b).is_equal_approx((rig.bones[b] as Node3D).transform):
 				follows = false
 		_assert(follows, "Batching: bones follow the rig's pivots")
+		var lod_mi: MeshInstance3D = rig.nodes.filter(func(m: MeshInstance3D) -> bool: return m.has_meta(&"_lod_meshes"))[0] if rig.nodes.any(func(m: MeshInstance3D) -> bool: return m.has_meta(&"_lod_meshes")) else null
+		_assert(lod_mi != null, "Batching: figures keep a base LOD (fewer vertices to skin)")
+		if lod_mi != null:
+			var pair: Array = lod_mi.get_meta(&"_lod_meshes")
+			var counts: Array[int] = [0, 0]
+			for k in 2:
+				for si in (pair[k] as Mesh).get_surface_count():
+					counts[k] += (pair[k] as Mesh).surface_get_array_len(si)
+			_assert(counts[0] < counts[1], "Batching: base LOD has fewer vertices than the full detail")
 		var before: int = cb.rig_count()
 		(rig.parts[0] as Node3D).visible = false
 		var dropped: bool = await _wait_until(func() -> bool: return cb.rig_count() < before, 3.0)

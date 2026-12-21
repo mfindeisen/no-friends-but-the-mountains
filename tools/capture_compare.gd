@@ -11,7 +11,7 @@ extends SceneTree
 ## animating while paused), legacy (3D at window size, before CozyStyleOverlay's world
 ## view), pcf_low / pcf_hard (sun shadow filter), atlas1k / atlas2k / atlas4k (sun
 ## shadow atlas), unmerged (SurfaceMerger, StaticBatcher and CharacterBatcher undone;
-## characters then draw their original parts), unbatched (StaticBatcher undone), noproxy (ShadowProxies undone),
+## characters then draw their original parts), unbatched (StaticBatcher undone), noproxy (ShadowProxies undone), charfull (figures without CharacterBatcher's base LOD),
 ## unskinned (CharacterBatcher undone), art1x (world view at one sample per art pixel, the automatic
 ## render scale's fast step), ortho (one shadow cascade), noshadow, perpixel (style shader
 ## on every window pixel, not once per art pixel), msaa (project MSAA on the supersampled view), style0 / style0pp / style7 (PS1 Calm look,
@@ -88,6 +88,10 @@ func _set_variant(variant: String, on: bool, scene: Node) -> void:
 			var sb = scene.get("_static_batcher")
 			if sb != null and is_instance_valid(sb):
 				sb.call("set_batched", not on)
+		"charfull":
+			var cb = scene.get("_character_batcher")
+			if cb != null and is_instance_valid(cb):
+				cb.call("set_full_detail", on)
 		"noproxy":
 			var sp = scene.get("_shadow_proxies")
 			if sp != null and is_instance_valid(sp):
