@@ -603,29 +603,37 @@ const engine = new Engine(GODOT_CONFIG);
 
 	if (missing.length !== 0) {
 		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
+			// Threads need cross-origin isolation; on hosts that cannot send the headers
+			// (GitHub Pages) the service worker adds them. Reload only once it is active,
+			// else the reloaded page is still uncontrolled and nothing starts. One extra
+			// reload at most (a registered worker that does not control this page yet).
+			const RELOAD_KEY = 'godot-coi-reload';
+			const tries = Number(sessionStorage.getItem(RELOAD_KEY) || '0');
+			const activeWorker = () => Promise.race([
+				navigator.serviceWorker.ready,
+				new Promise((resolve) => { setTimeout(() => resolve(), 8000); }),
+			]);
+			const reloadOnce = () => {
+				if (tries >= 2) {
+					return Promise.reject(new Error('Cross-origin isolation still missing after reloading.'));
+				}
+				sessionStorage.setItem(RELOAD_KEY, String(tries + 1));
 				window.location.reload();
+				return Promise.resolve();
+			};
+			Promise.race([
+				navigator.serviceWorker.getRegistration(),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => { setTimeout(() => resolve(undefined), 2000); }),
+			]).then((registration) => {
+				if (registration == null) {
+					return engine.installServiceWorker().then(activeWorker).then(reloadOnce);
+				}
+				return activeWorker().then(reloadOnce);
 			}).catch((err) => {
 				console.error('Error while registering service worker:', err);
+				const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+				displayFailureNotice(missingMsg + missing.join('\n'));
 			});
 		} else {
 			// Display the message as usual
@@ -633,6 +641,7 @@ const engine = new Engine(GODOT_CONFIG);
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
 	} else {
+		sessionStorage.removeItem('godot-coi-reload');
 		setStatusMode('progress');
 		engine.startGame({
 			'onProgress': function (current, total) {
