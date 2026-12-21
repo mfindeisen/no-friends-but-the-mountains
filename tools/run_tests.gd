@@ -495,6 +495,23 @@ func _test_render_batching() -> void:
 		var dropped: bool = await _wait_until(func() -> bool: return cb.rig_count() < before, 3.0)
 		_assert(dropped and not rig.alive, "Batching: hiding a part gives the character its parts back")
 
+	# Shadow proxies: a static caster's surfaces drawn into the shadow map as one mesh.
+	var sp: ShadowProxies = c1._shadow_proxies
+	_assert(sp != null and sp.stats().x > 0, "Shadow proxies: static casters get one-draw shadow twins")
+	if sp != null and sp.stats().x > 0:
+		var cell: Dictionary = sp._cells.filter(func(c: Dictionary) -> bool: return c.alive)[0]
+		var proxy: MeshInstance3D = cell.node
+		_assert(proxy.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "Shadow proxies: proxy only casts")
+		var piece: GeometryInstance3D = cell.pieces[0][0]
+		var original: int = cell.pieces[0][2]
+		_assert(piece.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Shadow proxies: piece leaves its shadow to the proxy")
+		var n_cells: int = sp.stats().x
+		var old_pos: Vector3 = piece.global_position
+		piece.global_position += Vector3(0.0, 0.5, 0.0)
+		var gone: bool = await _wait_until(func() -> bool: return sp.stats().x < n_cells, 3.0)
+		_assert(gone and not cell.alive and piece.cast_shadow == original, "Shadow proxies: moving a piece gives it its own shadow back")
+		piece.global_position = old_pos
+
 	var sb: StaticBatcher = c1._static_batcher
 	_assert(sb != null and sb.stats().x > 0, "Batching: static set batched")
 	if sb != null and sb.stats().x > 0:

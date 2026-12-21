@@ -9,7 +9,7 @@ extends SceneTree
 ##   godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 \
 ##         --script res://tools/perf_probe.gd -- --web [--only=prologue] [--frames=60] \
 ##         [--ablate | --ablate-at=Station] [--ablate-base=Case] [--reps=3] [--size=1920x1080]
-##         [--no-batch] [--scale=1|2] [--cases=name,part]
+##         [--no-batch] [--scale=1|2] [--cases=name,part] [--proxy-cell=m]
 ## Frame times drift by up to ~30 % between runs (GPU clocks, heat): compare numbers from
 ## one run, which is what --ablate does (each case between two baselines).
 ## Do not reference project class_name symbols here (see capture_screenshots.gd).
@@ -71,8 +71,10 @@ func _initialize() -> void:
 			_ablate_base = arg.substr(14)
 		elif arg == "--no-batch":
 			# The chapters as authored: no SurfaceMerger, StaticBatcher, CharacterBatcher.
-			for path in ["res://scripts/environment/surface_merger.gd", "res://scripts/environment/static_batcher.gd", "res://scripts/environment/character_batcher.gd"]:
+			for path in ["res://scripts/environment/surface_merger.gd", "res://scripts/environment/static_batcher.gd", "res://scripts/environment/character_batcher.gd", "res://scripts/environment/shadow_proxies.gd"]:
 				load(path).set("enabled", false)
+		elif arg.begins_with("--proxy-cell="):
+			load("res://scripts/environment/shadow_proxies.gd").set("cell_size", float(arg.substr(13)))
 		elif arg.begins_with("--reps="):
 			_reps = maxi(1, int(arg.substr(7)))
 		elif arg.begins_with("--size="):
@@ -160,6 +162,10 @@ func _probe_chapter(tag: String, path: String, gs: Node) -> void:
 		if sb != null and is_instance_valid(sb):
 			var v: Vector2i = sb.call("stats")
 			bs = "  batched %d cells / %d meshes" % [v.x, v.y]
+		var sp = scene.get("_shadow_proxies")
+		if sp != null and is_instance_valid(sp):
+			var w: Vector2i = sp.call("stats")
+			bs += "  shadow proxies %d / %d pieces" % [w.x, w.y]
 		print("  %-28s draws %5d  prims %8d  frame %6.2f ms  gpu %6.2f  render-cpu %5.2f%s" % [st[0], r[0], r[2], r[3], r[10], r[11], bs])
 		for i in 4:
 			tot[i] += r[i]
@@ -250,6 +256,9 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 		["static set not batched (StaticBatcher off)", func(on):
 			var sb = scene.get("_static_batcher")
 			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)],
+		["shadow proxies off (every piece casts its own)", func(on):
+			var sp = scene.get("_shadow_proxies")
+			if sp != null and is_instance_valid(sp): sp.call("set_batched", on)],
 		["characters not skinned (CharacterBatcher off)", func(on):
 			var cb = scene.get("_character_batcher")
 			if cb != null and is_instance_valid(cb): cb.call("set_batched", on)],

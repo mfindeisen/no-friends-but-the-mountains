@@ -13,10 +13,12 @@ extends Node
 ##  off=a,b: switch cost factors off for the whole run: sunshadow, lights, particles,
 ##           glow, outline, characters, smallshadows, fog, overlay, batching, shadow40
 ##           (sun shadows to 40 m), casters2m (no shadows from set pieces under 2 m),
-##           physics30 (30 physics ticks per second)
+##           physics30 (30 physics ticks per second), nocasters (empty sun shadow map),
+##           proxies (ShadowProxies off: every piece casts its own shadow)
 ##  shot=/abs.png (desktop): with event, save the window image at the end
 ##  event=flare|idle: instead of the stations, fire the illumination flares (prologue) or
 ##           do nothing, and list every frame longer than HITCH_SEC in the next EVENT_SEC
+##  proxycell=N: ShadowProxies merge the pieces of N m cells (default 0: one per piece)
 ##  ablate=a,b: instead of the stations, toggle each factor off and on in turn at the start
 ##           and print what it costs (frame and render CPU time), measured within this load
 
@@ -69,6 +71,9 @@ func start(params: Dictionary) -> void:
 		SurfaceMerger.enabled = false
 		StaticBatcher.enabled = false
 		CharacterBatcher.enabled = false
+		ShadowProxies.enabled = false
+	if params.has("proxycell"):
+		ShadowProxies.cell_size = float(params["proxycell"])
 	if params.has("scale"):
 		Engine.set_meta(&"fixed_render_scale", clampi(int(params["scale"]), 1, 2))
 	_run.call_deferred(params)
@@ -236,12 +241,21 @@ func _switch(scene: Node, what: String, on: bool) -> void:
 				if box.size[box.get_longest_axis_index()] < 2.0 and (gi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or gi.has_meta(&"_bench_cast_shadow")):
 					_set_kept(gi, &"cast_shadow", on, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 			scene.set("_static_batcher", StaticBatcher.batch(scene, scene.get("_sway_nodes")))
+		"nocasters":
+			# The sun's shadow map drawn empty (the sun's lighting pass still runs).
+			for n in nodes:
+				if n is GeometryInstance3D:
+					_set_kept(n, &"cast_shadow", on, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		"physics30":
 			if not has_meta(&"_bench_ticks"):
 				set_meta(&"_bench_ticks", Engine.physics_ticks_per_second)
 			Engine.physics_ticks_per_second = int(get_meta(&"_bench_ticks")) if on else 30
+		"proxies":
+			var sp = scene.get("_shadow_proxies")
+			if sp != null and is_instance_valid(sp):
+				sp.call("set_batched", on)
 		"batching":
-			for key in ["_static_batcher", "_character_batcher"]:
+			for key in ["_static_batcher", "_character_batcher", "_shadow_proxies"]:
 				var b = scene.get(key)
 				if b != null and is_instance_valid(b):
 					b.call("set_batched", on)

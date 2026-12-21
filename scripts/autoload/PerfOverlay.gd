@@ -71,7 +71,7 @@ func _batchers() -> Array:
 	var out: Array = []
 	var scene: Node = get_tree().current_scene
 	if scene != null:
-		for prop in ["_character_batcher", "_static_batcher"]:
+		for prop in ["_character_batcher", "_static_batcher", "_shadow_proxies"]:
 			var b = scene.get(prop)
 			if b != null and is_instance_valid(b):
 				out.append(b)

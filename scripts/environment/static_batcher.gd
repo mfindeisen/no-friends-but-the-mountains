@@ -86,6 +86,18 @@ func stats() -> Vector2i:
 	return Vector2i(cells, sources)
 
 
+## Instance ids of the sources a live batch draws in their place (ShadowProxies gathers
+## the batch, not these).
+func batched_source_ids() -> Dictionary:
+	var out: Dictionary = {}
+	for b in _batches:
+		if b.alive:
+			for rec in b.sources:
+				if is_instance_valid(rec[0]):
+					out[(rec[0] as Object).get_instance_id()] = true
+	return out
+
+
 ## A/B (tools/capture_compare.gd, tools/perf_probe.gd): draw the batches (on) or every
 ## source on its own (off). The watcher rests while off.
 func set_batched(on: bool) -> void:

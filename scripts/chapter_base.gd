@@ -66,6 +66,8 @@ var _shader_warmup_nodes: Array[Node3D] = []
 ## Draws the static set in bulk once the chapter is built (see StaticBatcher); null in
 ## the voxel test look or when batching is off.
 var _static_batcher: StaticBatcher = null
+## Merged shadow-only casters per cell on top of the static set (fewer shadow-pass draws).
+var _shadow_proxies: ShadowProxies = null
 ## Draws each character as one skinned mesh (see CharacterBatcher); null in the voxel
 ## test look or when it is off.
 var _character_batcher: CharacterBatcher = null
@@ -179,12 +181,17 @@ func _batch_static_set() -> void:
 	if GameState.voxel_world_mode > 0 or is_instance_valid(_static_batcher):
 		return
 	_static_batcher = StaticBatcher.batch(self, _sway_nodes)
+	_shadow_proxies = ShadowProxies.build(self, _sway_nodes, _static_batcher)
 
 
 ## Live switch of the voxel test look (Settings "World" or [V]).
 func _on_voxel_world_changed(mode: int) -> void:
 	if is_instance_valid(_character_batcher):
 		_character_batcher.unbatch_all()
+	if is_instance_valid(_shadow_proxies):
+		_shadow_proxies.unbatch_all()
+		_shadow_proxies.queue_free()
+		_shadow_proxies = null
 	if is_instance_valid(_static_batcher):
 		_static_batcher.unbatch_all()
 		_static_batcher.queue_free()
