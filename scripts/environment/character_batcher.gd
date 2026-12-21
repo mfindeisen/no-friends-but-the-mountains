@@ -30,6 +30,13 @@ static var enabled: bool = true
 ## 0 keeps the full detail.
 static var base_lod_error: float = 0.012
 
+## Figures outside the camera's view (with OFFSCREEN_MARGIN around them for their
+## shadow) take their pose only every OFFSCREEN_EVERY frames: the bone copy is GDScript
+## work per bone, and the web renderer re-skins every figure whose bones moved.
+static var rest_offscreen: bool = true
+const OFFSCREEN_EVERY: int = 8
+const OFFSCREEN_MARGIN: float = 3.0
+
 ## Parts compared against how they were batched per frame (round robin).
 const WATCH_PER_FRAME: int = 8
 
@@ -41,6 +48,7 @@ var _rigs: Array[Dictionary] = []
 var _batched: bool = true
 var _watch_rig: int = 0
 var _watch_part: int = 0
+var _frame: int = 0
 ## Rig signature (model, rest pose, parts and groups) -> {meshes: render flags ->
 ## ArrayMesh, skin}. Kept across chapters: Avîn, the villagers and the children come
 ## back in every chapter, and the geometry carries no materials.
@@ -128,6 +136,12 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	_frame += 1
+	var planes: Array[Plane] = []
+	if rest_offscreen:
+		var cam: Camera3D = get_viewport().get_camera_3d()
+		if cam != null:
+			planes = cam.get_frustum()
 	for i in _rigs.size():
 		var r: Dictionary = _rigs[i]
 		if not r.alive:
@@ -137,6 +151,9 @@ func _process(_delta: float) -> void:
 			continue
 		if not (r.root as Node3D).is_visible_in_tree():
 			continue
+		if not planes.is_empty() and (_frame + i) % OFFSCREEN_EVERY != 0 \
+				and not _near_view(planes, (r.root as Node3D).global_position + Vector3(0.0, 0.9, 0.0)):
+			continue
 		var skel: Skeleton3D = r.skel
 		var bones: Array = r.bones
 		for b in bones.size():
@@ -145,6 +162,13 @@ func _process(_delta: float) -> void:
 				break
 			skel.set_bone_pose(b, (bones[b] as Node3D).transform)
 	_watch()
+
+
+static func _near_view(planes: Array[Plane], p: Vector3) -> bool:
+	for pl in planes:
+		if pl.distance_to(p) > OFFSCREEN_MARGIN:
+			return false
+	return true
 
 
 ## A few parts per frame: still there, same visibility and materials as when batched.

@@ -499,6 +499,11 @@ func _test_render_batching() -> void:
 				for si in (pair[k] as Mesh).get_surface_count():
 					counts[k] += (pair[k] as Mesh).surface_get_array_len(si)
 			_assert(counts[0] < counts[1], "Batching: base LOD has fewer vertices than the full detail")
+		var cam3: Camera3D = c1.get_viewport().get_camera_3d()
+		if cam3 != null:
+			var fr: Array[Plane] = cam3.get_frustum()
+			var ahead: Vector3 = cam3.global_position - cam3.global_basis.z * 15.0
+			_assert(CharacterBatcher._near_view(fr, ahead) and not CharacterBatcher._near_view(fr, cam3.global_position + cam3.global_basis.z * 50.0), "Batching: figures in view keep posing every frame, those behind the camera rest")
 		var before: int = cb.rig_count()
 		(rig.parts[0] as Node3D).visible = false
 		var dropped: bool = await _wait_until(func() -> bool: return cb.rig_count() < before, 3.0)

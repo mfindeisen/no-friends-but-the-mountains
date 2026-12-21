@@ -17,7 +17,7 @@ extends Node
 ##           proxies (ShadowProxies off: every piece casts its own shadow), charlod
 ##           (figures with full detail, not CharacterBatcher.base_lod_error), batchlod
 ##           (StaticBatcher cells at full detail at any distance), twins (GPU particles
-##           as authored, no ParticleTwins)
+##           as authored, no ParticleTwins), rest (off-screen figures posed every frame)
 ##  shot=/abs.png (desktop): with event, save the window image at the end
 ##  event=flare|idle: instead of the stations, fire the illumination flares (prologue) or
 ##           do nothing, and list every frame longer than HITCH_SEC in the next EVENT_SEC
@@ -263,6 +263,9 @@ func _switch(scene: Node, what: String, on: bool) -> void:
 			var sb = scene.get("_static_batcher")
 			if sb != null and is_instance_valid(sb):
 				sb.call("set_full_detail", not on)
+		"rest":
+			# Off = every figure takes its pose every frame, on screen or not.
+			load("res://scripts/environment/character_batcher.gd").set("rest_offscreen", on)
 		"twins":
 			# Off = the GPU particle systems as authored (no CPU twins).
 			var tw = scene.get("_particle_twins")

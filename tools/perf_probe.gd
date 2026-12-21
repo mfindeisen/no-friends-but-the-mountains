@@ -256,6 +256,8 @@ func _run_ablation(scene: Node, stations: Array) -> void:
 		["static set not batched (StaticBatcher off)", func(on):
 			var sb = scene.get("_static_batcher")
 			if sb != null and is_instance_valid(sb): sb.call("set_batched", on)],
+		["off-screen figures posed every frame", func(on):
+			load("res://scripts/environment/character_batcher.gd").set("rest_offscreen", on)],
 		["GPU particles as authored (no CPU twins)", func(on):
 			var tw = scene.get("_particle_twins")
 			if tw != null and is_instance_valid(tw): tw.call("set_twinned", on)],
