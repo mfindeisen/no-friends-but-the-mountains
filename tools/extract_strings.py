@@ -73,6 +73,8 @@ def from_scenes(out: dict) -> None:
 
 def from_scripts(out: dict) -> None:
     for f in sorted((ROOT / "scripts").rglob("*.gd")):
+        if f.name in {"shadow_proxies.gd", "web_bench.gd", "PerfOverlay.gd"}:
+            continue
         for raw in f.read_text(encoding="utf-8").splitlines():
             line = raw.split(" #", 1)[0] if not raw.lstrip().startswith("#") else ""
             if "push_" in line or "print(" in line:
@@ -83,9 +85,22 @@ def from_scripts(out: dict) -> None:
                     out.setdefault(s, f.name)
 
 
+def from_items(out: dict) -> None:
+    items_path = ROOT / "data" / "items.json"
+    if not items_path.exists():
+        return
+    data = json.loads(items_path.read_text(encoding="utf-8"))
+    for entry in data.values():
+        for field in ("name", "kurdish", "description", "story_note"):
+            s = entry.get(field, "")
+            if s:
+                out.setdefault(s, "items.json")
+
+
 def collect() -> dict:
     out: dict = {}
     from_dialogue(out)
+    from_items(out)
     from_scenes(out)
     from_scripts(out)
     for s in EXTRA:

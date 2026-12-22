@@ -12,7 +12,7 @@ extends CanvasLayer
 ##  ?bench=chapter1 (browser) or -- --bench=chapter1 (desktop): see web_bench.gd
 
 const SAMPLE_SEC: float = 0.5
-const WEB_BENCH: Script = preload("res://scripts/autoload/web_bench.gd")
+const WEB_BENCH_PATH: String = "res://scripts/autoload/web_bench.gd"
 
 var _label: Label = null
 var _acc: float = 0.0
@@ -34,13 +34,24 @@ func _ready() -> void:
 	visible = false
 	if OS.has_feature("web"):
 		visible = bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('perf')"))
-	var bench: Dictionary = WEB_BENCH.requested()
-	if not bench.is_empty():
-		visible = true
-		var runner: Node = WEB_BENCH.new()
-		runner.name = "WebBench"
-		add_child(runner)
-		runner.call("start", bench)
+	var bench_requested: bool = false
+	if OS.has_feature("web"):
+		bench_requested = bool(JavaScriptBridge.eval("new URLSearchParams(window.location.search).has('bench')"))
+	else:
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--bench="):
+				bench_requested = true
+				break
+	if bench_requested:
+		var bench_script := load(WEB_BENCH_PATH) as Script
+		if bench_script != null:
+			var bench: Dictionary = bench_script.call("requested")
+			if not bench.is_empty():
+				visible = true
+				var runner: Node = bench_script.new()
+				runner.name = "WebBench"
+				add_child(runner)
+				runner.call("start", bench)
 	set_process(visible)
 
 

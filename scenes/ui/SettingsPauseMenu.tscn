@@ -195,11 +195,6 @@ layout_mode = 2
 text = "Graphics:  Auto"
 alignment = 0
 
-[node name="BtnVoxel" type="Button" parent="Center/Panel/VBox/Columns/SettingsCol"]
-layout_mode = 2
-text = "World:  Smooth"
-alignment = 0
-
 [node name="BtnFullscreen" type="Button" parent="Center/Panel/VBox/Columns/SettingsCol"]
 layout_mode = 2
 text = "Display:  Windowed"

@@ -1,0 +1,92 @@
+{
+	"kelim": {
+		"kind": "keepsake",
+		"name": "Rolled kelîm",
+		"kurdish": "kelîm — woven wool rug",
+		"model": "res://assets/models/kelim_rolled.glb",
+		"cam_dist": 1.45,
+		"description": "Two winters on Dayê's loom. It still smells of the room it lay in.",
+		"story_note": "Carried from the doorstep."
+	},
+	"photograph": {
+		"kind": "keepsake",
+		"name": "Father's photograph",
+		"kurdish": "Wêneyê bavê — a paper photograph",
+		"model": "res://assets/models/family_photo.glb",
+		"cam_dist": 1.02,
+		"description": "Father by the courtyard wall in 1981, squinting into the sun. One corner is already soft from her thumb.",
+		"story_note": "Under her êlek, against her chest."
+	},
+	"tizbi": {
+		"kind": "keepsake",
+		"name": "Olive-wood tizbî",
+		"kurdish": "tizbî — prayer beads",
+		"model": "res://assets/models/carved_tizbi.glb",
+		"cam_dist": 0.85,
+		"description": "Thirty-three olive-wood beads on faded red silk, worn smooth by someone else's fingers.",
+		"story_note": "Found in the old shepherds' wall."
+	},
+	"firewood": {
+		"kind": "carried",
+		"name": "Dry berû wood",
+		"kurdish": "êzing — oak firewood",
+		"model": "res://assets/models/firewood_bundle.glb",
+		"cam_dist": 1.25,
+		"description": "Dead oak branches, dry enough to snap. Enough to wake Xaltîka Şîrîn's embers.",
+		"story_note": "From under the oaks on the ridge."
+	},
+	"cold_water": {
+		"kind": "carried",
+		"name": "Cold water",
+		"kurdish": "ava çiyayê — mountain water",
+		"model": "res://assets/models/water_vessel.glb",
+		"cam_dist": 0.95,
+		"description": "The small copper jug, filled at the stream. The cold makes her fingers ache.",
+		"story_note": "For Dayê's throat."
+	},
+	"nane_tiri": {
+		"kind": "carried",
+		"name": "Warm nanê tîrî",
+		"kurdish": "nanê tîrî — thin flatbread",
+		"model": "res://assets/models/nane_tiri.glb",
+		"cam_dist": 1.05,
+		"description": "Thin bread from the revived embers, folded in a cloth to keep it warm.",
+		"story_note": "For Dayê."
+	},
+	"cehter_thyme": {
+		"kind": "carried",
+		"name": "Wild cehter",
+		"kurdish": "cehter — wild thyme",
+		"model": "res://assets/models/cehter_thyme_bundle.glb",
+		"cam_dist": 0.95,
+		"description": "A handful of wild thyme from the far bank. The smell stays on her hands.",
+		"story_note": "For Xaltîka Şîrîn's çaydan."
+	},
+	"mountain_tea": {
+		"kind": "carried",
+		"name": "Warm çayê çiyayê",
+		"kurdish": "çayê çiyayê — mountain tea",
+		"model": "res://assets/models/mountain_tea_cup.glb",
+		"cam_dist": 1.1,
+		"description": "Black tea with cehter in a small îstîkan glass, too hot to hold for long.",
+		"story_note": "For Dayê and Bapîr Hesen."
+	},
+	"cira_lamp": {
+		"kind": "carried",
+		"name": "Brass çira",
+		"kurdish": "çira — oil lamp",
+		"model": "res://assets/models/cira_hand_lantern.glb",
+		"cam_dist": 0.85,
+		"description": "A dented brass lamp with a glass chimney. When the rotors come, it goes under her shawl.",
+		"story_note": "For the trail up to the cave."
+	},
+	"red_scarf": {
+		"kind": "keepsake",
+		"name": "Nesrîn's red scarf",
+		"kurdish": "şalê sor — wool headscarf",
+		"model": "res://assets/models/kelim_rolled.glb",
+		"cam_dist": 1.25,
+		"description": "Dark red wool, torn along the hem and soaked with cold mountain rain.",
+		"story_note": "Found on the thorns below the Derbend saddle."
+	}
+}

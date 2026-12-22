@@ -12,7 +12,6 @@ signal inventory_toggled(open: bool)
 signal pause_toggled(open: bool)
 signal pixel_style_changed(mode: int)
 signal audio_settings_changed
-signal voxel_world_changed(mode: int)
 signal game_saved(message: String)
 signal cira_holding_changed(holding: bool)
 signal cira_covered_changed(covered: bool)
@@ -72,100 +71,12 @@ const STORY_FLAGS: Dictionary = {
 ## 1: flags at the top level of the save file. 2: flags under "flags".
 const SAVE_VERSION: int = 2
 
+const ITEM_CATALOG_PATH: String = "res://data/items.json"
+
 ## "kind": "keepsake" for what Avîn brought or keeps for herself (kelîm, photograph, tizbî),
 ## "carried" for what she carries for others or for the way (wood, water, bread, tea, the çira).
-const ITEM_CATALOG: Dictionary = {
-	"kelim": {
-		"kind": "keepsake",
-		"name": "Rolled kelîm",
-		"kurdish": "kelîm — woven wool rug",
-		"model": "res://assets/models/kelim_rolled.glb",
-		"cam_dist": 1.45,
-		"description": "Two winters on Dayê's loom. It still smells of the room it lay in.",
-		"story_note": "Carried from the doorstep."
-	},
-	"photograph": {
-		"kind": "keepsake",
-		"name": "Father's photograph",
-		"kurdish": "Wêneyê bavê — a paper photograph",
-		"model": "res://assets/models/family_photo.glb",
-		"cam_dist": 1.02,
-		"description": "Father by the courtyard wall in 1981, squinting into the sun. One corner is already soft from her thumb.",
-		"story_note": "Under her êlek, against her chest."
-	},
-	"tizbi": {
-		"kind": "keepsake",
-		"name": "Olive-wood tizbî",
-		"kurdish": "tizbî — prayer beads",
-		"model": "res://assets/models/carved_tizbi.glb",
-		"cam_dist": 0.85,
-		"description": "Thirty-three olive-wood beads on faded red silk, worn smooth by someone else's fingers.",
-		"story_note": "Found in the old shepherds' wall."
-	},
-	"firewood": {
-		"kind": "carried",
-		"name": "Dry berû wood",
-		"kurdish": "êzing — oak firewood",
-		"model": "res://assets/models/firewood_bundle.glb",
-		"cam_dist": 1.25,
-		"description": "Dead oak branches, dry enough to snap. Enough to wake Xaltîka Şîrîn's embers.",
-		"story_note": "From under the oaks on the ridge."
-	},
-	"cold_water": {
-		"kind": "carried",
-		"name": "Cold water",
-		"kurdish": "ava çiyayê — mountain water",
-		"model": "res://assets/models/water_vessel.glb",
-		"cam_dist": 0.95,
-		"description": "The small copper jug, filled at the stream. The cold makes her fingers ache.",
-		"story_note": "For Dayê's throat."
-	},
-	"nane_tiri": {
-		"kind": "carried",
-		"name": "Warm nanê tîrî",
-		"kurdish": "nanê tîrî — thin flatbread",
-		"model": "res://assets/models/nane_tiri.glb",
-		"cam_dist": 1.05,
-		"description": "Thin bread from the revived embers, folded in a cloth to keep it warm.",
-		"story_note": "For Dayê."
-	},
-	"cehter_thyme": {
-		"kind": "carried",
-		"name": "Wild cehter",
-		"kurdish": "cehter — wild thyme",
-		"model": "res://assets/models/cehter_thyme_bundle.glb",
-		"cam_dist": 0.95,
-		"description": "A handful of wild thyme from the far bank. The smell stays on her hands.",
-		"story_note": "For Xaltîka Şîrîn's çaydan."
-	},
-	"mountain_tea": {
-		"kind": "carried",
-		"name": "Warm çayê çiyayê",
-		"kurdish": "çayê çiyayê — mountain tea",
-		"model": "res://assets/models/mountain_tea_cup.glb",
-		"cam_dist": 1.1,
-		"description": "Black tea with cehter in a small îstîkan glass, too hot to hold for long.",
-		"story_note": "For Dayê and Bapîr Hesen."
-	},
-	"cira_lamp": {
-		"kind": "carried",
-		"name": "Brass çira",
-		"kurdish": "çira — oil lamp",
-		"model": "res://assets/models/cira_hand_lantern.glb",
-		"cam_dist": 0.85,
-		"description": "A dented brass lamp with a glass chimney. When the rotors come, it goes under her shawl.",
-		"story_note": "For the trail up to the cave."
-	},
-	"red_scarf": {
-		"kind": "keepsake",
-		"name": "Nesrîn's red scarf",
-		"kurdish": "şalê sor — wool headscarf",
-		"model": "res://assets/models/kelim_rolled.glb",
-		"cam_dist": 1.25,
-		"description": "Dark red wool, torn along the hem and soaked with cold mountain rain.",
-		"story_note": "Found on the thorns below the Derbend saddle."
-	},
-}
+## Loaded from data/items.json in _ready().
+var ITEM_CATALOG: Dictionary = {}
 
 # Narrative flags defined in GEMINI.md. Each one is a plain property, so the chapters read and
 # write GameState.<flag> directly; STORY_FLAGS lists them all once with their default and
@@ -235,10 +146,6 @@ const PIXEL_STYLE_COUNT: int = 8
 const DEFAULT_PIXEL_STYLE: int = 2
 var pixel_style_mode: int = DEFAULT_PIXEL_STYLE # 0..7 (see get_pixel_style_name)
 var fullscreen_enabled: bool = true
-## Voxel test look for the 3D sets (VoxelWorld): 0 off, 1 fine, 2 coarse. Not saved;
-## start Godot with `-- --voxel` or `-- --voxel=coarse` to begin in it.
-const VOXEL_WORLD_SIZES: Array[float] = [0.0, 0.1, 0.2]
-var voxel_world_mode: int = 0
 var _fullscreen_user_set: bool = false
 var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
 ## World render quality: 0 = Auto (CozyStyleOverlay picks by frame rate), 1 = Sharp
@@ -275,14 +182,10 @@ func _process(delta: float) -> void:
 
 
 func _ready() -> void:
+	_load_item_catalog()
 	_ensure_input_actions()
 	_apply_custom_cursors()
 	load_settings()
-	for arg in OS.get_cmdline_user_args():
-		if arg == "--voxel":
-			voxel_world_mode = 1
-		elif arg == "--voxel=coarse":
-			voxel_world_mode = 2
 	# Saves from before chapters were unlocked still count as having got that far.
 	match String(get_save_summary().get("chapter", "")):
 		"chapter1":
@@ -291,6 +194,18 @@ func _ready() -> void:
 			unlocked_chapter = maxi(unlocked_chapter, 2)
 		"chapter3":
 			unlocked_chapter = maxi(unlocked_chapter, 3)
+
+
+func _load_item_catalog() -> void:
+	if not FileAccess.file_exists(ITEM_CATALOG_PATH):
+		push_error("GameState: missing %s" % ITEM_CATALOG_PATH)
+		return
+	var text: String = FileAccess.get_file_as_string(ITEM_CATALOG_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	if parsed is Dictionary:
+		ITEM_CATALOG = parsed
+	else:
+		push_error("GameState: invalid JSON in %s" % ITEM_CATALOG_PATH)
 
 
 func _apply_custom_cursors() -> void:
@@ -317,7 +232,6 @@ func _ensure_input_actions() -> void:
 		"inventory": [KEY_I, KEY_TAB],
 		"sprint": [KEY_SHIFT],
 		"toggle_pixel_style": [KEY_P],
-		"toggle_voxel_world": [KEY_V],
 		"toggle_cira": [KEY_F],
 	}
 	for action_name in bindings.keys():
@@ -516,26 +430,6 @@ func cycle_pixel_style() -> void:
 	pixel_style_mode = (pixel_style_mode + 1) % PIXEL_STYLE_COUNT
 	pixel_style_changed.emit(pixel_style_mode)
 	save_settings()
-
-
-func cycle_voxel_world() -> void:
-	voxel_world_mode = (voxel_world_mode + 1) % VOXEL_WORLD_SIZES.size()
-	voxel_world_changed.emit(voxel_world_mode)
-
-
-## Edge length of one voxel in metres for the current mode (0 = voxel look off).
-func get_voxel_size() -> float:
-	return VOXEL_WORLD_SIZES[voxel_world_mode]
-
-
-func get_voxel_world_name() -> String:
-	match voxel_world_mode:
-		1:
-			return "Voxel (fine)"
-		2:
-			return "Voxel (coarse)"
-		_:
-			return "Smooth"
 
 
 func get_pixel_style_name() -> String:

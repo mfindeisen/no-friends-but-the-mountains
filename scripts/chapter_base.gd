@@ -82,22 +82,16 @@ func _exit_tree() -> void:
 		get_tree().node_added.disconnect(_on_particles_added)
 	WorldStyle.clear_cache()
 	SurfaceMerger.clear_cache()
-	VoxelWorld.clear_cache()
 
 
 ## Runs the chapter's build steps synchronously (direct launch / tests) or across frames
 ## while SceneFader displays the chapter title card and loading bar.
 func _run_chapter_setup(steps: Array[Callable], on_complete: Callable) -> void:
 	steps.append(func() -> void:
-		if GameState.voxel_world_mode > 0:
-			VoxelWorld.apply(self, GameState.get_voxel_size())
-		else:
-			# After WorldStyle (each chapter's last build step): one skinned mesh per
-			# character, then fewer surfaces per mesh for everything else.
-			_character_batcher = CharacterBatcher.batch_tree(self)
-			SurfaceMerger.merge_tree(self))
-	if not GameState.voxel_world_changed.is_connected(_on_voxel_world_changed):
-		GameState.voxel_world_changed.connect(_on_voxel_world_changed)
+		# After WorldStyle (each chapter's last build step): one skinned mesh per
+		# character, then fewer surfaces per mesh for everything else.
+		_character_batcher = CharacterBatcher.batch_tree(self)
+		SurfaceMerger.merge_tree(self))
 	if not SceneFader.is_loading_chapter():
 		for step in steps:
 			step.call()
@@ -184,7 +178,7 @@ func _drop_small_casters(node: Node) -> void:
 ## After the build and the shadow tuning (which still changes cast_shadow on set meshes):
 ## the static set is drawn in bulk from here on.
 func _batch_static_set() -> void:
-	if GameState.voxel_world_mode > 0 or is_instance_valid(_static_batcher):
+	if is_instance_valid(_static_batcher):
 		return
 	_static_batcher = StaticBatcher.batch(self, _sway_nodes)
 	_shadow_proxies = ShadowProxies.build(self, _sway_nodes, _static_batcher)
@@ -203,25 +197,6 @@ func _twin_particles() -> void:
 func _on_particles_added(node: Node) -> void:
 	if node is GPUParticles3D and is_instance_valid(_particle_twins) and is_ancestor_of(node):
 		_particle_twins.adopt.call_deferred(node)
-
-
-## Live switch of the voxel test look (Settings "World" or [V]).
-func _on_voxel_world_changed(mode: int) -> void:
-	if is_instance_valid(_character_batcher):
-		_character_batcher.unbatch_all()
-	if is_instance_valid(_shadow_proxies):
-		_shadow_proxies.unbatch_all()
-		_shadow_proxies.queue_free()
-		_shadow_proxies = null
-	if is_instance_valid(_static_batcher):
-		_static_batcher.unbatch_all()
-		_static_batcher.queue_free()
-		_static_batcher = null
-	if mode == 0:
-		VoxelWorld.revert(self)
-		_batch_static_set.call_deferred()
-	else:
-		VoxelWorld.apply(self, GameState.get_voxel_size())
 
 
 ## Bakes the click-to-move grid over the playable area in small slices per physics frame

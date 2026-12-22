@@ -188,7 +188,6 @@ static func build_terrain(
 	ground_inst.add_child(body)
 
 	var grid := Grid.new(x_min, x_max, z_min, z_max, cols, rows, verts, colors)
-	ground_inst.set_meta(VoxelWorld.HEIGHTFIELD_META, grid)
 	return grid
 
 

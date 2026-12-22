@@ -28,7 +28,6 @@ signal closed
 @onready var _ambience_slider: HSlider = $Center/Panel/VBox/Columns/SettingsCol/AmbienceRow/AmbienceSlider
 @onready var _ambience_val: Label = $Center/Panel/VBox/Columns/SettingsCol/AmbienceRow/AmbienceVal
 @onready var _btn_style: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnStyle
-@onready var _btn_voxel: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnVoxel
 @onready var _btn_quality: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnQuality
 @onready var _btn_fullscreen: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnFullscreen
 @onready var _btn_text_speed: Button = $Center/Panel/VBox/Columns/SettingsCol/BtnTextSpeed
@@ -64,7 +63,6 @@ func _ready() -> void:
 	_music_slider.value_changed.connect(_on_slider_changed)
 	_ambience_slider.value_changed.connect(_on_slider_changed)
 	_btn_style.pressed.connect(_on_style_pressed)
-	_btn_voxel.pressed.connect(_on_voxel_pressed)
 	_btn_quality.pressed.connect(_on_quality_pressed)
 	_btn_fullscreen.pressed.connect(_on_fullscreen_pressed)
 	_btn_text_speed.pressed.connect(_on_text_speed_pressed)
@@ -154,7 +152,6 @@ func _refresh_controls() -> void:
 	_syncing = false
 
 	_btn_style.text = tr("Style     ‹ %s ›") % tr(GameState.get_pixel_style_name())
-	_btn_voxel.text = tr("World     ‹ %s ›") % tr(GameState.get_voxel_world_name())
 	_btn_quality.text = tr("Graphics  ‹ %s ›") % tr(GameState.get_render_quality_name())
 	_btn_fullscreen.text = tr("Window    ‹ %s ›") % tr("Fullscreen" if GameState.fullscreen_enabled else "Windowed")
 	_btn_text_speed.text = tr("Text Speed  ‹ %s ›") % tr(GameState.get_text_speed_name())
@@ -196,12 +193,6 @@ func _on_style_pressed() -> void:
 func _on_quality_pressed() -> void:
 	AudioManager.play_choice_chime()
 	GameState.cycle_render_quality()
-	_refresh_controls()
-
-
-func _on_voxel_pressed() -> void:
-	AudioManager.play_choice_chime()
-	GameState.cycle_voxel_world()
 	_refresh_controls()
 
 
