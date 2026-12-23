@@ -478,8 +478,14 @@ func _test_render_batching() -> void:
 	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
 	await get_tree().process_frame
 
+	var native_skels: Array = c1.find_children("*", "Skeleton3D", true, false)
 	var cb: CharacterBatcher = c1._character_batcher
-	_assert(cb != null and cb.rig_count() > 0, "Batching: characters drawn as skinned meshes")
+	if not native_skels.is_empty() and (cb == null or cb.rig_count() == 0):
+		var skel := native_skels[0] as Skeleton3D
+		var skinned := skel.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return (m as MeshInstance3D).skin != null)
+		_assert(not skinned.is_empty() and skel.get_bone_count() >= 15, "Batching: characters natively skinned from GLB (no CharacterBatcher copy needed)")
+	else:
+		_assert(cb != null and cb.rig_count() > 0, "Batching: characters drawn as skinned meshes")
 	if cb != null and cb.rig_count() > 0:
 		var rig: Dictionary = cb._rigs.filter(func(r: Dictionary) -> bool: return r.alive)[0]
 		var mi: MeshInstance3D = rig.nodes[0]

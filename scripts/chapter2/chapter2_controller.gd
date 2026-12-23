@@ -8,6 +8,8 @@ class_name Chapter2Controller
 ## cave (şikeft) and the Act I council.
 
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
+const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
+const ROSTEM_SCENE: PackedScene = preload("res://assets/models/mam_rostem.glb")
 const HESEN_SCENE: PackedScene = preload("res://assets/models/bapir_hesen.glb")
 const SEARCHLIGHT_SCRIPT: Script = preload("res://scripts/prologue/searchlight_sweep.gd")
 ## Where Dapîr Gulê sits in the şikeft (the cave floor is flat at trail_y(-54)).
@@ -28,22 +30,6 @@ const DAYE_SIT_SPOT := Vector3(-1.55, 9.6, -57.95)
 const ROSTEM_POST_Z: float = -24.5
 ## Where the rock step is: the pair stops just below it.
 const STEP_Z: float = -13.2
-
-## Walking rigs in the characters' colours (their own models are posed and have no legs).
-const DAYE_COLORS: Dictionary = {
-	"Mat_TealKiras": Color("#97658B"), "Mat_TealDeep": Color("#764F6C"),
-	"Mat_BurgundyElek": Color("#735576"), "Mat_CrimsonRib": Color("#AD618E"),
-	"Mat_GoldCoin": Color("#E5DDCE"), "Mat_HairDark": Color("#9E9BA0"),
-	"Mat_Skin_Avin": Color("#D8B597"),
-}
-const ROSTEM_COLORS: Dictionary = {
-	"Mat_HairDark": Color("#9E9BA0"), "Mat_Skin_Villager": Color("#D0AC8E"),
-}
-const SIRIN_COLORS: Dictionary = {
-	"Mat_TealKiras": Color("#7C9E76"), "Mat_TealDeep": Color("#617B5C"),
-	"Mat_BurgundyElek": Color("#E5BA65"), "Mat_HairDark": Color("#795D50"),
-	"Mat_Skin_Avin": Color("#DEBA9B"),
-}
 
 @onready var dusk_light: DirectionalLight3D = $DuskMoonLight
 @onready var npcs_root: Node3D = $NPCsRoot
@@ -211,13 +197,13 @@ func _build_searchlight() -> void:
 
 
 func _build_npcs_and_interactables() -> void:
-	# 1. Dayê, arm in arm with Avîn the whole way up (placed in _ready or on restore).
+	# 1. Dayê, arm in arm with Avîn the whole way up (using her own full-rig model!)
 	_daye = TrailCompanion.new()
 	_daye.name = "DayeWalking"
 	_daye.avin = avin
 	_daye.ground_at = _trail_point
 	npcs_root.add_child(_daye)
-	_daye.setup(VillagerLook.Kind.OLD_WOMAN, DAYE_COLORS, 0.97, -5.0, true)
+	_daye.setup_scene(DAYE_SCENE, 1.0, -5.0, true)
 	var daye_visual: Node3D = _daye.get_node_or_null("Visual") as Node3D
 	if daye_visual != null:
 		daye_visual.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.32, -0.18)))
@@ -229,7 +215,7 @@ func _build_npcs_and_interactables() -> void:
 	_rostem.avin = avin
 	_rostem.ground_at = _trail_point
 	npcs_root.add_child(_rostem)
-	_rostem.setup(VillagerLook.Kind.OLD_MAN, ROSTEM_COLORS, 1.0, 0.0, false)
+	_rostem.setup_scene(ROSTEM_SCENE, 1.0, 0.0, false)
 	var rostem_visual: Node3D = _rostem.get_node_or_null("Visual") as Node3D
 	if rostem_visual != null:
 		rostem_visual.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.44, -0.18)))
@@ -244,15 +230,16 @@ func _build_npcs_and_interactables() -> void:
 	# 4. Inside the Şikeft Cave: Xaltîka Şîrîn, Bapîr Hesen, and (once hearth is lit) Dayê & Mam Rostem!
 	var cave_y: float = trail_y(-58.8)
 
-	# Xaltîka Şîrîn sits cross-legged by the hearth (her own model only stands).
-	_sirin_cave_node = _seated_figure("SirinInCave", VillagerLook.Kind.WOMAN, SIRIN_COLORS, Vector3(1.55, cave_y, -59.2), 35.0)
+	# Xaltîka Şîrîn sits cross-legged by the hearth using her own full-rig model.
+	_sirin_cave_node = _seated_scene_figure("SirinInCave", SIRIN_SCENE, Vector3(1.55, cave_y, -59.2), 35.0)
 
 	var hesen := HESEN_SCENE.instantiate() as Node3D
 	hesen.name = "HesenInCave"
 	hesen.position = Vector3(1.35, cave_y, -57.4)
 	hesen.rotation_degrees.y = 110.0
 	npcs_root.add_child(hesen)
-	_attach_npc_animator(hesen, "hesen")
+	StrandedVillager.pose_model_static(hesen, StrandedVillager.Pose.SIT_CROSS)
+	_attach_npc_animator(hesen, "hesen", true)
 
 	_daye_cave_node = DAYE_SCENE.instantiate() as Node3D
 	_daye_cave_node.name = "DayeInCave"
@@ -260,7 +247,8 @@ func _build_npcs_and_interactables() -> void:
 	_daye_cave_node.rotation_degrees.y = -115.0
 	_daye_cave_node.visible = false
 	npcs_root.add_child(_daye_cave_node)
-	_attach_npc_animator(_daye_cave_node, "daye")
+	StrandedVillager.pose_model_static(_daye_cave_node, StrandedVillager.Pose.SIT_CROSS)
+	_attach_npc_animator(_daye_cave_node, "daye", true)
 
 	# Mam Rostem joins them by the fire once it is lit (see _activate_cave_sanctuary_visuals).
 
@@ -325,12 +313,10 @@ func _rostem_to_post(instant: bool) -> void:
 	_rostem.walk_path(pts, 1.9, arrive)
 
 
-## Someone sitting cross-legged by the hearth, on a walking rig in their own colours.
-func _seated_figure(node_name: String, kind: VillagerLook.Kind, colors: Dictionary, pos: Vector3, facing: float) -> StrandedVillager:
+func _seated_scene_figure(node_name: String, packed: PackedScene, pos: Vector3, facing: float) -> StrandedVillager:
 	var f := StrandedVillager.new()
 	f.name = node_name
-	f.kind = kind
-	f.fixed_colors = colors
+	f.fixed_scene = packed
 	f.pose = StrandedVillager.Pose.SIT_CROSS
 	f.facing_deg = facing
 	f.position = pos
@@ -677,7 +663,7 @@ func _activate_cave_sanctuary_visuals(instant: bool) -> void:
 	if _rostem_scout_zone != null:
 		_rostem_scout_zone.available = false
 	if _rostem_cave_node == null:
-		_rostem_cave_node = _seated_figure("RostemInCave", VillagerLook.Kind.OLD_MAN, ROSTEM_COLORS, Vector3(-1.45, trail_y(-58.8), -60.2), -155.0)
+		_rostem_cave_node = _seated_scene_figure("RostemInCave", ROSTEM_SCENE, Vector3(-1.45, trail_y(-58.8), -60.2), -155.0)
 	if _cave_hearth_zone != null:
 		_cave_hearth_zone.available = false
 	if _rostem_cave_zone != null:

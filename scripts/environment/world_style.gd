@@ -21,6 +21,8 @@ class_name WorldStyle
 
 const FOLIAGE_SHADER: Shader = preload("res://assets/shaders/stylized_foliage.gdshader")
 const SURFACE_SHADER: Shader = preload("res://assets/shaders/stylized_surface.gdshader")
+const CHAR_ATLAS_SHADER: Shader = preload("res://assets/shaders/character_atlas.gdshader")
+const CHAR_ATLAS_TEX: Texture2D = preload("res://assets/textures/characters/cast_detail_atlas.png")
 const LEAF_TEX: Texture2D = preload("res://assets/textures/style/foliage_leaves.png")
 const ROCK_TEX: Texture2D = preload("res://assets/textures/style/rock_detail.png")
 const WOOD_TEX: Texture2D = preload("res://assets/textures/style/wood_grain.png")
@@ -45,6 +47,16 @@ const EXCLUDE_KEYS: Array[String] = ["bloom", "ember", "glow", "flame", "water",
 ## so freed chapters' materials are never retained across scene changes.
 static var _surface_cache: Dictionary = {}
 static var _character_cache: Dictionary = {}
+static var _char_atlas_mat: ShaderMaterial = null
+
+
+static func get_character_atlas_material() -> ShaderMaterial:
+	if _char_atlas_mat == null:
+		_char_atlas_mat = ShaderMaterial.new()
+		_char_atlas_mat.shader = CHAR_ATLAS_SHADER
+		_char_atlas_mat.set_shader_parameter("detail_atlas", CHAR_ATLAS_TEX)
+		_char_atlas_mat.set_shader_parameter("use_palette", false)
+	return _char_atlas_mat
 
 
 static func clear_cache() -> void:
@@ -137,11 +149,20 @@ static func _textured(src: StandardMaterial3D, tex: Texture2D, texel_m: float) -
 
 
 ## Soft rim light on a character's materials, so figures separate from the ground.
+## Single-draw atlas rigs (`Mat_CastAtlas`) receive the shared character_atlas shader
+## (keeping any per-character palette override applied by VillagerLook).
 static func stylize_character(model: Node) -> void:
 	if model is MeshInstance3D:
 		var mi := model as MeshInstance3D
 		if mi.mesh != null:
 			for i in mi.mesh.get_surface_count():
+				var ov := mi.get_surface_override_material(i)
+				if ov is ShaderMaterial and (ov as ShaderMaterial).shader == CHAR_ATLAS_SHADER:
+					continue
+				var base_mat := mi.mesh.surface_get_material(i)
+				if base_mat != null and base_mat.resource_name == "Mat_CastAtlas":
+					mi.set_surface_override_material(i, get_character_atlas_material())
+					continue
 				var mat := mi.get_active_material(i) as StandardMaterial3D
 				if mat == null or mat.rim_enabled:
 					continue

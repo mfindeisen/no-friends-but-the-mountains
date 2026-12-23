@@ -2,12 +2,15 @@ extends Node
 class_name HumanoidAnimator
 
 ## Procedural articulated humanoid animator for Kurdish characters.
-## Drives Pelvis, Torso, HeadPivot, ShoulderL/R, ForearmL/R, HipL/R, KneeL/R,
-## SkirtFront/Back, and FeqiyaneL/R through seamless Idle -> Walk -> Run cycles,
-## carrying poses, NPC breathing + gaze tracking, and full-body interaction
-## animations (kneel_water, pickup_heavy, pickup_gentle, tend_fire, offer_warmth,
-## inspect_low, kneel_listen, greet_talk, help_up, rise_supported), and walking arm in
-## arm (supporting_left / leaning_on_right).
+## Supports both smooth vertex-skinned Skeleton3D rigs (new gen_characters.py GLBs)
+## and legacy rigid-pivot Node3D rigs seamlessly.
+##
+## Drives Pelvis, Torso, Chest, Neck, HeadPivot, VeilTail, ClavicleL/R, ShoulderL/R,
+## ForearmL/R, HandL/R, FeqiyaneL/R, SkirtFront/Back, HipL/R, KneeL/R, FootL/R through
+## biomechanically grounded Idle -> Walk -> Run cycles (double-peak bounce, lateral
+## weight shift, contralateral pelvic drop, spine counter-twist, ankle heel-to-toe roll,
+## slope leveling, start/stop inertia, secondary cloth lag), carrying poses, NPC
+## breathing + gaze tracking, full-body interaction actions, and arm-in-arm escort.
 
 ## A foot lands (heel strike). `run_amount` 0 = walking, 1 = running.
 signal footstep_triggered(run_amount: float)
@@ -23,6 +26,7 @@ const HEEL_STRIKE_LAG: float = 0.15
 @export var holding_cira_lamp: bool = false
 @export var cira_covered: bool = false
 @export var npc_idle_style: String = "" # "", "daye", "sirin", "rostem", "hesen"
+@export var npc_seated: bool = false
 ## Left arm around the back of someone walking at this character's left (Avîn
 ## supporting Dapîr Gulê up the alley).
 @export var supporting_left: bool = false
@@ -40,6 +44,33 @@ var catching_breath: bool = false
 ## Child clutching the dress/hem ahead while walking (-1 = left hand, +1 = right hand, 0 = none).
 @export var holding_hem_side: int = 0
 
+# Dual backend: Skeleton3D bones (preferred) or legacy Node3D pivots
+var _skel: Skeleton3D = null
+var _b_pelvis: int = -1
+var _b_torso: int = -1
+var _b_chest: int = -1
+var _b_neck: int = -1
+var _b_head: int = -1
+var _b_veil: int = -1
+var _b_clav_l: int = -1
+var _b_clav_r: int = -1
+var _b_sh_l: int = -1
+var _b_sh_r: int = -1
+var _b_fa_l: int = -1
+var _b_fa_r: int = -1
+var _b_hand_l: int = -1
+var _b_hand_r: int = -1
+var _b_feq_l: int = -1
+var _b_feq_r: int = -1
+var _b_skirt_f: int = -1
+var _b_skirt_b: int = -1
+var _b_hip_l: int = -1
+var _b_hip_r: int = -1
+var _b_knee_l: int = -1
+var _b_knee_r: int = -1
+var _b_foot_l: int = -1
+var _b_foot_r: int = -1
+
 var _pelvis: Node3D = null
 var _torso: Node3D = null
 var _head: Node3D = null
@@ -56,6 +87,7 @@ var _skirt_back: Node3D = null
 var _feqiyane_l: Node3D = null
 var _feqiyane_r: Node3D = null
 
+var _pelvis_base_pos: Vector3 = Vector3(0.0, 0.88, 0.0)
 var _pelvis_base_y: float = 0.88
 var _gait_phase: float = 0.0
 var _prev_contact: float = 0.0
@@ -64,6 +96,8 @@ var _smooth_move: float = 0.0
 var _smooth_run: float = 0.0
 var _smooth_slope: float = 0.0
 var _smooth_bank: float = 0.0
+var _prev_speed: float = 0.0
+var _smooth_accel: float = 0.0
 var _smooth_breath_pause: float = 0.0
 var _smooth_crouch: float = 0.0
 var _smooth_support: float = 0.0
@@ -74,6 +108,13 @@ var _smooth_look_yaw: float = 0.0
 var _smooth_look_pitch: float = 0.0
 var _look_target: Node3D = null
 var _rig_owner: Node3D = null
+
+# Spring-damped secondary cloth state (veil tail pitch/roll)
+var _veil_pitch: float = 0.0
+var _veil_pitch_vel: float = 0.0
+var _veil_roll: float = 0.0
+var _veil_roll_vel: float = 0.0
+var _npc_look_yaw: float = 0.0
 
 # Active interaction animation state
 var _action_name: String = ""
@@ -97,25 +138,86 @@ func bind_to_model(model_root: Node3D) -> void:
 	WorldStyle.stylize_character(model_root)
 	if model_root.get_node_or_null("ContactShadow") == null:
 		model_root.add_child(OrganicFX.make_contact_shadow())
-	_pelvis = _find_by_prefix(model_root, "Pelvis")
-	_torso = _find_by_prefix(model_root, "Torso")
-	_head = _find_by_prefix(model_root, "HeadPivot")
-	_shoulder_l = _find_by_prefix(model_root, "ShoulderL")
-	_shoulder_r = _find_by_prefix(model_root, "ShoulderR")
-	_forearm_l = _find_by_prefix(model_root, "ForearmL")
-	_forearm_r = _find_by_prefix(model_root, "ForearmR")
-	_hip_l = _find_by_prefix(model_root, "HipL")
-	_hip_r = _find_by_prefix(model_root, "HipR")
-	_knee_l = _find_by_prefix(model_root, "KneeL")
-	_knee_r = _find_by_prefix(model_root, "KneeR")
-	_skirt_front = _find_by_prefix(model_root, "SkirtFront")
-	_skirt_back = _find_by_prefix(model_root, "SkirtBack")
-	_feqiyane_l = _find_by_prefix(model_root, "FeqiyaneL")
-	_feqiyane_r = _find_by_prefix(model_root, "FeqiyaneR")
 
-	if _pelvis != null:
-		_pelvis_base_y = _pelvis.position.y
+	_skel = _find_skeleton(model_root)
+	if _skel != null:
+		_b_pelvis = _skel.find_bone("Pelvis")
+		_b_torso = _skel.find_bone("Torso")
+		_b_chest = _skel.find_bone("Chest")
+		_b_neck = _skel.find_bone("Neck")
+		_b_head = _skel.find_bone("HeadPivot")
+		_b_veil = _skel.find_bone("VeilTail")
+		_b_clav_l = _skel.find_bone("ClavicleL")
+		_b_clav_r = _skel.find_bone("ClavicleR")
+		_b_sh_l = _skel.find_bone("ShoulderL")
+		_b_sh_r = _skel.find_bone("ShoulderR")
+		_b_fa_l = _skel.find_bone("ForearmL")
+		_b_fa_r = _skel.find_bone("ForearmR")
+		_b_hand_l = _skel.find_bone("HandL")
+		_b_hand_r = _skel.find_bone("HandR")
+		_b_feq_l = _skel.find_bone("FeqiyaneL")
+		_b_feq_r = _skel.find_bone("FeqiyaneR")
+		_b_skirt_f = _skel.find_bone("SkirtFront")
+		_b_skirt_b = _skel.find_bone("SkirtBack")
+		_b_hip_l = _skel.find_bone("HipL")
+		_b_hip_r = _skel.find_bone("HipR")
+		_b_knee_l = _skel.find_bone("KneeL")
+		_b_knee_r = _skel.find_bone("KneeR")
+		_b_foot_l = _skel.find_bone("FootL")
+		_b_foot_r = _skel.find_bone("FootR")
+		if _b_pelvis >= 0:
+			_pelvis_base_pos = _skel.get_bone_rest(_b_pelvis).origin
+			_pelvis_base_y = _pelvis_base_pos.y
+	else:
+		_pelvis = _find_by_prefix(model_root, "Pelvis")
+		_torso = _find_by_prefix(model_root, "Torso")
+		_head = _find_by_prefix(model_root, "HeadPivot")
+		_shoulder_l = _find_by_prefix(model_root, "ShoulderL")
+		_shoulder_r = _find_by_prefix(model_root, "ShoulderR")
+		_forearm_l = _find_by_prefix(model_root, "ForearmL")
+		_forearm_r = _find_by_prefix(model_root, "ForearmR")
+		_hip_l = _find_by_prefix(model_root, "HipL")
+		_hip_r = _find_by_prefix(model_root, "HipR")
+		_knee_l = _find_by_prefix(model_root, "KneeL")
+		_knee_r = _find_by_prefix(model_root, "KneeR")
+		_skirt_front = _find_by_prefix(model_root, "SkirtFront")
+		_skirt_back = _find_by_prefix(model_root, "SkirtBack")
+		_feqiyane_l = _find_by_prefix(model_root, "FeqiyaneL")
+		_feqiyane_r = _find_by_prefix(model_root, "FeqiyaneR")
+		if _pelvis != null:
+			_pelvis_base_pos = _pelvis.position
+			_pelvis_base_y = _pelvis.position.y
+
 	_idle_time = randf() * TAU
+
+
+func _find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for child in node.get_children():
+		var found: Skeleton3D = _find_skeleton(child)
+		if found != null:
+			return found
+	return null
+
+
+func _set_bone_euler(bone_idx: int, euler: Vector3) -> void:
+	if _skel != null and bone_idx >= 0:
+		_skel.set_bone_pose_rotation(bone_idx, Basis.from_euler(euler, EULER_ORDER_YXZ).get_rotation_quaternion())
+
+
+func _set_part_euler(legacy: Node3D, bone_idx: int, euler: Vector3) -> void:
+	if _skel != null:
+		_set_bone_euler(bone_idx, euler)
+	elif legacy != null:
+		legacy.rotation = euler
+
+
+func _set_pelvis_pos(pos: Vector3) -> void:
+	if _skel != null and _b_pelvis >= 0:
+		_skel.set_bone_pose_position(_b_pelvis, pos)
+	elif _pelvis != null:
+		_pelvis.position = pos
 
 
 func set_look_target(target: Node3D) -> void:
@@ -167,7 +269,6 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 			_action_duration = 1.05
 			_action_midpoint_t = 0.48
 		"sit_beside":
-			# Sitting down slowly and quietly beside Dayê under the tarp (held until dusk settles).
 			_action_duration = 1.95
 			_action_midpoint_t = 0.50
 		"greet_talk":
@@ -177,28 +278,22 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 			_action_duration = 1.9
 			_action_midpoint_t = 0.45
 		"rest_low":
-			# An old woman sinking down on her heels to get her breath back (held).
 			_action_duration = 2.2
 			_action_midpoint_t = 0.5
 		"duck_low":
-			# Dropping low and small, out of a searchlight (held).
 			_action_duration = 0.9
 			_action_midpoint_t = 0.45
 		"rise_supported":
-			# Starts fully crouched (no blend-in) and straightens up under Avîn's arm.
 			_action_duration = 1.05
 			_action_midpoint_t = 0.5
 			_action_blend = 1.0
 		"step_up":
-			# Very slow, careful high-knee step up onto a rock ledge.
 			_action_duration = 2.40
 			_action_midpoint_t = 0.45
 		"pull_up_step":
-			# Standing on a rock ledge, slowly leaning down to reach out a hand and pull Dayê up.
 			_action_duration = 5.40
 			_action_midpoint_t = 0.48
 		"climb_step_supported":
-			# Slow, arduous climb onto a stone slab while being steadied and pulled from above.
 			_action_duration = 5.10
 			_action_midpoint_t = 0.50
 		_:
@@ -218,8 +313,6 @@ func set_gait_phase(phase: float) -> void:
 func release_held_action() -> void:
 	if _action_holding:
 		_action_holding = false
-		# Resume smoothly from just past peak to stand back up (help_up goes on from its
-		# hold point: the lift starts right there).
 		if _action_name != "help_up":
 			_action_time = maxf(_action_time, _action_duration * 0.56)
 
@@ -239,10 +332,19 @@ func _find_by_prefix(node: Node, prefix: String) -> Node3D:
 	return null
 
 
+## Biomechanical foot roll (heel-strike dorsiflexion -> flat stance -> toe-off push).
+static func _foot_pitch(phase: float, m: float, r: float, slope: float) -> float:
+	# sin(phase) = +1 at forward peak (heel strike), -1 at back peak (toe-off)
+	var heel_lift: float = clampf(sin(phase + 0.25), 0.0, 1.0) * lerpf(0.24, 0.34, r)
+	var toe_push: float = clampf(-sin(phase - 0.15), 0.0, 1.0) * lerpf(0.32, 0.48, r)
+	var slope_lvl: float = -slope * 0.62
+	return (heel_lift - toe_push) * m + slope_lvl * (1.0 - m * 0.3)
+
+
 func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) -> void:
 	_idle_time += delta
+	var safe_dt: float = maxf(delta, 0.001)
 
-	# If player starts walking while holding a pose, smoothly release it
 	if _action_holding and horizontal_speed > 0.25:
 		release_held_action()
 
@@ -257,11 +359,14 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	_smooth_move = lerpf(_smooth_move, target_move, blend_rate)
 	_smooth_run = lerpf(_smooth_run, target_run, blend_rate)
 
+	# Forward acceleration / braking inertia for natural lean into starts & stops
+	var raw_accel: float = clampf((horizontal_speed - _prev_speed) / safe_dt, -10.0, 10.0)
+	_prev_speed = horizontal_speed
+	_smooth_accel = lerpf(_smooth_accel, raw_accel, clampf(delta * 6.5, 0.0, 1.0))
+
 	if _smooth_move > 0.04 and _action_name == "":
-		var cadence: float = lerpf(6.8, 11.4, _smooth_run) * clampf(horizontal_speed / lerpf(walk_ref_speed, run_ref_speed, _smooth_run), 0.55, 1.25)
+		var cadence: float = lerpf(6.5, 11.2, _smooth_run) * clampf(horizontal_speed / lerpf(walk_ref_speed, run_ref_speed, _smooth_run), 0.55, 1.25)
 		_gait_phase += delta * cadence
-		# A heel lands where the legs are furthest apart (sin(phase) = ±1), just as the
-		# swinging knee straightens: that is where cos() crosses zero, plus a small lag.
 		var contact: float = cos(_gait_phase - HEEL_STRIKE_LAG)
 		if _prev_contact != 0.0 and signf(contact) != signf(_prev_contact):
 			footstep_triggered.emit(_smooth_run)
@@ -280,85 +385,126 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	_smooth_lean = lerpf(_smooth_lean, 1.0 if leaning_on_right else 0.0, pose_rate)
 	_smooth_hem_r = lerpf(_smooth_hem_r, 1.0 if holding_hem_side > 0 else 0.0, pose_rate)
 	_smooth_hem_l = lerpf(_smooth_hem_l, 1.0 if holding_hem_side < 0 else 0.0, pose_rate)
+
 	var uphill: float = maxf(_smooth_slope, 0.0)
 	var downhill: float = minf(_smooth_slope, 0.0)
-	var breath: float = sin(_idle_time * 2.1)
+	var breath: float = sin(_idle_time * 1.95)
+	var sigh: float = pow(maxf(0.0, sin(_idle_time * 0.37)), 5.0)
+	var idle_w: float = 1.0 - m
 
-	# --- Base locomotion & idle pose values ---
-	var pelvis_y: float = _pelvis_base_y - lerpf(0.015, 0.055, r) * m - uphill * 0.045 * m + absf(sin(_gait_phase)) * lerpf(0.032, 0.072, r) * m
-	var pelvis_rot := Vector3(0.0, sin(_gait_phase) * lerpf(0.08, 0.16, r) * m, cos(_gait_phase) * lerpf(0.032, 0.055, r) * m + _smooth_bank * 0.055 * m)
+	# Gentle alternating standing weight shift onto one hip during idle
+	var weight_shift: float = sin(_idle_time * 0.46) * 0.018 * idle_w
+	var shift_tilt: float = sin(_idle_time * 0.46) * 0.032 * idle_w
 
-	var hip_amp: float = (lerpf(0.46, 0.92, r) + uphill * 0.18) * m
-	var knee_swing_amp: float = (lerpf(0.56, 1.32, r) + uphill * 0.42) * m
-	var knee_stance_amp: float = lerpf(0.06, 0.20, r) * m
-	var hip_l_x: float = sin(_gait_phase) * hip_amp
-	var knee_l_x: float = -(clampf(cos(_gait_phase - 0.35), 0.0, 1.0) * knee_swing_amp + clampf(-sin(_gait_phase), 0.0, 1.0) * knee_stance_amp)
-	var hip_r_x: float = sin(_gait_phase + PI) * hip_amp
-	var knee_r_x: float = -(clampf(cos(_gait_phase + PI - 0.35), 0.0, 1.0) * knee_swing_amp + clampf(-sin(_gait_phase + PI), 0.0, 1.0) * knee_stance_amp)
+	# --- Base locomotion & idle biomechanics ---
+	# Double-frequency vertical bounce: lowest at double-support contact, highest at mid-stance passing.
+	var bounce: float = -cos(_gait_phase * 2.0) * lerpf(0.024, 0.056, r) * m
+	var pelvis_x: float = _pelvis_base_pos.x + cos(_gait_phase) * lerpf(0.024, 0.036, r) * m + weight_shift
+	var pelvis_y: float = _pelvis_base_y - lerpf(0.012, 0.052, r) * m - uphill * 0.048 * m + bounce - sigh * 0.008 * idle_w
+	var pelvis_z: float = _pelvis_base_pos.z + sin(_gait_phase * 2.0) * lerpf(0.006, 0.015, r) * m
+	var pelvis_rot := Vector3(
+		-lerpf(0.02, 0.06, r) * m - clampf(_smooth_accel * 0.008, -0.04, 0.04),
+		sin(_gait_phase) * lerpf(0.095, 0.175, r) * m,
+		cos(_gait_phase) * lerpf(0.042, 0.064, r) * m + _smooth_bank * 0.055 * m + shift_tilt
+	)
+
+	# Asymmetric leg stride with mid-stance shock-absorption knee cushion
+	var hip_amp: float = (lerpf(0.45, 0.94, r) + uphill * 0.18) * m
+	var knee_swing_amp: float = (lerpf(0.58, 1.36, r) + uphill * 0.44) * m
+	var knee_cushion: float = lerpf(0.11, 0.24, r) * m
+	var ph_l: float = _gait_phase
+	var ph_r: float = _gait_phase + PI
+	var idle_knee_l: float = maxf(0.0, -sin(_idle_time * 0.46)) * 0.12 * idle_w
+	var idle_knee_r: float = maxf(0.0, sin(_idle_time * 0.46)) * 0.12 * idle_w
+
+	var hip_l_x: float = (sin(ph_l) + 0.10 * sin(ph_l * 2.0 - 0.5)) * hip_amp + idle_knee_l * 0.45
+	var knee_l_x: float = -(clampf(cos(ph_l - 0.32), 0.0, 1.0) * knee_swing_amp + clampf(-sin(ph_l + 0.25), 0.0, 1.0) * knee_cushion) - idle_knee_l
+	var foot_l_x: float = _foot_pitch(ph_l, m, r, _smooth_slope) + idle_knee_l * 0.55
+
+	var hip_r_x: float = (sin(ph_r) + 0.10 * sin(ph_r * 2.0 - 0.5)) * hip_amp + idle_knee_r * 0.45
+	var knee_r_x: float = -(clampf(cos(ph_r - 0.32), 0.0, 1.0) * knee_swing_amp + clampf(-sin(ph_r + 0.25), 0.0, 1.0) * knee_cushion) - idle_knee_r
+	var foot_r_x: float = _foot_pitch(ph_r, m, r, _smooth_slope) + idle_knee_r * 0.55
 
 	var stride_abs: float = absf(sin(_gait_phase)) * m
-	var skirt_f_rot := Vector3(lerpf(0.02, 0.34, r) * stride_abs + 0.06 * m, 0.0, sin(_gait_phase) * 0.06 * m)
-	var skirt_b_rot := Vector3(-lerpf(0.05, 0.42, r) * stride_abs - 0.14 * r * m, 0.0, -sin(_gait_phase) * 0.06 * m)
+	var skirt_f_rot := Vector3(lerpf(0.03, 0.36, r) * stride_abs + 0.05 * m, 0.0, sin(_gait_phase) * 0.075 * m)
+	var skirt_b_rot := Vector3(-lerpf(0.06, 0.44, r) * stride_abs - 0.15 * r * m, 0.0, -sin(_gait_phase) * 0.075 * m)
 
+	# Full spine inclination & counter-twist (split organically across Torso + Chest when Skeleton3D exists)
+	var accel_lean: float = clampf(-_smooth_accel * 0.022, -0.10, 0.11)
 	var torso_rot := Vector3(
-		-lerpf(0.06, 0.23, r) * m - uphill * 0.48 * m - downhill * 0.28 * m + breath * 0.014 * (1.0 - m * 0.5),
-		-sin(_gait_phase) * lerpf(0.09, 0.21, r) * m,
-		-cos(_gait_phase) * lerpf(0.02, 0.04, r) * m + _smooth_bank * 0.11 * m
+		-lerpf(0.055, 0.24, r) * m - uphill * 0.48 * m - downhill * 0.26 * m + accel_lean + breath * 0.018 * (1.0 - m * 0.35) - sigh * 0.028 * idle_w,
+		-sin(_gait_phase) * lerpf(0.11, 0.23, r) * m,
+		-cos(_gait_phase) * lerpf(0.028, 0.048, r) * m + _smooth_bank * 0.115 * m - shift_tilt * 0.85
 	)
 	var head_rot := Vector3(
-		lerpf(0.04, 0.16, r) * m + uphill * 0.14 * m + breath * 0.012,
-		sin(_idle_time * 0.65) * 0.06 * (1.0 - m),
-		0.0
+		lerpf(0.04, 0.16, r) * m + uphill * 0.15 * m - accel_lean * 0.45 + breath * 0.014,
+		sin(_idle_time * 0.52) * 0.075 * idle_w + sin(_idle_time * 0.19) * 0.06 * idle_w,
+		-shift_tilt * 0.25
 	)
+
 	# Subtle head look-at toward nearby interactables/people during locomotion.
 	var want_look_y: float = 0.0
 	var want_look_x: float = 0.0
 	if _look_target != null and is_instance_valid(_look_target) and _rig_owner != null and _action_name == "":
-		var to_t: Vector3 = _look_target.global_position - (_rig_owner.global_position + Vector3(0.0, 1.35, 0.0))
-		if to_t.length_squared() > 0.04 and to_t.length_squared() < 25.0:
+		var to_t: Vector3 = _look_target.global_position - (_rig_owner.global_position + Vector3(0.0, 1.38, 0.0))
+		if to_t.length_squared() > 0.04 and to_t.length_squared() < 28.0:
 			var local_dir: Vector3 = _rig_owner.global_transform.basis.inverse() * to_t.normalized()
 			if local_dir.z < -0.15:
-				want_look_y = clampf(atan2(-local_dir.x, -local_dir.z), -0.44, 0.44)
-				want_look_x = clampf(asin(clampf(local_dir.y, -0.6, 0.6)), -0.22, 0.18)
-	_smooth_look_yaw = lerpf(_smooth_look_yaw, want_look_y, clampf(delta * 5.0, 0.0, 1.0))
-	_smooth_look_pitch = lerpf(_smooth_look_pitch, want_look_x, clampf(delta * 5.0, 0.0, 1.0))
+				want_look_y = clampf(atan2(-local_dir.x, -local_dir.z), -0.48, 0.48)
+				want_look_x = clampf(asin(clampf(local_dir.y, -0.6, 0.6)), -0.24, 0.20)
+	_smooth_look_yaw = lerpf(_smooth_look_yaw, want_look_y, clampf(delta * 5.2, 0.0, 1.0))
+	_smooth_look_pitch = lerpf(_smooth_look_pitch, want_look_x, clampf(delta * 5.2, 0.0, 1.0))
 	head_rot.y += _smooth_look_yaw
 	head_rot.x += _smooth_look_pitch
 
-	var arm_amp: float = lerpf(0.36, 0.84, r) * m
-	var elbow_base: float = lerpf(0.14, 0.96, r) * m + 0.10 * (1.0 - m)
-	var sh_l_rot := Vector3(sin(_gait_phase + PI) * arm_amp, 0.0, 0.04 + 0.08 * r * m)
-	var fa_l_x: float = elbow_base + maxf(0.0, sin(_gait_phase + PI)) * lerpf(0.18, 0.35, r) * m
+	# Natural arm swing with slight inward elbow carry & relaxed wrists
+	var arm_amp: float = lerpf(0.38, 0.88, r) * m
+	var elbow_base: float = lerpf(0.18, 0.98, r) * m + 0.14 * idle_w
+	var sh_l_rot := Vector3(sin(ph_r) * arm_amp, sin(ph_r) * 0.06 * m, 0.045 + 0.075 * r * m)
+	var fa_l_x: float = elbow_base + maxf(0.0, sin(ph_r)) * lerpf(0.20, 0.38, r) * m
+	var fa_l_y: float = -0.14 * m - 0.08 * idle_w
+	var clav_l_rot := Vector3(0.0, sin(ph_r) * 0.075 * m, -breath * 0.018 * (1.0 - m * 0.5) + sigh * 0.024 * idle_w)
+	var hand_l_rot := Vector3(0.06 + sin(ph_r - 0.5) * 0.09 * m, 0.0, 0.05)
 
 	var sh_r_rot := Vector3.ZERO
 	var fa_r_x: float = 0.0
+	var fa_r_y: float = 0.14 * m + 0.08 * idle_w
+	var clav_r_rot := Vector3(0.0, sin(ph_l) * 0.075 * m, breath * 0.018 * (1.0 - m * 0.5) - sigh * 0.024 * idle_w)
+	var hand_r_rot := Vector3(0.06 + sin(ph_l - 0.5) * 0.09 * m, 0.0, -0.05)
+
 	if carrying_right_shoulder:
 		sh_r_rot = Vector3(0.46 + sin(_gait_phase) * 0.05 * m, 0.0, -0.10)
 		fa_r_x = 1.28 + cos(_gait_phase) * 0.04 * m
+		fa_r_y = 0.18
+		clav_r_rot = Vector3(0.0, 0.04, -0.065) # subtle raised shoulder bearing heavy kelîm
+		hand_r_rot = Vector3(0.24, 0.0, -0.10)
 	elif holding_cira_lamp:
 		if cira_covered:
-			# Shielding the brass çira lamp close beneath her shawl/êlek while crouching subtly
 			pelvis_y -= 0.06
 			torso_rot.x -= 0.14
 			sh_r_rot = Vector3(0.28, 0.0, 0.22)
 			fa_r_x = 1.38
+			fa_r_y = 0.24
+			clav_r_rot = Vector3(0.0, -0.06, -0.04)
+			hand_r_rot = Vector3(0.18, 0.0, -0.08)
 		else:
-			# Holding the glowing çira oil lamp forward to light the Zagros goat trail
 			sh_r_rot = Vector3(0.56 + sin(_gait_phase) * 0.06 * m, 0.0, -0.06)
 			fa_r_x = 0.72 + cos(_gait_phase) * 0.05 * m
+			fa_r_y = 0.08
+			hand_r_rot = Vector3(-0.18, 0.0, 0.0) # wrist holds lamp handle level!
 	else:
-		sh_r_rot = Vector3(sin(_gait_phase) * arm_amp, 0.0, -(0.04 + 0.08 * r * m))
-		fa_r_x = elbow_base + maxf(0.0, sin(_gait_phase)) * lerpf(0.18, 0.35, r) * m
+		sh_r_rot = Vector3(sin(ph_l) * arm_amp, sin(ph_l) * 0.06 * m, -(0.045 + 0.075 * r * m))
+		fa_r_x = elbow_base + maxf(0.0, sin(ph_l)) * lerpf(0.20, 0.38, r) * m
 
-	# Walking arm in arm: Avîn braces and carries weight with her left arm wrapped firmly
-	# around the companion's back, while the companion leans heavily into Avîn's shoulder
-	# with a shorter, limping stride. Smoothly blends in/out when taking or releasing hold.
+	# Walking arm in arm
 	var step_bob: float = sin(_gait_phase * 2.0) * 0.04 * m
 	if _smooth_support > 0.005:
 		var sp: float = _smooth_support
 		pelvis_y -= (0.032 + maxf(0.0, sin(_gait_phase)) * 0.02 * m) * sp
 		sh_l_rot = sh_l_rot.lerp(Vector3(0.16, 0.56, -1.16 + step_bob), sp)
 		fa_l_x = lerpf(fa_l_x, 1.28, sp)
+		fa_l_y = lerpf(fa_l_y, 0.0, sp)
+		clav_l_rot = clav_l_rot.lerp(Vector3(0.0, 0.04, 0.04), sp)
 		torso_rot.z += (0.13 + sin(_gait_phase) * 0.035 * m) * sp
 		torso_rot.x -= 0.10 * sp
 		head_rot.y += 0.14 * sp
@@ -371,13 +517,13 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		knee_r_x *= lerpf(1.0, 0.72, ln)
 		sh_r_rot = sh_r_rot.lerp(Vector3(0.18, -0.44, 1.56 + step_bob), ln)
 		fa_r_x = lerpf(fa_r_x, 0.82, ln)
+		fa_r_y = lerpf(fa_r_y, 0.0, ln)
 		sh_l_rot = sh_l_rot.lerp(Vector3(0.24 + sin(_gait_phase + PI) * 0.14 * m, 0.0, -0.14), ln)
 		fa_l_x = lerpf(fa_l_x, 0.42, ln)
 		torso_rot.z -= (0.21 + sin(_gait_phase) * 0.04 * m) * ln
 		torso_rot.x -= 0.16 * ln
 		head_rot.z -= 0.12 * ln
 		head_rot.x -= 0.12 * ln
-		# Visible stoop & heavy breath heave through a slow, laboured stretch mid-climb.
 		if _smooth_breath_pause > 0.01:
 			var bp: float = _smooth_breath_pause * ln
 			var heave: float = sin(_idle_time * 3.1) * 0.045 * bp
@@ -385,8 +531,7 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 			torso_rot.x -= 0.24 * bp - heave
 			head_rot.x -= 0.16 * bp + heave * 0.8
 
-	# Child holding tightly onto the dress/hem of the woman walking right ahead;
-	# smoothly lowers their arm back to their side when holding_hem_side returns to 0.
+	# Child clutching the dress/hem ahead
 	var hem_w: float = maxf(_smooth_hem_l, _smooth_hem_r)
 	if hem_w > 0.005:
 		var reach_bob: float = sin(_gait_phase) * 0.05 * m
@@ -401,7 +546,7 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 			fa_l_x = lerpf(fa_l_x, 0.34, _smooth_hem_l)
 			head_rot.y += 0.12 * _smooth_hem_l
 
-	# Exposed-pass crouch: deep hiding crouch against stones when idle, hunched crouch-scurry when moving.
+	# Exposed-pass crouch
 	if _smooth_crouch > 0.01:
 		var cr: float = _smooth_crouch
 		var drop: float = lerpf(0.42, 0.28, m) * cr
@@ -414,6 +559,8 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		hip_r_x = hip_r_x * lerpf(1.0, 0.72, cr) + hip_bend_r
 		knee_l_x -= knee_bend_l
 		knee_r_x -= knee_bend_r
+		foot_l_x = lerpf(foot_l_x, 0.38, cr * (1.0 - m * 0.45))
+		foot_r_x = lerpf(foot_r_x, 0.38, cr * (1.0 - m * 0.45))
 		torso_rot.x -= lerpf(0.66, 0.52, m) * cr
 		head_rot.x += lerpf(0.28, 0.24, m) * cr
 		if not supporting_left and not leaning_on_right:
@@ -427,15 +574,24 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		skirt_f_rot.x += lerpf(0.62, 0.36, m) * cr
 		skirt_b_rot.x -= lerpf(0.30, 0.16, m) * cr
 
-	var wind_flutter: float = sin(_idle_time * 3.6) * 0.06 + sin(_idle_time * 6.2) * 0.03
-	var trail_back: float = -lerpf(0.16, 0.68, r) * m
-	# The long sleeve tails (feqiyane) hang from the wrist with gravity: undo the pitch the
-	# torso, shoulder and elbow add, so a raised or bent forearm (the çira lamp held out
-	# or tucked against the chest) no longer swings the cloth out level with it.
+	# Secondary wind + inertia flutter for feqiyane sleeve tails and serpoş veil
+	var wind_flutter: float = sin(_idle_time * 3.1) * 0.055 + sin(_idle_time * 5.8 + 0.7) * 0.025
+	var wind_sway: float = sin(_idle_time * 1.85 + 0.4) * 0.055 + cos(_idle_time * 3.9) * 0.022
+	var trail_back: float = -lerpf(0.14, 0.62, r) * m
 	var hang_l: float = -(pelvis_rot.x + torso_rot.x + sh_l_rot.x + fa_l_x)
 	var hang_r: float = -(pelvis_rot.x + torso_rot.x + sh_r_rot.x + fa_r_x)
-	var feq_l_x: float = hang_l + trail_back + wind_flutter - maxf(0.0, sin(_gait_phase + PI)) * 0.18 * m
-	var feq_r_x: float = hang_r + trail_back - wind_flutter - maxf(0.0, sin(_gait_phase)) * 0.18 * m
+	var feq_l_x: float = hang_l + trail_back + wind_flutter - maxf(0.0, sin(ph_r)) * 0.18 * m
+	var feq_r_x: float = hang_r + trail_back - wind_flutter - maxf(0.0, sin(ph_l)) * 0.18 * m
+
+	# Spring-damped veil tail trailing cleanly behind head movement, wind, and gait
+	var want_veil_pitch: float = clampf(-(pelvis_rot.x + torso_rot.x + head_rot.x) * 0.75 + lerpf(0.06, 0.36, r) * m + wind_flutter * 0.65 - _smooth_accel * 0.025, -0.35, 0.65)
+	var want_veil_roll: float = clampf(-_smooth_bank * 0.28 + wind_sway + sin(_gait_phase) * 0.045 * m, -0.40, 0.40)
+	_veil_pitch_vel += (want_veil_pitch - _veil_pitch) * 32.0 * safe_dt
+	_veil_pitch_vel *= exp(-6.2 * safe_dt)
+	_veil_pitch = clampf(_veil_pitch + _veil_pitch_vel * safe_dt, -0.45, 0.72)
+	_veil_roll_vel += (want_veil_roll - _veil_roll) * 26.0 * safe_dt
+	_veil_roll_vel *= exp(-5.6 * safe_dt)
+	_veil_roll = clampf(_veil_roll + _veil_roll_vel * safe_dt, -0.45, 0.45)
 
 	# --- Blend active full-body interaction pose over locomotion ---
 	if _action_name != "":
@@ -462,6 +618,8 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		knee_l_x = lerpf(knee_l_x, float(pose.get("knee_l_x", 0.0)), b)
 		hip_r_x = lerpf(hip_r_x, float(pose.get("hip_r_x", 0.0)), b)
 		knee_r_x = lerpf(knee_r_x, float(pose.get("knee_r_x", 0.0)), b)
+		foot_l_x = lerpf(foot_l_x, clampf(-(hip_l_x + knee_l_x) * 0.45, -0.35, 0.45), b)
+		foot_r_x = lerpf(foot_r_x, clampf(-(hip_r_x + knee_r_x) * 0.45, -0.35, 0.45), b)
 		skirt_f_rot = skirt_f_rot.lerp(pose.get("skirt_f", Vector3.ZERO) as Vector3, b)
 		skirt_b_rot = skirt_b_rot.lerp(pose.get("skirt_b", Vector3.ZERO) as Vector3, b)
 		torso_rot = torso_rot.lerp(pose.get("torso", Vector3.ZERO) as Vector3, b)
@@ -482,46 +640,46 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		_action_blend = lerpf(_action_blend, 0.0, clampf(delta * 10.0, 0.0, 1.0))
 
 	# --- Apply final joint transforms ---
-	if _pelvis != null:
-		_pelvis.position.y = pelvis_y
-		_pelvis.rotation = pelvis_rot
-	if _hip_l != null:
-		_hip_l.rotation.x = hip_l_x
-	if _knee_l != null:
-		_knee_l.rotation.x = knee_l_x
-	if _hip_r != null:
-		_hip_r.rotation.x = hip_r_x
-	if _knee_r != null:
-		_knee_r.rotation.x = knee_r_x
-	if _skirt_front != null:
-		_skirt_front.rotation = skirt_f_rot
-	if _skirt_back != null:
-		_skirt_back.rotation = skirt_b_rot
-	if _torso != null:
-		_torso.rotation = torso_rot
-	if _head != null:
-		_head.rotation = head_rot
-	if _shoulder_l != null:
-		_shoulder_l.rotation = sh_l_rot
-	if _forearm_l != null:
-		_forearm_l.rotation.x = fa_l_x
-	if _shoulder_r != null:
-		_shoulder_r.rotation = sh_r_rot
-	if _forearm_r != null:
-		_forearm_r.rotation.x = fa_r_x
-	if _feqiyane_l != null:
-		_feqiyane_l.rotation.x = feq_l_x
-		if supporting_left:
+	_set_pelvis_pos(Vector3(pelvis_x, pelvis_y, pelvis_z))
+	_set_part_euler(_pelvis, _b_pelvis, pelvis_rot)
+	_set_part_euler(_hip_l, _b_hip_l, Vector3(hip_l_x, 0.0, 0.0))
+	_set_part_euler(_knee_l, _b_knee_l, Vector3(knee_l_x, 0.0, 0.0))
+	_set_part_euler(_hip_r, _b_hip_r, Vector3(hip_r_x, 0.0, 0.0))
+	_set_part_euler(_knee_r, _b_knee_r, Vector3(knee_r_x, 0.0, 0.0))
+	_set_bone_euler(_b_foot_l, Vector3(foot_l_x, 0.0, 0.0))
+	_set_bone_euler(_b_foot_r, Vector3(foot_r_x, 0.0, 0.0))
+	_set_part_euler(_skirt_front, _b_skirt_f, skirt_f_rot)
+	_set_part_euler(_skirt_back, _b_skirt_b, skirt_b_rot)
+
+	if _skel != null:
+		# Split spine & neck naturally so torso/ribcage/head bend like a real human spine!
+		_set_bone_euler(_b_torso, torso_rot * 0.44)
+		_set_bone_euler(_b_chest, torso_rot * 0.56 + Vector3(breath * 0.012, 0.0, 0.0))
+		_set_bone_euler(_b_neck, head_rot * 0.38)
+		_set_bone_euler(_b_head, head_rot * 0.62)
+		_set_bone_euler(_b_veil, Vector3(_veil_pitch, 0.0, _veil_roll))
+		_set_bone_euler(_b_clav_l, clav_l_rot)
+		_set_bone_euler(_b_clav_r, clav_r_rot)
+		_set_bone_euler(_b_hand_l, hand_l_rot)
+		_set_bone_euler(_b_hand_r, hand_r_rot)
+	else:
+		_set_part_euler(_torso, _b_torso, torso_rot)
+		_set_part_euler(_head, _b_head, head_rot)
+
+	_set_part_euler(_shoulder_l, _b_sh_l, sh_l_rot)
+	_set_part_euler(_forearm_l, _b_fa_l, Vector3(fa_l_x, fa_l_y, 0.0))
+	_set_part_euler(_shoulder_r, _b_sh_r, sh_r_rot)
+	_set_part_euler(_forearm_r, _b_fa_r, Vector3(fa_r_x, fa_r_y, 0.0))
+
+	_set_part_euler(_feqiyane_l, _b_feq_l, Vector3(feq_l_x, 0.0, wind_sway * 0.6))
+	_set_part_euler(_feqiyane_r, _b_feq_r, Vector3(feq_r_x, 0.0, -wind_sway * 0.6))
+	if _skel == null:
+		if _feqiyane_l != null and supporting_left:
 			_hang_plumb(_feqiyane_l, wind_flutter)
-	if _feqiyane_r != null:
-		_feqiyane_r.rotation.x = feq_r_x
-		if leaning_on_right:
+		if _feqiyane_r != null and leaning_on_right:
 			_hang_plumb(_feqiyane_r, -wind_flutter)
 
 
-## With the arm held out sideways (around someone's back or across their shoulders),
-## a sleeve tail turned only about x would stick out along the arm: hang it straight
-## down from the wrist instead, upright in the body's frame.
 func _hang_plumb(tail: Node3D, flutter: float) -> void:
 	if _rig_owner == null or not tail.is_inside_tree():
 		return
@@ -545,7 +703,9 @@ func _sample_action_pose(action_name: String, t: float, hold_t: float) -> Dictio
 
 func update_npc_idle(delta: float) -> void:
 	_idle_time += delta
-	var breath: float = sin(_idle_time * 1.75)
+	var breath: float = sin(_idle_time * 1.65)
+	var slow_sway: float = sin(_idle_time * 0.52)
+	var sigh: float = pow(maxf(0.0, sin(_idle_time * 0.29 + 1.1)), 6.0)
 
 	var react_wave: float = 0.0
 	if _npc_react_duration > 0.0:
@@ -555,54 +715,79 @@ func update_npc_idle(delta: float) -> void:
 		if rt >= 1.0:
 			_npc_react_duration = 0.0
 
-	if _torso != null:
-		match npc_idle_style:
-			"daye":
-				_torso.rotation.x = breath * 0.022 - react_wave * 0.10
-				_torso.rotation.z = sin(_idle_time * 0.6) * 0.015
-			"sirin":
-				_torso.rotation.x = -0.06 + sin(_idle_time * 1.6) * 0.035 - react_wave * 0.12
-				_torso.rotation.y = sin(_idle_time * 0.85) * 0.06
-			"rostem":
-				_torso.rotation.x = breath * 0.016 - react_wave * 0.07
-				_torso.rotation.y = sin(_idle_time * 0.42) * 0.05
-			"hesen":
-				_torso.rotation.x = -0.04 + sin(_idle_time * 1.15) * 0.032 - react_wave * 0.09
-				_torso.rotation.z = sin(_idle_time * 0.72) * 0.028
-			_:
-				_torso.rotation.x = breath * 0.018
+	var torso_e := Vector3(breath * 0.018, 0.0, 0.0)
+	var sh_l_e := Vector3(0.42, 0.0, -0.18) if npc_seated else Vector3.ZERO
+	var sh_r_e := Vector3(0.42, 0.0, 0.18) if npc_seated else Vector3.ZERO
+	var fa_l_e := Vector3(0.85 if npc_seated else 0.18, 0.0, 0.0)
+	var fa_r_e := Vector3(0.85 if npc_seated else 0.20, 0.0, 0.0)
 
-	if npc_idle_style == "sirin":
-		if _shoulder_l != null:
-			_shoulder_l.rotation.x = sin(_idle_time * 2.1) * 0.08 + react_wave * 0.34
-		if _shoulder_r != null:
-			_shoulder_r.rotation.x = cos(_idle_time * 2.1) * 0.08 + react_wave * 0.38
-		if _forearm_r != null:
-			_forearm_r.rotation.x = 0.28 + react_wave * 0.55
-	elif npc_idle_style == "daye":
-		if _shoulder_r != null:
-			_shoulder_r.rotation.x = react_wave * 0.42
-		if _forearm_r != null:
-			_forearm_r.rotation.x = 0.25 + react_wave * 0.65
-	elif npc_idle_style == "rostem":
-		if _shoulder_r != null:
-			_shoulder_r.rotation.x = react_wave * 0.26
-		if _forearm_r != null:
-			_forearm_r.rotation.x = 0.22 + react_wave * 0.48
-	elif npc_idle_style == "hesen":
-		if _shoulder_r != null:
-			_shoulder_r.rotation.x = sin(_idle_time * 1.15) * 0.05 + react_wave * 0.36
-		if _forearm_r != null:
-			_forearm_r.rotation.x = 0.20 + react_wave * 0.56
+	match npc_idle_style:
+		"daye":
+			# Tired, steady seated breathing with occasional deep sigh & quiet hand settle
+			torso_e = Vector3(breath * 0.026 - sigh * 0.042 - react_wave * 0.11, slow_sway * 0.025, sin(_idle_time * 0.42) * 0.018)
+			if npc_seated:
+				sh_l_e = Vector3(0.42 + sin(_idle_time * 0.7) * 0.018, 0.0, -0.18)
+				sh_r_e = Vector3(0.42 + react_wave * 0.26, 0.0, 0.18)
+				fa_l_e = Vector3(0.86 + sigh * 0.04, 0.0, 0.0)
+				fa_r_e = Vector3(0.86 + react_wave * 0.34, 0.0, 0.0)
+			else:
+				sh_l_e = Vector3(0.06 + sin(_idle_time * 0.7) * 0.02, 0.0, 0.04)
+				sh_r_e = Vector3(0.08 + react_wave * 0.40, 0.0, -0.04)
+				fa_l_e = Vector3(0.24 + sigh * 0.05, 0.0, 0.0)
+				fa_r_e = Vector3(0.26 + react_wave * 0.62, 0.0, 0.0)
+		"sirin":
+			# Practical rhythmic tending of hearth/dough with subtle alternating forearm work
+			var work: float = sin(_idle_time * 2.2)
+			torso_e = Vector3(-0.065 + sin(_idle_time * 1.4) * 0.036 - react_wave * 0.12, sin(_idle_time * 0.78) * 0.075, work * 0.018)
+			sh_l_e = Vector3(0.09 + work * 0.09 + react_wave * 0.30, 0.0, 0.05)
+			sh_r_e = Vector3(0.12 - work * 0.09 + react_wave * 0.38, 0.0, -0.05)
+			fa_l_e = Vector3(0.32 + maxf(0.0, work) * 0.16, 0.0, 0.0)
+			fa_r_e = Vector3(0.30 + react_wave * 0.52 + maxf(0.0, -work) * 0.16, 0.0, 0.0)
+		"rostem":
+			# Watchful elder scanning the valley with subtle standing weight shift
+			torso_e = Vector3(breath * 0.018 - react_wave * 0.07, sin(_idle_time * 0.38) * 0.065, slow_sway * 0.018)
+			sh_r_e = Vector3(0.05 + react_wave * 0.25, 0.0, -0.04)
+			fa_r_e = Vector3(0.22 + react_wave * 0.45, 0.0, 0.0)
+		"hesen":
+			# Dengbêj gently swaying to his own hummed lawik cadence
+			torso_e = Vector3(-0.045 + sin(_idle_time * 1.08) * 0.038 - react_wave * 0.09, sin(_idle_time * 0.48) * 0.045, sin(_idle_time * 0.68) * 0.034)
+			if npc_seated:
+				sh_l_e = Vector3(0.42, 0.0, -0.18)
+				sh_r_e = Vector3(0.42 + sin(_idle_time * 1.08) * 0.035 + react_wave * 0.22, 0.0, 0.18)
+				fa_l_e = Vector3(0.85, 0.0, 0.0)
+				fa_r_e = Vector3(0.85 + react_wave * 0.30, 0.0, 0.0)
+			else:
+				sh_r_e = Vector3(sin(_idle_time * 1.08) * 0.06 + react_wave * 0.36, 0.0, -0.03)
+				fa_r_e = Vector3(0.24 + react_wave * 0.56, 0.0, 0.0)
+		_:
+			torso_e = Vector3(breath * 0.020, slow_sway * 0.02, 0.0)
+
+	if _skel != null:
+		_set_bone_euler(_b_torso, torso_e * 0.42)
+		_set_bone_euler(_b_chest, torso_e * 0.58)
+		_set_bone_euler(_b_clav_l, Vector3(0.0, 0.0, -breath * 0.016))
+		_set_bone_euler(_b_clav_r, Vector3(0.0, 0.0, breath * 0.016))
+		_set_bone_euler(_b_veil, Vector3(sin(_idle_time * 2.2) * 0.04, 0.0, sin(_idle_time * 1.4) * 0.035))
+	else:
+		_set_part_euler(_torso, _b_torso, torso_e)
+
+	_set_part_euler(_shoulder_l, _b_sh_l, sh_l_e)
+	_set_part_euler(_forearm_l, _b_fa_l, fa_l_e)
+	_set_part_euler(_shoulder_r, _b_sh_r, sh_r_e)
+	_set_part_euler(_forearm_r, _b_fa_r, fa_r_e)
 
 	# Gentle warm gaze tracking toward Avin when she approaches within 5.5m
-	if _head != null and _rig_owner != null:
-		var target_yaw: float = sin(_idle_time * 0.52) * (0.22 if npc_idle_style == "rostem" else 0.08)
-		if _look_target != null and is_instance_valid(_look_target):
-			var dist: float = _rig_owner.global_position.distance_to(_look_target.global_position)
-			if dist < 5.5:
-				var local_target: Vector3 = _rig_owner.to_local(_look_target.global_position)
-				var desired: float = atan2(-local_target.x, -local_target.z)
-				target_yaw = clampf(desired, -0.75, 0.75)
-		_head.rotation.y = lerp_angle(_head.rotation.y, target_yaw, clampf(delta * 3.5, 0.0, 1.0))
-		_head.rotation.x = breath * 0.016 - react_wave * 0.14
+	var target_yaw: float = sin(_idle_time * 0.48) * (0.24 if npc_idle_style == "rostem" else 0.09)
+	if _look_target != null and is_instance_valid(_look_target) and _rig_owner != null:
+		var dist: float = _rig_owner.global_position.distance_to(_look_target.global_position)
+		if dist < 5.5:
+			var local_target: Vector3 = _rig_owner.to_local(_look_target.global_position)
+			var desired: float = atan2(-local_target.x, -local_target.z)
+			target_yaw = clampf(desired, -0.78, 0.78)
+	_npc_look_yaw = lerp_angle(_npc_look_yaw, target_yaw, clampf(delta * 3.5, 0.0, 1.0))
+	var head_e := Vector3(breath * 0.018 - sigh * 0.03 - react_wave * 0.14, _npc_look_yaw, slow_sway * 0.015)
+	if _skel != null:
+		_set_bone_euler(_b_neck, head_e * 0.36)
+		_set_bone_euler(_b_head, head_e * 0.64)
+	else:
+		_set_part_euler(_head, _b_head, head_e)

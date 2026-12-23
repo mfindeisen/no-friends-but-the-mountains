@@ -29,6 +29,19 @@ var ground_at: Callable = Callable()
 var _rng := RandomNumberGenerator.new()
 var _visual: Node3D = null
 var _model: Node3D = null
+var _skel: Skeleton3D = null
+var _b_body: int = -1
+var _b_neck: int = -1
+var _b_head: int = -1
+var _b_ear_l: int = -1
+var _b_ear_r: int = -1
+var _b_tail: int = -1
+var _b_leg_fl: int = -1
+var _b_leg_fr: int = -1
+var _b_leg_bl: int = -1
+var _b_leg_br: int = -1
+var _body_base_pos: Vector3 = Vector3(0.0, 0.56, 0.0)
+
 var _body: Node3D = null
 var _neck: Node3D = null
 var _head: Node3D = null
@@ -89,20 +102,44 @@ func _ready() -> void:
 	shadow.scale = Vector3(1.15 * body_scale, 1.0, 1.55 * body_scale)
 	_visual.add_child(shadow)
 
-	_body = _find_node(_model, "Body")
-	_neck = _find_node(_model, "NeckPivot")
-	_head = _find_node(_model, "HeadPivot")
-	_ear_l = _find_node(_model, "EarL")
-	_ear_r = _find_node(_model, "EarR")
-	_tail = _find_node(_model, "TailPivot")
-	_leg_fl = _find_node(_model, "LegFL")
-	_leg_fr = _find_node(_model, "LegFR")
-	_leg_bl = _find_node(_model, "LegBL")
-	_leg_br = _find_node(_model, "LegBR")
-	if _body != null:
-		_body_base_y = _body.position.y
+	_skel = VillagerLook.find_skeleton(_model)
+	if _skel != null:
+		_b_body = _skel.find_bone("Body")
+		_b_neck = _skel.find_bone("NeckPivot")
+		_b_head = _skel.find_bone("HeadPivot")
+		_b_ear_l = _skel.find_bone("EarL")
+		_b_ear_r = _skel.find_bone("EarR")
+		_b_tail = _skel.find_bone("TailPivot")
+		_b_leg_fl = _skel.find_bone("LegFL")
+		_b_leg_fr = _skel.find_bone("LegFR")
+		_b_leg_bl = _skel.find_bone("LegBL")
+		_b_leg_br = _skel.find_bone("LegBR")
+		if _b_body >= 0:
+			_body_base_pos = _skel.get_bone_rest(_b_body).origin
+			_body_base_y = _body_base_pos.y
+	else:
+		_body = _find_node(_model, "Body")
+		_neck = _find_node(_model, "NeckPivot")
+		_head = _find_node(_model, "HeadPivot")
+		_ear_l = _find_node(_model, "EarL")
+		_ear_r = _find_node(_model, "EarR")
+		_tail = _find_node(_model, "TailPivot")
+		_leg_fl = _find_node(_model, "LegFL")
+		_leg_fr = _find_node(_model, "LegFR")
+		_leg_bl = _find_node(_model, "LegBL")
+		_leg_br = _find_node(_model, "LegBR")
+		if _body != null:
+			_body_base_pos = _body.position
+			_body_base_y = _body.position.y
 
 	_snap_to_ground_and_slope(1.0)
+
+
+func _set_rot(legacy: Node3D, bi: int, euler: Vector3) -> void:
+	if _skel != null and bi >= 0:
+		_skel.set_bone_pose_rotation(bi, Basis.from_euler(euler, EULER_ORDER_YXZ).get_rotation_quaternion())
+	elif legacy != null:
+		legacy.rotation = euler
 
 
 func _find_node(node: Node, target_name: String) -> Node3D:
@@ -120,6 +157,21 @@ func _apply_coat_palette(node: Node, pal: Dictionary) -> void:
 		var mi := node as MeshInstance3D
 		if mi.mesh != null:
 			for i in mi.mesh.get_surface_count():
+				var base_mat := mi.mesh.surface_get_material(i)
+				if base_mat != null and base_mat.resource_name == "Mat_CastAtlas":
+					var img := Image.create_empty(32, 1, false, Image.FORMAT_RGBA8)
+					img.fill(Color(0.0, 0.0, 0.0, 0.0))
+					var c0: Color = pal["coat"]
+					var c1: Color = pal["belly"]
+					var c2: Color = pal["horn"]
+					img.set_pixel(0, 0, Color(c0.r, c0.g, c0.b, 1.0))
+					img.set_pixel(1, 0, Color(c1.r, c1.g, c1.b, 1.0))
+					img.set_pixel(2, 0, Color(c2.r, c2.g, c2.b, 1.0))
+					var sm := WorldStyle.get_character_atlas_material().duplicate() as ShaderMaterial
+					sm.set_shader_parameter("palette_tex", ImageTexture.create_from_image(img))
+					sm.set_shader_parameter("use_palette", true)
+					mi.set_surface_override_material(i, sm)
+					continue
 				var src := mi.get_active_material(i) as StandardMaterial3D
 				if src == null:
 					continue
@@ -247,30 +299,28 @@ func _process(delta: float) -> void:
 	_smooth_head_x = lerpf(_smooth_head_x, want_head_x, neck_rate)
 	_smooth_head_y = lerpf(_smooth_head_y, want_head_y, neck_rate)
 
-	if _neck != null:
-		_neck.rotation = Vector3(_smooth_neck_x, _smooth_neck_y, 0.0)
-	if _head != null:
-		_head.rotation = Vector3(_smooth_head_x, _smooth_head_y, 0.0)
+	_set_rot(_neck, _b_neck, Vector3(_smooth_neck_x, _smooth_neck_y, 0.0))
+	_set_rot(_head, _b_head, Vector3(_smooth_head_x, _smooth_head_y, 0.0))
 
 	# Subtle breathing & slight forward weight shift while grazing low
 	var graze_drop: float = clampf(-_smooth_neck_x / 1.2, 0.0, 1.0) * 0.028
 	var breath: float = sin(_time * 2.2) * 0.008
-	if _body != null:
-		_body.position.y = _body_base_y - graze_drop + breath + absf(sin(_gait_phase)) * 0.016 * _smooth_move
-		_body.rotation.x = -graze_drop * 1.4
-		_body.rotation.z = sin(_gait_phase) * 0.03 * _smooth_move
+	var body_y: float = _body_base_y - graze_drop + breath + absf(sin(_gait_phase)) * 0.016 * _smooth_move
+	var body_rot := Vector3(-graze_drop * 1.4, 0.0, sin(_gait_phase) * 0.03 * _smooth_move)
+	if _skel != null and _b_body >= 0:
+		_skel.set_bone_pose_position(_b_body, Vector3(_body_base_pos.x, body_y, _body_base_pos.z))
+		_set_rot(null, _b_body, body_rot)
+	elif _body != null:
+		_body.position.y = body_y
+		_body.rotation = body_rot
 
 	# Diagonal quadrupedal step cycle + subtle braced grazing stance
 	var stride: float = 0.34 * _smooth_move
 	var brace: float = clampf(-_smooth_neck_x / 1.2, 0.0, 1.0) * (1.0 - _smooth_move) * 0.06
-	if _leg_fl != null:
-		_leg_fl.rotation.x = sin(_gait_phase) * stride + brace
-	if _leg_fr != null:
-		_leg_fr.rotation.x = sin(_gait_phase + PI) * stride - brace * 0.65
-	if _leg_bl != null:
-		_leg_bl.rotation.x = sin(_gait_phase + PI) * stride
-	if _leg_br != null:
-		_leg_br.rotation.x = sin(_gait_phase) * stride
+	_set_rot(_leg_fl, _b_leg_fl, Vector3(sin(_gait_phase) * stride + brace, 0.0, 0.0))
+	_set_rot(_leg_fr, _b_leg_fr, Vector3(sin(_gait_phase + PI) * stride - brace * 0.65, 0.0, 0.0))
+	_set_rot(_leg_bl, _b_leg_bl, Vector3(sin(_gait_phase + PI) * stride, 0.0, 0.0))
+	_set_rot(_leg_br, _b_leg_br, Vector3(sin(_gait_phase) * stride, 0.0, 0.0))
 
 	# Periodic ear flicks & alert ear perk
 	_next_ear_flick -= delta
@@ -282,10 +332,8 @@ func _process(delta: float) -> void:
 		_ear_flick_t = maxf(0.0, _ear_flick_t - delta)
 		flick = sin((_ear_flick_t / 0.28) * PI * 2.0) * 0.28
 	var ear_perk: float = 0.22 if _state == State.ALERT else 0.0
-	if _ear_l != null:
-		_ear_l.rotation = Vector3(ear_perk * 0.5, ear_perk, flick)
-	if _ear_r != null:
-		_ear_r.rotation = Vector3(ear_perk * 0.5, -ear_perk, -flick * 0.6)
+	_set_rot(_ear_l, _b_ear_l, Vector3(ear_perk * 0.5, ear_perk, flick))
+	_set_rot(_ear_r, _b_ear_r, Vector3(ear_perk * 0.5, -ear_perk, -flick * 0.6))
 
 	# Short upturned tail twitch
 	_next_tail_flick -= delta
@@ -296,8 +344,7 @@ func _process(delta: float) -> void:
 	if _tail_flick_t > 0.0:
 		_tail_flick_t = maxf(0.0, _tail_flick_t - delta)
 		tail_wag = sin((_tail_flick_t / 0.36) * PI * 3.0) * 0.32
-	if _tail != null:
-		_tail.rotation = Vector3(0.08 if _state == State.ALERT else 0.0, tail_wag, 0.0)
+	_set_rot(_tail, _b_tail, Vector3(0.08 if _state == State.ALERT else 0.0, tail_wag, 0.0))
 
 
 func _advance_idle_state() -> void:

@@ -536,10 +536,11 @@ func _add_boundary_wall(
 	return sb
 
 
-func _attach_npc_animator(npc_node: Node3D, style: String) -> HumanoidAnimator:
+func _attach_npc_animator(npc_node: Node3D, style: String, seated: bool = false) -> HumanoidAnimator:
 	var anim := HumanoidAnimator.new()
 	anim.name = "NpcAnimator"
 	anim.npc_idle_style = style
+	anim.npc_seated = seated
 	npc_node.add_child(anim)
 	anim.bind_to_model(npc_node)
 	anim.set_look_target(avin)

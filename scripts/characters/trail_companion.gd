@@ -45,10 +45,20 @@ func _ready() -> void:
 ## Builds the rig. `leaning` puts the right arm across the shoulders of whoever walks
 ## at the companion's right (Avîn, while escorting).
 func setup(kind: VillagerLook.Kind, colors: Dictionary, body_scale: float, stoop_deg: float, leaning: bool) -> void:
+	_setup_with_model(VillagerLook.build_fixed(kind, colors, body_scale), stoop_deg, leaning)
+
+
+## Builds the rig using a character's own skinned GLB (daye.glb, mam_rostem.glb, ...).
+func setup_scene(packed: PackedScene, body_scale: float, stoop_deg: float, leaning: bool) -> void:
+	var model := packed.instantiate() as Node3D
+	model.scale = Vector3.ONE * body_scale
+	_setup_with_model(model, stoop_deg, leaning)
+
+
+func _setup_with_model(model: Node3D, stoop_deg: float, leaning: bool) -> void:
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
-	var model: Node3D = VillagerLook.build_fixed(kind, colors, body_scale)
 	model.rotation.x = deg_to_rad(stoop_deg)
 	_visual.add_child(model)
 	_anim = HumanoidAnimator.new()

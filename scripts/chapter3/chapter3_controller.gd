@@ -12,9 +12,10 @@ const SHELTER2_Z: float = -36.0
 const SCARF_Z: float = -43.5
 const CREST_Z: float = -56.0
 
-const HESEN_COLORS: Dictionary = {
-	"Mat_HairDark": Color("#B6B2AC"), "Mat_Skin_Villager": Color("#CFA98A"),
-}
+const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
+const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
+const ROSTEM_SCENE: PackedScene = preload("res://assets/models/mam_rostem.glb")
+const HESEN_SCENE: PackedScene = preload("res://assets/models/bapir_hesen.glb")
 
 @onready var pass_sun: DirectionalLight3D = $PassSun
 @onready var npcs_root: Node3D = $NPCsRoot
@@ -251,11 +252,32 @@ func _march_group_to_stage(stage: int, on_all_arrived: Callable) -> void:
 		)
 
 
+func _spawn_member_scene(
+	mname: String,
+	packed: PackedScene,
+	body_scale: float,
+	stoop_deg: float,
+	breath_y: float
+) -> TrailCompanion:
+	var c := TrailCompanion.new()
+	c.name = mname
+	c.avin = avin
+	c.ground_at = _pass_point
+	npcs_root.add_child(c)
+	c.setup_scene(packed, body_scale, stoop_deg, false)
+	c.set_crouched(true, true)
+	var vis: Node3D = c.get_node_or_null("Visual") as Node3D
+	if vis != null:
+		vis.add_child(OrganicFX.make_cold_breath(Vector3(0.0, breath_y * 0.65, -0.18)))
+	_group.append(c)
+	return c
+
+
 func _build_group_and_interactables() -> void:
-	_daye = _spawn_member("Daye", VillagerLook.Kind.WOMAN, Chapter2Controller.DAYE_COLORS, 0.96, 6.0, 1.32)
-	_spawn_member("Sirin", VillagerLook.Kind.WOMAN, Chapter2Controller.SIRIN_COLORS, 0.98, 2.0, 1.36)
-	_spawn_member("Rostem", VillagerLook.Kind.OLD_MAN, Chapter2Controller.ROSTEM_COLORS, 1.02, 4.0, 1.44)
-	_spawn_member("Hesen", VillagerLook.Kind.OLD_MAN, HESEN_COLORS, 0.98, 7.0, 1.38)
+	_daye = _spawn_member_scene("Daye", DAYE_SCENE, 1.0, 6.0, 1.32)
+	_spawn_member_scene("Sirin", SIRIN_SCENE, 1.0, 2.0, 1.36)
+	_spawn_member_scene("Rostem", ROSTEM_SCENE, 1.0, 4.0, 1.44)
+	_spawn_member_scene("Hesen", HESEN_SCENE, 1.0, 7.0, 1.38)
 	_spawn_member("Gule", VillagerLook.Kind.OLD_WOMAN, {}, 0.92, 11.0, 1.24)
 	_hevi = _spawn_member("Hevi", VillagerLook.Kind.GIRL, {}, 0.72, 0.0, 0.96)
 	_spawn_member("Azad", VillagerLook.Kind.BOY, {}, 0.66, 0.0, 0.88)

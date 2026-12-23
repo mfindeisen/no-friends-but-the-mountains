@@ -178,15 +178,16 @@ func _show_surfaces_with_material(root_node: Node, material_name: String) -> voi
 
 
 func _build_npcs_and_interactables() -> void:
-	# 1. Daye seated under the shelter
+	# 1. Daye seated cross-legged under the shelter
 	_daye_pos = Vector3(-5.2, ridge_y(-5.2, 3.6), 3.6)
 	var daye := DAYE_SCENE.instantiate() as Node3D
 	daye.name = "Daye"
 	daye.position = _daye_pos
 	daye.rotation_degrees.y = -132.0
 	npcs_root.add_child(daye)
+	StrandedVillager.pose_model_static(daye, StrandedVillager.Pose.SIT_CROSS)
 	daye.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.92, -0.22)))
-	_daye_animator = _attach_npc_animator(daye, "daye")
+	_daye_animator = _attach_npc_animator(daye, "daye", true)
 	_daye_zone = _add_interact_zone("DayeZone", _daye_pos + Vector3(0.9, 0.9, -0.5), 1.0, "Speak with Dayê", false, _on_interact_daye)
 
 	# 2. Xaltika Sirin by the campfire ring & caydan
@@ -207,6 +208,10 @@ func _build_npcs_and_interactables() -> void:
 	rostem.position = _rostem_pos
 	rostem.rotation_degrees.y = -92.0
 	npcs_root.add_child(rostem)
+	var staff := VillagerLook.make_stick(1.38)
+	staff.position = Vector3(0.32, 0.69, -0.22)
+	staff.rotation_degrees = Vector3(-4.0, 0.0, 4.0)
+	rostem.add_child(staff)
 	rostem.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 1.48, -0.20)))
 	_rostem_animator = _attach_npc_animator(rostem, "rostem")
 	_rostem_zone = _add_interact_zone("RostemZone", _rostem_pos + Vector3(-0.8, 0.9, 0.0), 1.0, "Speak with Mam Rostem", false, _on_interact_rostem)
@@ -218,10 +223,11 @@ func _build_npcs_and_interactables() -> void:
 	hesen.position = _hesen_pos
 	hesen.rotation_degrees.y = 148.0
 	npcs_root.add_child(hesen)
+	StrandedVillager.pose_model_static(hesen, StrandedVillager.Pose.SIT_CROSS)
 	hesen.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.92, -0.22)))
 	# "I heard you humming under the tarp": his lawik, heard only near him.
 	hesen.add_child(AudioManager.make_spatial_loop("hum", -9.0, 11.0))
-	_hesen_animator = _attach_npc_animator(hesen, "hesen")
+	_hesen_animator = _attach_npc_animator(hesen, "hesen", true)
 	# Subtle pale overcast mist wisps drifting along the eastern & southern cliff rims.
 	var east_mist: GPUParticles3D = OrganicFX.make_cliff_mist(2.4, 8.5)
 	east_mist.position = Vector3(14.8, ridge_y(13.0, -1.5) - 0.4, -1.5)

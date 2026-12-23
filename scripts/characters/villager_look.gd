@@ -35,6 +35,19 @@ const SERPOS_OLD: Array[Color] = [Color("#F3EDE2"), Color("#FFFFFF"), Color("#2E
 const RIBBON: Array[Color] = [Color("#B0303A"), Color("#2F6A8A"), Color("#C9A13A"), Color("#5A8A3A")]
 const HAIR_SILVER := Color("#DAD8DD")
 
+## Must match SLOT_NAMES in tools/gen_characters.py exactly.
+const ATLAS_PALETTE_SIZE: int = 32
+const ATLAS_SLOTS: Dictionary = {
+	"Mat_TealKiras": 0, "Mat_TealDeep": 1, "Mat_BurgundyElek": 2, "Mat_CreamSerpos": 3,
+	"Mat_CreamShade": 4, "Mat_CrimsonRib": 5, "Mat_HairDark": 6, "Mat_Skin_Avin": 7,
+	"Mat_OliveSapik": 8, "Mat_OliveDark": 9, "Mat_OliveLapel": 10, "Mat_ShirtCream": 11,
+	"Mat_Cemedani": 12, "Mat_Skin_Villager": 13, "Mat_PlumKiras": 14, "Mat_PlumVest": 15,
+	"Mat_PlumHevri": 16, "Mat_Skin_Daye": 17, "Mat_MossKiras": 18, "Mat_SaffronElek": 19,
+	"Mat_ApronLinen": 20, "Mat_GreenHevri": 21, "Mat_Skin_Sirin": 22, "Mat_GoldTrim": 23,
+	"Mat_GoldCoin": 24, "Mat_KelimSash": 25, "Mat_HairSaltPep": 26, "Mat_HairSilver": 27,
+	"Mat_HairChestnut": 28, "Mat_Skin_Rostem": 29, "Mat_HesenBeard": 30,
+}
+
 
 static func is_child(kind: Kind) -> bool:
 	return kind == Kind.BOY or kind == Kind.GIRL
@@ -91,9 +104,27 @@ static func build_fixed(kind: Kind, colors: Dictionary, body_scale: float = 1.0)
 ## Leg length relative to an adult's, including body scale: scales gait speeds and
 ## the sitting/kneeling pelvis heights.
 static func leg_ratio(model: Node3D) -> float:
-	var pelvis := find_by_prefix(model, "Pelvis")
-	var base: float = pelvis.position.y if pelvis != null else ADULT_PELVIS_Y
+	var base: float = ADULT_PELVIS_Y
+	var skel := find_skeleton(model)
+	if skel != null:
+		var bi: int = skel.find_bone("Pelvis")
+		if bi >= 0:
+			base = skel.get_bone_rest(bi).origin.y
+	else:
+		var pelvis := find_by_prefix(model, "Pelvis")
+		if pelvis != null:
+			base = pelvis.position.y
 	return base / ADULT_PELVIS_Y * model.scale.y
+
+
+static func find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for c in node.get_children():
+		var found := find_skeleton(c)
+		if found != null:
+			return found
+	return null
 
 
 static func _apply_palette(model: Node3D, kind: Kind, rng: RandomNumberGenerator) -> void:
@@ -133,7 +164,11 @@ static func _recolor(node: Node, colors: Dictionary, cache: Dictionary) -> void:
 	var mi := node as MeshInstance3D
 	if mi != null and mi.mesh != null:
 		for i in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(i) as StandardMaterial3D
+			var base_mat := mi.mesh.surface_get_material(i)
+			if base_mat != null and base_mat.resource_name == "Mat_CastAtlas":
+				mi.set_surface_override_material(i, _make_atlas_palette_material(colors, cache))
+				continue
+			var mat := base_mat as StandardMaterial3D
 			if mat == null or not colors.has(mat.resource_name):
 				continue
 			if not cache.has(mat.resource_name):
@@ -143,6 +178,29 @@ static func _recolor(node: Node, colors: Dictionary, cache: Dictionary) -> void:
 			mi.set_surface_override_material(i, cache[mat.resource_name])
 	for c in node.get_children():
 		_recolor(c, colors, cache)
+
+
+static func _make_atlas_palette_material(colors: Dictionary, cache: Dictionary) -> ShaderMaterial:
+	if colors.is_empty():
+		return WorldStyle.get_character_atlas_material()
+	if cache.has("__atlas_mat"):
+		return cache["__atlas_mat"]
+	var img := Image.create_empty(ATLAS_PALETTE_SIZE, 1, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var any_set: bool = false
+	for k in colors:
+		if ATLAS_SLOTS.has(k):
+			var c: Color = colors[k]
+			img.set_pixel(int(ATLAS_SLOTS[k]), 0, Color(c.r, c.g, c.b, 1.0))
+			any_set = true
+	if not any_set:
+		return WorldStyle.get_character_atlas_material()
+	var tex := ImageTexture.create_from_image(img)
+	var sm := WorldStyle.get_character_atlas_material().duplicate() as ShaderMaterial
+	sm.set_shader_parameter("palette_tex", tex)
+	sm.set_shader_parameter("use_palette", true)
+	cache["__atlas_mat"] = sm
+	return sm
 
 
 ## A plain oak walking stick, `length` long, centred on its own origin.

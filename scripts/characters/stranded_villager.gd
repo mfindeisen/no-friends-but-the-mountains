@@ -89,9 +89,15 @@ const POSES: Dictionary = {
 ## use instead of the random villager palette, and the body scale.
 @export var fixed_colors: Dictionary = {}
 @export var fixed_scale: float = 1.0
+## Optional dedicated character scene (daye.glb, xaltika_sirin.glb, mam_rostem.glb, bapir_hesen.glb).
+var fixed_scene: PackedScene = null
 
 var _visual: Node3D = null
 var _model: Node3D = null
+var _skel: Skeleton3D = null
+var _b_torso: int = -1
+var _b_head: int = -1
+var _b_chest: int = -1
 var _torso: Node3D = null
 var _head: Node3D = null
 var _torso_rest: Vector3 = Vector3.ZERO
@@ -110,7 +116,10 @@ func _ready() -> void:
 	_visual.name = "Visual"
 	_visual.rotation.y = deg_to_rad(facing_deg)
 	add_child(_visual)
-	if fixed_colors.is_empty():
+	if fixed_scene != null:
+		_model = fixed_scene.instantiate() as Node3D
+		_model.scale = Vector3.ONE * fixed_scale
+	elif fixed_colors.is_empty():
 		_model = VillagerLook.build(kind, rng)
 	else:
 		_model = VillagerLook.build_fixed(kind, fixed_colors, fixed_scale)
@@ -132,6 +141,10 @@ func _pivot(prefix: String) -> Node3D:
 
 func _apply_pose() -> void:
 	var p: Dictionary = POSES[pose]
+	_skel = VillagerLook.find_skeleton(_model)
+	if _skel != null:
+		_apply_skeleton_pose(p)
+		return
 	var pelvis := _pivot("Pelvis")
 	if pelvis != null and p.has("pelvis_y"):
 		var base_ratio: float = pelvis.position.y / VillagerLook.ADULT_PELVIS_Y
@@ -167,6 +180,78 @@ func _apply_pose() -> void:
 	_model.rotation = p.get("root", Vector3.ZERO)
 
 
+## Poses a skinned character model directly into one of the static poses (e.g. seating
+## Dayê or Bapîr Hesen cross-legged while HumanoidAnimator still drives their breathing).
+static func pose_model_static(model: Node3D, target_pose: Pose) -> void:
+	var skel := VillagerLook.find_skeleton(model)
+	if skel == null:
+		return
+	var p: Dictionary = POSES[target_pose]
+	var bi_pelvis: int = skel.find_bone("Pelvis")
+	if bi_pelvis >= 0 and p.has("pelvis_y"):
+		var rest: Vector3 = skel.get_bone_rest(bi_pelvis).origin
+		var ratio: float = rest.y / VillagerLook.ADULT_PELVIS_Y
+		skel.set_bone_pose_position(bi_pelvis, Vector3(rest.x, float(p["pelvis_y"]) * ratio, rest.z))
+	for pair in [["hip_l", "HipL"], ["hip_r", "HipR"], ["sh_l", "ShoulderL"], ["sh_r", "ShoulderR"],
+			["skirt_f", "SkirtFront"], ["skirt_b", "SkirtBack"]]:
+		var bi: int = skel.find_bone(pair[1])
+		if bi >= 0 and p.has(pair[0]):
+			skel.set_bone_pose_rotation(bi, Basis.from_euler(p[pair[0]], EULER_ORDER_YXZ).get_rotation_quaternion())
+	for pair in [["knee_l", "KneeL"], ["knee_r", "KneeR"], ["fa_l", "ForearmL"], ["fa_r", "ForearmR"]]:
+		var bi: int = skel.find_bone(pair[1])
+		if bi >= 0 and p.has(pair[0]):
+			skel.set_bone_pose_rotation(bi, Basis.from_euler(Vector3(float(p[pair[0]]), 0.0, 0.0), EULER_ORDER_YXZ).get_rotation_quaternion())
+	for pair in [["skirt_f_len", "SkirtFront"], ["skirt_b_len", "SkirtBack"]]:
+		var bi: int = skel.find_bone(pair[1])
+		if bi >= 0 and p.has(pair[0]):
+			skel.set_bone_pose_scale(bi, Vector3(1.0, float(p[pair[0]]), 1.0))
+	for side in ["FeqiyaneL", "FeqiyaneR"]:
+		var bi: int = skel.find_bone(side)
+		if bi >= 0:
+			skel.set_bone_pose_rotation(bi, Basis.from_euler(Vector3(float(p.get("feq", 0.0)), 0.0, 0.0), EULER_ORDER_YXZ).get_rotation_quaternion())
+
+
+func _apply_skeleton_pose(p: Dictionary) -> void:
+	var bi_pelvis: int = _skel.find_bone("Pelvis")
+	if bi_pelvis >= 0 and p.has("pelvis_y"):
+		var rest: Vector3 = _skel.get_bone_rest(bi_pelvis).origin
+		var ratio: float = rest.y / VillagerLook.ADULT_PELVIS_Y
+		_skel.set_bone_pose_position(bi_pelvis, Vector3(rest.x, float(p["pelvis_y"]) * ratio, rest.z))
+
+	var set_bone := func(bname: String, euler: Vector3) -> void:
+		var bi: int = _skel.find_bone(bname)
+		if bi >= 0:
+			_skel.set_bone_pose_rotation(bi, Basis.from_euler(euler, EULER_ORDER_YXZ).get_rotation_quaternion())
+
+	for pair in [["hip_l", "HipL"], ["hip_r", "HipR"], ["sh_l", "ShoulderL"], ["sh_r", "ShoulderR"],
+			["skirt_f", "SkirtFront"], ["skirt_b", "SkirtBack"]]:
+		if p.has(pair[0]):
+			set_bone.call(pair[1], p[pair[0]])
+	for pair in [["knee_l", "KneeL"], ["knee_r", "KneeR"], ["fa_l", "ForearmL"], ["fa_r", "ForearmR"]]:
+		if p.has(pair[0]):
+			set_bone.call(pair[1], Vector3(float(p[pair[0]]), 0.0, 0.0))
+	for pair in [["skirt_f_len", "SkirtFront"], ["skirt_b_len", "SkirtBack"]]:
+		var bi: int = _skel.find_bone(pair[1])
+		if bi >= 0 and p.has(pair[0]):
+			_skel.set_bone_pose_scale(bi, Vector3(1.0, float(p[pair[0]]), 1.0))
+	for side in ["FeqiyaneL", "FeqiyaneR"]:
+		set_bone.call(side, Vector3(float(p.get("feq", 0.0)), 0.0, 0.0))
+
+	var torso_e: Vector3 = p.get("torso", Vector3.ZERO)
+	var head_e: Vector3 = p.get("head", Vector3.ZERO)
+	head_e.z += head_lean
+	set_bone.call("Torso", torso_e * 0.45)
+	set_bone.call("Chest", torso_e * 0.55)
+	set_bone.call("Neck", head_e * 0.35)
+	set_bone.call("HeadPivot", head_e * 0.65)
+	_b_torso = _skel.find_bone("Torso")
+	_b_chest = _skel.find_bone("Chest")
+	_b_head = _skel.find_bone("HeadPivot")
+	_torso_rest = torso_e
+	_head_rest = head_e
+	_model.rotation = p.get("root", Vector3.ZERO)
+
+
 func _lay_stick() -> void:
 	# Laid on the ground beside the figure, along its right side.
 	var s: float = _model.scale.y
@@ -177,6 +262,19 @@ func _lay_stick() -> void:
 
 
 func _snap_to_ground() -> void:
+	# Skinned meshes report rest-pose AABBs, so use known seated/lying ground offsets for them.
+	if _skel != null:
+		var s: float = _model.scale.y
+		var bounds := AABB(Vector3(-0.28 * s, 0.0, -0.28 * s), Vector3(0.56 * s, 0.95 * s, 0.56 * s))
+		if pose in [Pose.LIE_SIDE, Pose.LIE_FRONT, Pose.LIE_BACK]:
+			_model.position.y = 0.14 * s
+			bounds = AABB(Vector3(-0.35 * s, 0.0, -0.82 * s), Vector3(0.70 * s, 0.36 * s, 1.64 * s))
+		elif pose in [Pose.SIT_WALL, Pose.SIT_CROSS, Pose.SIT_HEELS]:
+			_model.position.y = -0.04 * s
+		elif pose == Pose.KNEEL_TEND:
+			_model.position.y = -0.02 * s
+		_add_blocker(bounds)
+		return
 	var inv: Transform3D = global_transform.affine_inverse()
 	var bounds := AABB()
 	var first: bool = true
@@ -214,6 +312,12 @@ func _add_blocker(bounds: AABB) -> void:
 func _process(delta: float) -> void:
 	_time += delta * _rate
 	var breath: float = sin(_time)
+	if _skel != null:
+		if _b_chest >= 0:
+			_skel.set_bone_pose_rotation(_b_chest, Basis.from_euler(Vector3(_torso_rest.x * 0.55 + breath * 0.024, _torso_rest.y * 0.55, _torso_rest.z * 0.55), EULER_ORDER_YXZ).get_rotation_quaternion())
+		if _b_head >= 0:
+			_skel.set_bone_pose_rotation(_b_head, Basis.from_euler(Vector3(_head_rest.x * 0.65 + sin(_time - 0.6) * 0.014, _head_rest.y * 0.65, _head_rest.z * 0.65), EULER_ORDER_YXZ).get_rotation_quaternion())
+		return
 	if _torso != null:
 		_torso.rotation.x = _torso_rest.x + breath * 0.022
 	if _head != null:
