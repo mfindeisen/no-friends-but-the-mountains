@@ -1,8 +1,8 @@
 extends CanvasLayer
 class_name InventoryOverlay
 
-## What Avîn carries: keepsakes (kelîm, photograph, tizbî) apart from what she carries for
-## others or for the way, each with a live rotatable 3D model.
+## What Avîn carries: personal things she kept (kelîm, photograph, tizbî, scarf) apart from
+## supplies carried for others or for the way, each with a live rotatable 3D model.
 
 @onready var _backdrop: ColorRect = $Backdrop
 @onready var _panel: PanelContainer = $Center/Panel
@@ -136,7 +136,7 @@ func _rebuild_list() -> void:
 			keepsakes.append(item_id)
 		else:
 			carried.append(item_id)
-	_add_section("Keepsakes", keepsakes)
+	_add_section("Kept", keepsakes)
 	_add_section("Carried", carried)
 
 	_show_item(_selected_id)

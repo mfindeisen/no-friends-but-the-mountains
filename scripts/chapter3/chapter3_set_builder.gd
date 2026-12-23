@@ -390,7 +390,7 @@ static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
 	ctrl.env_root.add_child(splashes)
 
 	# Thin distant valley smoke threads far below behind the pass (visible when looking back)
-	for spos in [Vector3(-12.0, -13.5, 42.0), Vector3(11.0, -14.0, 48.0)]:
+	for spos in [Vector3(-16.0, -16.5, 58.0), Vector3(14.0, -17.0, 68.0)]:
 		var smoke := GPUParticles3D.new()
 		smoke.name = "DistantValleySmoke"
 		smoke.position = spos
@@ -412,47 +412,40 @@ static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
 		ctrl.env_root.add_child(smoke)
 
 
-## Builds the distant burning village on a terraced valley bench far below the south side
-## of the Derbend pass, revealed when Avîn and Dayê look back from the crest.
+## Builds the distant ruined village on a terraced valley bench far below the south side
+## of the Derbend pass. Days after the attack, only dark smoke columns and a couple of
+## barely visible dying ember glows remain ("Smoke. Still smoke, where our roofs were.").
 static func _build_distant_burning_village(ctrl: Chapter3Controller) -> void:
 	var root := Node3D.new()
 	root.name = "DistantBurningVillage"
 	ctrl.env_root.add_child(root)
 
-	# Dark valley bench & hillside beneath the village (z = +34..+62, y = -16..-11)
+	# Darkened valley bench & hillside farther south so the village reads as distant.
 	var bench_mat := StandardMaterial3D.new()
 	bench_mat.resource_name = "Mat_EarthValleyFloor"
-	bench_mat.albedo_color = Color("#46423D")
-	bench_mat.roughness = 0.98
+	bench_mat.albedo_color = Color("#3F3C38")
+	bench_mat.roughness = 0.99
 	var bench := MeshInstance3D.new()
 	var bmesh := BoxMesh.new()
-	bmesh.size = Vector3(58.0, 10.0, 34.0)
+	bmesh.size = Vector3(68.0, 10.0, 42.0)
 	bench.mesh = bmesh
 	bench.material_override = bench_mat
-	bench.position = Vector3(2.0, -20.5, 47.0)
+	bench.position = Vector3(2.0, -23.5, 66.0)
 	bench.rotation_degrees = Vector3(-9.0, 4.0, 0.0)
 	root.add_child(bench)
 
-	# Stepped cluster of miniature flat-roofed Kurdish houses on the distant valley terrace
+	# Distant low village cluster — days after the raid: smouldering roofs, no open fireballs.
 	var houses: Array[Dictionary] = [
-		{"sc": HOUSE_MAIN,    "pos": Vector3(-7.5, -14.8, 43.0), "rot": 18.0,  "s": 0.72, "fire": true},
-		{"sc": HOUSE_TERRACE, "pos": Vector3(-1.5, -14.2, 46.5), "rot": -12.0, "s": 0.76, "fire": true},
-		{"sc": HOUSE_HUT,     "pos": Vector3(4.8,  -15.2, 42.5), "rot": 24.0,  "s": 0.70, "fire": false},
-		{"sc": HOUSE_MAIN,    "pos": Vector3(9.5,  -14.6, 47.5), "rot": -28.0, "s": 0.74, "fire": true},
-		{"sc": HOUSE_HUT,     "pos": Vector3(-4.2, -13.0, 51.0), "rot": 8.0,   "s": 0.68, "fire": false},
-		{"sc": HOUSE_TERRACE, "pos": Vector3(2.5,  -12.8, 52.5), "rot": -6.0,  "s": 0.74, "fire": true},
-		{"sc": HOUSE_HUT,     "pos": Vector3(-11.5,-15.6, 46.0), "rot": 35.0,  "s": 0.66, "fire": false},
-		{"sc": HOUSE_MAIN,    "pos": Vector3(13.5, -15.4, 44.0), "rot": -42.0, "s": 0.68, "fire": false},
-		{"sc": HOUSE_HUT,     "pos": Vector3(6.8,  -13.2, 53.0), "rot": 14.0,  "s": 0.66, "fire": false},
+		{"sc": HOUSE_MAIN,    "pos": Vector3(-11.5, -17.6, 61.0), "rot": 18.0,  "s": 0.56, "smoke": true,  "ember": true},
+		{"sc": HOUSE_TERRACE, "pos": Vector3(-2.5,  -17.0, 65.5), "rot": -12.0, "s": 0.58, "smoke": true,  "ember": false},
+		{"sc": HOUSE_HUT,     "pos": Vector3(5.8,   -18.0, 60.5), "rot": 24.0,  "s": 0.54, "smoke": false, "ember": false},
+		{"sc": HOUSE_MAIN,    "pos": Vector3(12.0,  -17.4, 66.5), "rot": -28.0, "s": 0.56, "smoke": true,  "ember": true},
+		{"sc": HOUSE_HUT,     "pos": Vector3(-6.2,  -15.8, 70.0), "rot": 8.0,   "s": 0.52, "smoke": false, "ember": false},
+		{"sc": HOUSE_TERRACE, "pos": Vector3(3.5,   -15.6, 71.5), "rot": -6.0,  "s": 0.58, "smoke": true,  "ember": false},
+		{"sc": HOUSE_HUT,     "pos": Vector3(-15.5, -18.4, 65.0), "rot": 35.0,  "s": 0.50, "smoke": false, "ember": false},
+		{"sc": HOUSE_MAIN,    "pos": Vector3(17.0,  -18.2, 62.5), "rot": -42.0, "s": 0.52, "smoke": false, "ember": false},
+		{"sc": HOUSE_HUT,     "pos": Vector3(8.8,   -16.0, 72.0), "rot": 14.0,  "s": 0.50, "smoke": false, "ember": false},
 	]
-
-	var flame_mat := StandardMaterial3D.new()
-	flame_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flame_mat.albedo_color = Color("#FF7A22")
-	flame_mat.emission_enabled = true
-	flame_mat.emission = Color("#FF5E14")
-	flame_mat.emission_energy_multiplier = 3.2
-	flame_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 
 	for h in houses:
 		var inst := (h["sc"] as PackedScene).instantiate() as Node3D
@@ -462,85 +455,42 @@ static func _build_distant_burning_village(ctrl: Chapter3Controller) -> void:
 		inst.scale = Vector3(s, s, s)
 		root.add_child(inst)
 
-		if bool(h["fire"]):
-			var roof_pos: Vector3 = (h["pos"] as Vector3) + Vector3(0.0, 2.2 * s, 0.0)
-			# Glowing fire core on the flat earthen roof
-			var glow_mesh := MeshInstance3D.new()
-			var sph := SphereMesh.new()
-			sph.radius = 0.85
-			sph.height = 1.5
-			glow_mesh.mesh = sph
-			glow_mesh.material_override = flame_mat
-			glow_mesh.position = roof_pos + Vector3(0.0, 0.45, 0.0)
-			root.add_child(glow_mesh)
+		var roof_pos: Vector3 = (h["pos"] as Vector3) + Vector3(0.0, 2.2 * s, 0.0)
+		if bool(h["ember"]):
+			# Very faint, dying coal glow against the charred roof — no blazing orange spheres.
+			var ember_light := OmniLight3D.new()
+			ember_light.position = roof_pos + Vector3(0.0, 0.9, 0.0)
+			ember_light.light_color = Color("#9E3D20")
+			ember_light.light_energy = 1.15
+			ember_light.omni_range = 8.5
+			ember_light.shadow_enabled = false
+			root.add_child(ember_light)
+			ctrl._village_fire_lights.append(ember_light)
 
-			# Warm flickering firelight illuminating nearby roofs & smoke
-			var fire_light := OmniLight3D.new()
-			fire_light.position = roof_pos + Vector3(0.0, 1.4, 0.0)
-			fire_light.light_color = Color("#F06A24")
-			fire_light.light_energy = 7.5
-			fire_light.omni_range = 16.0
-			fire_light.shadow_enabled = false
-			root.add_child(fire_light)
-			ctrl._village_fire_lights.append(fire_light)
-
-			# Rising orange-gold flame & ember particles
-			var embers := GPUParticles3D.new()
-			embers.position = roof_pos
-			embers.amount = 18
-			embers.lifetime = 2.6
-			embers.preprocess = 1.5
-			var ep := ParticleProcessMaterial.new()
-			ep.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-			ep.emission_box_extents = Vector3(1.1, 0.25, 1.1)
-			ep.direction = Vector3(0.18, 1.0, -0.05)
-			ep.spread = 22.0
-			ep.initial_velocity_min = 1.4
-			ep.initial_velocity_max = 3.2
-			ep.gravity = Vector3(0.0, 0.4, 0.0)
-			ep.scale_min = 0.55
-			ep.scale_max = 1.35
-			var eg := Gradient.new()
-			eg.offsets = PackedFloat32Array([0.0, 0.35, 0.8, 1.0])
-			eg.colors = PackedColorArray([Color("#FFD166", 0.95), Color("#F0681E", 0.9), Color("#9E2A1A", 0.45), Color("#3A1A14", 0.0)])
-			var egt := GradientTexture1D.new()
-			egt.gradient = eg
-			ep.color_ramp = egt
-			embers.process_material = ep
-			var em_quad := QuadMesh.new()
-			em_quad.size = Vector2(0.85, 0.85)
-			var em_mat := StandardMaterial3D.new()
-			em_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			em_mat.vertex_color_use_as_albedo = true
-			em_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			em_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-			em_quad.material = em_mat
-			embers.draw_pass_1 = em_quad
-			root.add_child(embers)
-
-			# Tall dark smoke column rising from the burning roof into the mountain wind
+		if bool(h["smoke"]):
+			# Slow dark-grey smoke column drifting off the dead roofs into the wet mountain air
 			var plume := GPUParticles3D.new()
-			plume.position = roof_pos + Vector3(0.0, 0.9, 0.0)
-			plume.amount = 24
-			plume.lifetime = 9.5
-			plume.preprocess = 6.0
+			plume.position = roof_pos + Vector3(0.0, 0.7, 0.0)
+			plume.amount = 28
+			plume.lifetime = 12.5
+			plume.preprocess = 7.5
 			var pp := ParticleProcessMaterial.new()
 			pp.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-			pp.emission_box_extents = Vector3(1.0, 0.3, 1.0)
-			pp.direction = Vector3(0.28, 1.0, -0.10)
-			pp.spread = 14.0
-			pp.initial_velocity_min = 1.8
-			pp.initial_velocity_max = 3.1
-			pp.gravity = Vector3(0.0, 0.12, 0.0)
-			pp.scale_min = 2.6
-			pp.scale_max = 6.8
+			pp.emission_box_extents = Vector3(1.1, 0.35, 1.1)
+			pp.direction = Vector3(0.26, 1.0, -0.08)
+			pp.spread = 16.0
+			pp.initial_velocity_min = 1.5
+			pp.initial_velocity_max = 2.6
+			pp.gravity = Vector3(0.0, 0.10, 0.0)
+			pp.scale_min = 3.0
+			pp.scale_max = 7.8
 			var pg := Gradient.new()
 			pg.offsets = PackedFloat32Array([0.0, 0.25, 0.72, 1.0])
-			pg.colors = PackedColorArray([Color("#2B2624", 0.0), Color("#34302E", 0.56), Color("#46484E", 0.38), Color("#585D66", 0.0)])
+			pg.colors = PackedColorArray([Color("#2B2928", 0.0), Color("#383635", 0.52), Color("#4A4C52", 0.34), Color("#585D66", 0.0)])
 			var pgt := GradientTexture1D.new()
 			pgt.gradient = pg
 			pp.color_ramp = pgt
 			OrganicFX.randomize_puff_rotation(pp)
 			plume.process_material = pp
-			plume.draw_pass_1 = OrganicFX.soft_puff_mesh(1.8)
+			plume.draw_pass_1 = OrganicFX.soft_puff_mesh(2.0)
 			root.add_child(plume)

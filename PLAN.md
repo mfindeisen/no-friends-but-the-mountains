@@ -180,7 +180,8 @@ Ziel: Klang trägt die Atmosphäre. Heute ist er der größte ungenutzte Hebel.
   - Dialoge: drei Zeilen in [chapter1.json](dialogue/chapter1.json) und [prologue.json](dialogue/prologue.json).
   - Gegenstände und Ziele in [GameState.gd](scripts/autoload/GameState.gd), dazu das Kapitelziel in [chapter2_controller.gd](scripts/chapter2/chapter2_controller.gd) und die Abschlusskarte in [chapter_transition.gd](scripts/ui/chapter_transition.gd).
   - Finden mit `grep -rn Zagros dialogue scenes/ui scripts`; interne Namen bleiben.
-- [ ] **5.4 Giftgas indirekt einbinden** (siehe E3).
+- [x] **5.4 Giftgas indirekt einbinden** (siehe E3).
+  - *Umgesetzt:* Im Rat (Kapitel II) berichtet Şîrîn von der Familie aus dem Nachbartal (weißer Rauch mit Apfelgeruch); nach dem Warten berichtet Bapîr Hesen auf dem Pass vom Hirtenjungen und den verstummten Obstgärten. Keine Bilder, nur Worte.
   - Ein bis zwei Stellen, an denen es in Worten vorkommt: ein Gerücht, eine Erzählung über ein anderes Dorf, etwas von weitem Gesehenes. Kandidaten sind Mam Rostem am Abgrund und der Rat in der Höhle.
   - Möglichst mit einem Anker aus dem Buch oder der Recherche (5.0). Keine Bilder, keine Erklärung, eine Andeutung reicht.
 - [x] **5.5 Dialoge gegen GEMINI.md §2 prüfen.**
@@ -239,8 +240,8 @@ Ziel: Klang trägt die Atmosphäre. Heute ist er der größte ungenutzte Hebel.
 
 - [ ] Screenshot-Lauf über alle Kapitel und Vergleich mit dem Stand vom 2026-12-14.
 - [ ] Einmal komplett durchspielen; über die Zeit alle drei Entscheidungen an der Türschwelle und beide Entscheidungen im Rat.
-- [ ] `python tools/extract_strings.py` meldet keine fehlenden Texte.
-- [ ] Keine CRLF-Zeilenenden in geänderten Dateien.
+- [x] `python tools/extract_strings.py` meldet keine fehlenden Texte.
+- [x] Keine CRLF-Zeilenenden in geänderten Dateien.
 
 ---
 
@@ -265,4 +266,15 @@ Grundlage: Gesamtbewertung von Story, Atmosphäre, Look und Umsetzung. Umgesetzt
 Offen:
 
 - [ ] **Neue Kurmancî- und Soranî-Texte prüfen lassen** (72 neu übersetzte Zeilen, siehe `docs/review_questions.md`), zusammen mit 5.7.
-- [ ] **Echte Aufnahmen** für Wind, Feuer, Fluss, Rotor und Hesens Stimme (4.1, 4.3); Herkunft von `theme_maqam_kurd.ogg` und `theme_prologue_village.ogg` klären.
+- [ ] **Echte Aufnahmen** für Wind, Feuer, Fluss, Regen, Hubschrauber und Hesens Stimme (4.1, 4.3); Herkunft von `theme_maqam_kurd.ogg` und `theme_prologue_village.ogg` klären.
+
+---
+
+## Stimmungs- & Setting-Überarbeitung (`v0.7.0`, 2026-12-23)
+
+Grundlage: [evaluation_stimmung_setting.md](docs/evaluation_stimmung_setting.md). Umgesetzt:
+
+- [x] **Default-Bildlook:** Modus `2` auf `Muted Pixel (360p)` ohne Tilt-Shift umgestellt; `load_settings()` speichert und respektiert die gewählte Stil-Einstellung.
+- [x] **Klang:** Nahtloser Regen-Loop `assets/audio/amb_rain.ogg` für Kapitel III (ohne unpassenden Fluss auf dem Sattel); Höhle in Kapitel II ohne Hauptmenü-Musik; Kapitel III ohne recycelte `ridge_dawn`-Schleife; Kapitel-II-Pfad stark zurückgenommen.
+- [x] **Dorf in Kapitel III:** Ohne grelle `SphereMesh`-Feuerkugeln, weiter entfernt, träger Rauch und zwei schwache Glutpunkte.
+- [x] **Texte, Intro & UI:** Türschwellen-Tooltip entfernt, `gorge` im Prolog ersetzt, Kupferkrug verortet, Familie-am-Biegungs-Brücke zwischen Kap. I und II geschlossen, `azad_carried` verschlankt, `Keepsakes` → `Kept` / „Behalten“, Intro auf 4 Seiten gestrafft, optionale „History“-Seite im Hauptmenü ergänzt, Kapitel-I-Hinweis vor `daye_father`, weitere 8 Auslassungspunkte durch Punkte/ruhige Anfänge ersetzt.

@@ -20,11 +20,14 @@ const GITHUB_URL: String = "https://github.com/mfindeisen/no-friends-but-the-mou
 @onready var _btn_chapter3: Button = $LeftMargin/VBox/Buttons/BtnChapter3
 @onready var _btn_settings: Button = $LeftMargin/VBox/Buttons/BtnSettings
 @onready var _btn_language: Button = $LeftMargin/VBox/Buttons/BtnLanguage
+@onready var _btn_history: Button = $LeftMargin/VBox/Buttons/BtnHistory
 @onready var _btn_credits: Button = $LeftMargin/VBox/Buttons/BtnCredits
 @onready var _btn_quit: Button = $LeftMargin/VBox/Buttons/BtnQuit
 @onready var _content_box: MarginContainer = $LeftMargin
 @onready var _title: Label = $LeftMargin/VBox/Title
 @onready var _version_label: Label = $VersionLabel
+@onready var _history_overlay: ColorRect = $HistoryOverlay
+@onready var _btn_close_history: Button = $HistoryOverlay/Center/Panel/VBox/BtnCloseHistory
 @onready var _credits_overlay: ColorRect = $CreditsOverlay
 @onready var _credits_version: Label = $CreditsOverlay/Center/Panel/VBox/Version
 @onready var _btn_github: Button = $CreditsOverlay/Center/Panel/VBox/BtnGitHub
@@ -48,11 +51,14 @@ func _ready() -> void:
 	_btn_chapter3.pressed.connect(_on_begin_chapter3)
 	_btn_settings.pressed.connect(_on_open_settings)
 	_btn_language.pressed.connect(_on_cycle_language)
+	_btn_history.pressed.connect(_on_open_history)
 	_btn_credits.pressed.connect(_on_open_credits)
 	_btn_quit.pressed.connect(_on_quit)
 	_btn_github.pressed.connect(_on_open_github)
+	_btn_close_history.pressed.connect(_on_close_history)
 	_btn_close_credits.pressed.connect(_on_close_credits)
 	_refresh_version_labels()
+	_history_overlay.visible = false
 	_credits_overlay.visible = false
 	Localization.language_changed.connect(_on_language_changed)
 	GameState.pixel_style_changed.connect(_on_pixel_style_changed)
@@ -106,7 +112,7 @@ func _on_pixel_style_changed(mode: int) -> void:
 
 
 func _menu_items() -> Array[Button]:
-	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_chapter3, _btn_settings, _btn_language, _btn_credits, _btn_quit]
+	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_chapter3, _btn_settings, _btn_language, _btn_history, _btn_credits, _btn_quit]
 
 
 func _setup_menu_items() -> void:
@@ -133,7 +139,7 @@ func _focus_first_item() -> void:
 
 
 func _settings_menu_open() -> bool:
-	return _settings_menu.is_open() or _credits_overlay.visible
+	return _settings_menu.is_open() or _history_overlay.visible or _credits_overlay.visible
 
 
 func _refresh_continue_button() -> void:
@@ -156,7 +162,7 @@ func _apply_script_sizes() -> void:
 	var arabic: bool = Localization.current_language == "ckb"
 	_title.add_theme_font_size_override("font_size", 50 if arabic else 72)
 	_title.add_theme_constant_override("line_spacing", -22 if arabic else -10)
-	for btn in [_btn_continue, _btn_prologue, _btn_settings, _btn_language, _btn_credits, _btn_quit]:
+	for btn in [_btn_continue, _btn_prologue, _btn_settings, _btn_language, _btn_history, _btn_credits, _btn_quit]:
 		if arabic:
 			btn.add_theme_font_size_override("font_size", 28)
 		else:
@@ -183,6 +189,10 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _launching:
 		return
+	if _history_overlay.visible and event.is_action_pressed("ui_cancel"):
+		_on_close_history()
+		get_viewport().set_input_as_handled()
+		return
 	if _credits_overlay.visible and event.is_action_pressed("ui_cancel"):
 		_on_close_credits()
 		get_viewport().set_input_as_handled()
@@ -196,6 +206,18 @@ func _input(event: InputEvent) -> void:
 func _on_open_settings() -> void:
 	AudioManager.play_choice_chime()
 	_settings_menu.open_menu()
+
+
+func _on_open_history() -> void:
+	AudioManager.play_choice_chime()
+	_history_overlay.visible = true
+	_btn_close_history.grab_focus()
+
+
+func _on_close_history() -> void:
+	AudioManager.play_choice_chime()
+	_history_overlay.visible = false
+	_btn_history.grab_focus()
 
 
 func _on_open_credits() -> void:

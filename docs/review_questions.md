@@ -89,3 +89,7 @@ Diese Zeilen wurden neu ins Kurmancî und Soranî übersetzt (nicht von Muttersp
 | 69 | I'll sing them as long as I have breath. After that, you'll have to. | Heta ku bêhna min hebe, ez ê wan bistirêm. Piştî wê, divê tu bistirî. | تا هەناسەم هەبێت دەیانچڕم. دوای ئەوە، دەبێت تۆ بیانچڕیت. |
 | 70 | As long as the cloud holds. My father hid on this ledge in '63 with his brothers. Eleven days. They ate acorn bread and never once lit a fire. | Heta ku ewr bimîne. Bavê min di sala 63an de bi birayên xwe re li ser vê latê xwe veşart. Yanzdeh roj. Wan nanê berûyan xwar û carekê jî agir venexist. | تا هەورەکە بمێنێت. باوکم لە ساڵی ٦٣ لەگەڵ براکانی لەسەر ئەم لێوارە خۆی شاردەوە. یازدە ڕۆژ. نانی بەڕوویان خوارد و یەک جاریش ئاگریان نەکردەوە. |
 | 71 | Bapîr Hesen starts to hum, very quietly. After two lines he stops. | Bapîr Hesen dest bi zimzimê dike, pir hêdî. Piştî du rêzan disekine. | باپیر حەسەن دەست بە دەنگکردن دەکات، زۆر هێواش. دوای دوو دێڕ دەوەستێت. |
+
+## Nachtrag 2026-12-23 (`v0.7.0`)
+
+Im Zuge der Stimmungs-Überarbeitung wurden weitere englische Zeilen angepasst oder neu hinzugefügt (u. a. gekürztes Intro, optionale `History`-Seite im Hauptmenü, `Muted Pixel (360p)`, `Kept`, Kupferkrug-Hinweis, Familie-am-Biegungs-Brücke in Kap. I/II, `azad_carried`, `grandmother_plea`, `cart_bottleneck`, Kapitel-I-Hinweis). Die neuen Kurmancî- und Soranî-Einträge in `localization/{ku,ckb}/strings.json` sollten zusammen mit den 72 Zeilen oben von Muttersprachlern gegengelesen werden.

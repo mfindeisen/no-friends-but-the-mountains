@@ -26,6 +26,7 @@ const BED_DB: Dictionary = {
 	"fire": -13.0,
 	"river": -10.0,
 	"rotor": -10.0,
+	"rain": -14.5,
 }
 ## How fast a bed follows a change of intensity (gain per second).
 const BED_FADE: float = 0.8
@@ -362,15 +363,24 @@ func set_chapter1_mix(fire_level: float, stream_level: float) -> void:
 	_stream_intensity = clampf(stream_level, 0.0, 1.0)
 
 
+## Fades every music track out (e.g. inside the cave, or on the rain-swept pass where
+## wind, rain, fire and breath carry the mood better than a looped melody).
+func _fade_out_music() -> void:
+	for other: MusicTrack in _music.values():
+		other.active = false
+		other.target_db = MUSIC_SILENT_DB
+
+
 func start_chapter2_ambience() -> void:
 	_mode = "chapter2"
 	_in_cave = false
 	_step_surface = "gravel"
-	_target_ambient_gain = 0.86
+	_target_ambient_gain = 0.88
 	_fire_intensity = 0.05
 	_helicopter_intensity = 0.22
 	_stream_intensity = 0.12
-	_play_music("ridge", -12.5, -32.0)
+	# Keep the theme very low beneath wind, footsteps and distant rotors on the dusk trail.
+	_play_music("ridge", -19.0, -34.0)
 
 
 func set_chapter2_mix(fire_level: float, helicopter_level: float, in_cave: bool) -> void:
@@ -380,18 +390,20 @@ func set_chapter2_mix(fire_level: float, helicopter_level: float, in_cave: bool)
 	var entered_cave: bool = in_cave and not _in_cave
 	_in_cave = in_cave
 	if entered_cave:
-		_play_music("menu", -13.0, -30.0)
+		# Inside the cave: firelight and wind outside carry the room, not the main menu theme.
+		_fade_out_music()
 
 
 func start_chapter3_ambience() -> void:
 	_mode = "chapter3"
 	_in_cave = false
 	_step_surface = "gravel"
-	_target_ambient_gain = 0.94
+	_target_ambient_gain = 0.96
 	_fire_intensity = 0.0
 	_helicopter_intensity = 0.0
 	_stream_intensity = 0.0
-	_play_music("ridge", -12.0, -32.0)
+	# Stark rain and wind on the exposed pass; silence until Hesen hums at the crest.
+	_fade_out_music()
 
 
 func set_chapter3_mix(helicopter_level: float) -> void:
@@ -480,7 +492,7 @@ func _bed_gains() -> Dictionary:
 			var wind: String = "wind_soft" if _in_cave else "wind"
 			return {wind: 1.0, "fire": _fire_intensity * 0.35, "rotor": _helicopter_intensity * 0.6, "river": _stream_intensity}
 		"chapter3":
-			return {"wind": 1.0, "river": 0.24, "rotor": _helicopter_intensity * 0.7}
+			return {"wind": 0.92, "rain": 0.95, "rotor": _helicopter_intensity * 0.7}
 		_:
 			return {"wind_soft": 1.0, "river": _stream_intensity * 0.45, "fire": _fire_intensity * 0.3}
 

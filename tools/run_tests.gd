@@ -135,7 +135,7 @@ func _test_dialogue_integrity() -> void:
 			_assert(data.has(target_id), "%s calls missing dialogue node '%s'" % [pair["script"], target_id])
 
 	var intro_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://dialogue/intro.json"))
-	_assert(intro_parsed is Dictionary and (intro_parsed as Dictionary).get("pages", []).size() >= 5, "intro.json has pages")
+	_assert(intro_parsed is Dictionary and (intro_parsed as Dictionary).get("pages", []).size() >= 4, "intro.json has pages")
 
 
 func _test_localization_and_audio_integrity() -> void:

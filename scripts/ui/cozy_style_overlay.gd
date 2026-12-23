@@ -390,11 +390,11 @@ static func apply_mode_to_material(mat: ShaderMaterial, mode: int, scene_view: b
 		mat.shader = cozy
 
 	# Reset optional effects to neutral defaults before applying the chosen look.
-	mat.set_shader_parameter("saturation", 1.04)
+	mat.set_shader_parameter("saturation", 1.0)
 	mat.set_shader_parameter("contrast", 1.0)
 	mat.set_shader_parameter("shadow_cool", 1.0)
-	mat.set_shader_parameter("warm_tint", 0.06)
-	mat.set_shader_parameter("vignette_strength", 0.22)
+	mat.set_shader_parameter("warm_tint", 0.04)
+	mat.set_shader_parameter("vignette_strength", 0.24)
 	mat.set_shader_parameter("edge_strength", 0.0)
 	mat.set_shader_parameter("grain_strength", 0.0)
 
@@ -410,12 +410,18 @@ static func apply_mode_to_material(mat: ShaderMaterial, mode: int, scene_view: b
 			mat.set_shader_parameter("shadow_cool", 1.55)
 			mat.set_shader_parameter("vignette_strength", 0.34)
 			mat.set_shader_parameter("grain_strength", 0.016)
-		2: # Cozy Pixel (640x360 + subtle dithering + tilt-shift)
+		2: # Muted Pixel (640x360, stark desaturated grading, cool shadows, no tilt-shift blur)
 			mat.set_shader_parameter("pixel_enabled", 1.0)
 			mat.set_shader_parameter("target_resolution", Vector2(640.0, 360.0))
-			mat.set_shader_parameter("dither_strength", 0.016)
-			mat.set_shader_parameter("color_steps", 44.0)
-			mat.set_shader_parameter("tilt_shift_strength", 0.42)
+			mat.set_shader_parameter("dither_strength", 0.022)
+			mat.set_shader_parameter("color_steps", 36.0)
+			mat.set_shader_parameter("tilt_shift_strength", 0.0)
+			mat.set_shader_parameter("saturation", 0.84)
+			mat.set_shader_parameter("contrast", 1.06)
+			mat.set_shader_parameter("shadow_cool", 1.38)
+			mat.set_shader_parameter("warm_tint", 0.04)
+			mat.set_shader_parameter("vignette_strength", 0.30)
+			mat.set_shader_parameter("grain_strength", 0.010)
 		3: # Crisp Pixel (854x480, no blur, clean silhouettes, subtle cool contrast)
 			mat.set_shader_parameter("pixel_enabled", 1.0)
 			mat.set_shader_parameter("target_resolution", Vector2(854.0, 480.0))
@@ -453,6 +459,8 @@ static func apply_mode_to_material(mat: ShaderMaterial, mode: int, scene_view: b
 		_: # Soft Miniature (Native HD + warm tilt-shift)
 			mat.set_shader_parameter("pixel_enabled", 0.0)
 			mat.set_shader_parameter("tilt_shift_strength", 0.55)
+			mat.set_shader_parameter("saturation", 1.04)
+			mat.set_shader_parameter("warm_tint", 0.06)
 
 
 static func get_art_rows(mode: int) -> float:

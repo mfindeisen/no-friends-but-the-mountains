@@ -1,10 +1,10 @@
 extends ChapterBase
 class_name PrologueController
 
-## Act 0 — Prologue: The Village (1988)
-## Authentic stepped Hawraman / Zagros mountain village escape corridor using
-## 4 distinct Kurdish house types, towering Zagros mountain ranges, burning roofs,
-## illumination flares over the gorge, fleeing villagers, and the Doorstep Choice.
+## Prologue: The Village (1988)
+## Northern mountain village escape corridor using 4 distinct Kurdish house types,
+## backdrop mountain ranges, burning roofs, illumination flares, fleeing villagers,
+## and the Doorstep Choice.
 
 const CUTAWAY_SHADER: Shader = preload("res://assets/shaders/occlusion_cutaway.gdshader")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")

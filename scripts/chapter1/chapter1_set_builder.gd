@@ -1,8 +1,8 @@
 extends RefCounted
 class_name Chapter1SetBuilder
 
-## Builds the Chapter I 3D environment: Zagros ridge terrain, river ford boundaries,
-## camp shelter & hearth, dwarf oak grove, snowmelt river, and backdrop mountain ranges.
+## Builds the Chapter I 3D environment: limestone ridge terrain, river ford boundaries,
+## camp shelter & hearth, dwarf oak grove, mountain stream, and backdrop mountain ranges.
 
 const CEHTER_SCENE: PackedScene = preload("res://assets/models/cehter_thyme_bundle.glb")
 const TIZBI_SCENE: PackedScene = preload("res://assets/models/carved_tizbi.glb")

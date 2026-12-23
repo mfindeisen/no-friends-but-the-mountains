@@ -7,6 +7,7 @@ link to the original page.
 | File | Origin | Licence |
 | --- | --- | --- |
 | `amb_wind.ogg`, `amb_wind_soft.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |
+| `amb_rain.ogg` | Synthesised, `tools/gen_audio.py rain` | Own work |
 | `amb_fire.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |
 | `amb_river.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |
 | `amb_rotor.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |

@@ -690,6 +690,35 @@ def amb_rotor(rng, seconds=12.0, blade_hz=6.5):
     return _to_level(out, -20.0)
 
 
+def amb_rain(rng, seconds=36.0):
+    """Steady, cold mountain rain over wet limestone and dry scrub: stereo filtered body,
+    subtle slow wind swells, and fine droplet ticks without harsh digital hiss."""
+    n = int(seconds * AMB_SR)
+    swell = 0.78 + 0.22 * periodic_lfo(rng, n, 0.14)
+    chans = []
+    for _ in range(2):
+        # Mid-body rush of falling rain plus a low patter against stone
+        sheet = periodic_noise(rng, n, lo=450, hi=4600, order=2)
+        stone = periodic_noise(rng, n, lo=140, hi=520, order=2) * 0.42
+        base = (sheet + stone) * swell
+        ticks = np.zeros(n)
+        for _ in range(int(seconds * 28)):
+            at = rng.integers(0, n)
+            m = int(rng.uniform(0.002, 0.007) * AMB_SR)
+            fc = rng.uniform(1400, 4200)
+            ev = bandpass(rng.standard_normal(max(m, 16)), fc * 0.75, min(fc * 1.35, AMB_SR / 2 - 400))
+            env = np.exp(-np.arange(len(ev)) / max(len(ev) / 3.5, 1.0))
+            ev = ev * env / (np.abs(ev).max() + 1e-9) * rng.uniform(0.18, 0.65)
+            _wrap_add(ticks, ev, at)
+        chans.append(base + ticks * 0.28)
+    return _to_level(np.stack(chans, axis=1), -19.0)
+
+
+def make_rain():
+    rng = np.random.default_rng(1988_0902)
+    write_ogg(AUDIO / "amb_rain.ogg", amb_rain(rng))
+
+
 def make_ambience():
     rng = np.random.default_rng(880316)
     write_ogg(AUDIO / "amb_wind.ogg", amb_wind(rng, 48.0, hi=480, gust_hz=0.13, whistle=0.16))
@@ -697,6 +726,7 @@ def make_ambience():
     write_ogg(AUDIO / "amb_fire.ogg", amb_fire(rng))
     write_ogg(AUDIO / "amb_river.ogg", amb_river(rng))
     write_ogg(AUDIO / "amb_rotor.ogg", amb_rotor(rng))
+    make_rain()
 
 
 # ---------------------------------------------------------------- Hesen's hum
@@ -816,5 +846,7 @@ if __name__ == "__main__":
         make_music()
     if "ambience" in parts:
         make_ambience()
+    if "rain" in parts:
+        make_rain()
     if "hum" in parts:
         make_hum()

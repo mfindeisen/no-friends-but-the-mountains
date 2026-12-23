@@ -212,7 +212,7 @@ func _on_item_collected(item_id: String) -> void:
 	var info: Dictionary = GameState.get_item_info(item_id)
 	var item_name: String = String(info.get("name", item_id))
 	if GameState.is_keepsake(item_id):
-		_show_toast(tr("%s  added to keepsakes") % tr(item_name))
+		_show_toast(tr("%s  kept") % tr(item_name))
 	else:
 		_show_toast(tr("Carrying  %s") % tr(item_name))
 

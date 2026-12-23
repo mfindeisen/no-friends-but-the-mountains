@@ -41,7 +41,7 @@
 		"kurdish": "ava çiyayê — mountain water",
 		"model": "res://assets/models/water_vessel.glb",
 		"cam_dist": 0.95,
-		"description": "The small copper jug, filled at the stream. The cold makes her fingers ache.",
+		"description": "Şîrîn's small copper jug, filled at the stream. The cold makes her fingers ache.",
 		"story_note": "For Dayê's throat."
 	},
 	"nane_tiri": {

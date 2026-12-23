@@ -317,7 +317,7 @@ func _process(delta: float) -> void:
 	for i in range(_village_fire_lights.size()):
 		var fl: OmniLight3D = _village_fire_lights[i]
 		if is_instance_valid(fl):
-			fl.light_energy = 7.2 + sin(_env_time * 6.4 + float(i) * 1.9) * 1.6 + cos(_env_time * 11.2 + float(i)) * 0.7
+			fl.light_energy = 1.15 + sin(_env_time * 3.1 + float(i) * 1.9) * 0.25 + cos(_env_time * 5.7 + float(i)) * 0.12
 
 
 func _on_opening_card_finished() -> void:

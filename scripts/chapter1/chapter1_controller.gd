@@ -2,8 +2,8 @@ extends ChapterBase
 class_name Chapter1Controller
 
 ## Act I — Chapter I: The Ridge
-## Explorable high Zagros limestone ledge hub beside a wide rushing snowmelt
-## mountain river and framed by towering mist-shrouded Zagros mountain peaks.
+## Explorable high limestone ledge hub beside a rushing mountain stream,
+## framed by mist-shrouded mountain ridges.
 
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
@@ -682,7 +682,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 		"gather_wood":
 			GameState.set_objective("Return the dry firewood to Xaltîka Şîrîn at the campfire.")
 		"sirin_fire_restored", "sirin_fire_and_tea":
-			GameState.set_objective("Bring the warm bread to Dayê, or share it with Bapîr Hesen.")
+			GameState.set_objective("Bring the warm bread to Dayê when you're ready, or speak with the others first.")
 		"sirin_brew_mountain_tea":
 			if not GameState.daye_fed:
 				GameState.set_objective("Bring the warm bread and tea back to Dayê.")

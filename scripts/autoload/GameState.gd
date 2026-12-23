@@ -74,8 +74,8 @@ const SAVE_VERSION: int = 2
 
 const ITEM_CATALOG_PATH: String = "res://data/items.json"
 
-## "kind": "keepsake" for what Avîn brought or keeps for herself (kelîm, photograph, tizbî),
-## "carried" for what she carries for others or for the way (wood, water, bread, tea, the çira).
+## "kind": "keepsake" for personal things Avîn keeps with her (kelîm, photograph, tizbî, scarf),
+## "carried" for supplies she carries for others or for the way (wood, water, bread, tea, the çira).
 ## Loaded from data/items.json in _ready().
 var ITEM_CATALOG: Dictionary = {}
 
@@ -144,7 +144,7 @@ var master_volume: float = 0.85
 var music_volume: float = 0.80
 var ambience_volume: float = 0.85
 const PIXEL_STYLE_COUNT: int = 8
-## The look every session starts in: 2 = Cozy Pixel (360p).
+## The look every session starts in: 2 = Muted Pixel (360p), desaturated without tilt-shift.
 const DEFAULT_PIXEL_STYLE: int = 2
 var pixel_style_mode: int = DEFAULT_PIXEL_STYLE # 0..7 (see get_pixel_style_name)
 var fullscreen_enabled: bool = true
@@ -268,9 +268,7 @@ func load_settings() -> void:
 	master_volume = clampf(float(cfg.get_value("audio", "master", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(cfg.get_value("audio", "music", 0.80)), 0.0, 1.0)
 	ambience_volume = clampf(float(cfg.get_value("audio", "ambience", 0.85)), 0.0, 1.0)
-	# Always start in the default visual look (DEFAULT_PIXEL_STYLE); players can still
-	# switch styles live during a session with [P] or in Settings.
-	pixel_style_mode = DEFAULT_PIXEL_STYLE
+	pixel_style_mode = clampi(int(cfg.get_value("video", "pixel_style_mode", DEFAULT_PIXEL_STYLE)), 0, PIXEL_STYLE_COUNT - 1)
 	_fullscreen_user_set = bool(cfg.get_value("video", "fullscreen_user_set", false))
 	if web_build:
 		fullscreen_enabled = false
@@ -441,7 +439,7 @@ func get_pixel_style_name() -> String:
 		1:
 			return "PS1 / 1988 Dusk"
 		2:
-			return "Cozy Pixel (360p)"
+			return "Muted Pixel (360p)"
 		3:
 			return "Crisp Pixel (480p)"
 		4:

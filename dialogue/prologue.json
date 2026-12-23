@@ -30,7 +30,7 @@
     "choices": [
       {
         "id": "kelim",
-        "label": "Hoist the rolled kelîm onto your shoulder (heavy, slows your step)",
+        "label": "Hoist the rolled kelîm onto your shoulder",
         "next": "choice_kelim"
       },
       {
@@ -86,7 +86,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Keça min, wait! Please... my knees gave out by this wall. I can't climb these stones on my own."
+        "text": "Keça min, wait. My knees gave out by this wall. I can't climb these stones on my own."
       },
       {
         "speaker": "Hêvî",
@@ -96,17 +96,17 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Azad, Hêvî. My daughter went ahead with the baby. Please, help me get them up to the pass."
+        "text": "Azad, Hêvî. My daughter went ahead with the baby. Help me get them up to the pass."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dayê is waiting past the oaks. And the flares come back every few minutes."
+        "text": "Dayê is waiting past the oaks. The flares are turning back."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "...Give me your arm, Dapîr. Slowly. Azad, Hêvî, hold on to her dress."
+        "text": "Give me your arm, Dapîr. Slowly. Azad, Hêvî, hold on to her dress."
       }
     ]
   },
@@ -115,7 +115,7 @@
       {
         "speaker": "Silêman",
         "accent": "#8F9485",
-        "text": "Don't stop at the tanûr, girl! Along the wall! When the flares come, the whole gorge goes white!"
+        "text": "Don't stop at the tanûr, girl! Along the wall! When the flares come, the whole lane goes white!"
       }
     ]
   },
