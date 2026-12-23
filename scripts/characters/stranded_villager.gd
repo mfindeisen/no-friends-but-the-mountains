@@ -101,6 +101,8 @@ var _rate: float = 1.0
 
 
 func _ready() -> void:
+	# Seen by the conversation camera (CameraRig.frame_conversation).
+	add_to_group("people")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = look_seed
 	rotation.x = deg_to_rad(ground_tilt_deg)

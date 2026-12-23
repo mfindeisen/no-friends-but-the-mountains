@@ -11,6 +11,9 @@ class_name DialogueController
 signal node_started(node_id: String)
 signal dialogue_finished(node_id: String)
 signal choice_selected(choice_id: String)
+## A line may carry "cue": "<name>" (a sound or small action the chapter plays as the line
+## appears, e.g. Bapîr Hesen starting to hum).
+signal line_cue(cue: String)
 
 @export_file("*.json") var dialogue_file: String = "res://dialogue/prologue.json"
 
@@ -22,23 +25,19 @@ const PORTRAIT_MAP: Dictionary = {
 	"Bapîr Hesen": "res://assets/textures/portraits/portrait_hesen.png",
 	"Dapîr Gulê": "res://assets/textures/portraits/portrait_gule.png",
 	"Hêvî": "res://assets/textures/portraits/portrait_hevi.png",
-	"Fleeing Villager": "res://assets/textures/portraits/portrait_villager.png",
+	"Silêman": "res://assets/textures/portraits/portrait_villager.png",
 }
 
 ## Kurdish cultural terms explained quietly in the dialogue footer the first time they
 ## appear in a playthrough (longest phrases first so compound terms match before roots).
+## The dialogue keeps only forms of address and things without a plain English word;
+## everyday things (oak, thyme, cave, lamp, bread, tea) are translated like the rest.
 const KURDISH_GLOSSARY: Array[Dictionary] = [
 	{"key": "xwede", "gloss": "Xwedê te biparêze — God protect you"},
-	{"key": "caye_ciyaye", "gloss": "çayê çiyayê — mountain tea"},
-	{"key": "nane_tiri", "gloss": "nanê tîrî — thin flatbread"},
-	{"key": "kevire_re", "gloss": "kevirê rê — way-marking cairn"},
 	{"key": "keca_min", "gloss": "keça min — my daughter"},
 	{"key": "xaltik", "extra": "xaltîka", "gloss": "Xaltîk — Auntie (respectful address)"},
 	{"key": "caydan", "gloss": "çaydan — stacked teapot"},
-	{"key": "dengbej", "gloss": "dengbêj — oral storyteller & singer"},
-	{"key": "cehter", "gloss": "cehter — wild mountain thyme"},
 	{"key": "tembur", "gloss": "tembûr — long-necked lute"},
-	{"key": "sikeft", "gloss": "şikeft — mountain cave"},
 	{"key": "kelim", "gloss": "kelîm — hand-woven wool rug"},
 	{"key": "tanur", "gloss": "tanûr — clay bread oven"},
 	{"key": "tizbi", "gloss": "tizbî — prayer beads"},
@@ -47,11 +46,7 @@ const KURDISH_GLOSSARY: Array[Dictionary] = [
 	{"key": "dapir", "gloss": "Dapîr — Grandmother"},
 	{"key": "daye", "gloss": "Dayê — Mother"},
 	{"key": "elek", "gloss": "êlek — embroidered vest"},
-	{"key": "beru", "gloss": "berû — mountain dwarf oak"},
-	{"key": "cira", "gloss": "çira — brass oil lamp"},
 	{"key": "mam", "gloss": "Mam — Uncle (respectful address)"},
-	{"key": "dar", "gloss": "dar — timber roof beams"},
-	{"key": "cay", "gloss": "çay — tea"},
 ]
 
 const WORD_CHARS: String = "abcdefghijklmnopqrstuvwxyz0123456789îêûşçäöüß"
@@ -127,6 +122,25 @@ func advance_line() -> void:
 	else:
 		_line_index += 1
 		_show_current_line()
+
+
+## The open node's camera wish: "wide" keeps the follow view (no conversation shot,
+## no zoom), e.g. a chapter's first lines right after its title card.
+func current_camera() -> String:
+	if _current_node_id == "" or not _data.has(_current_node_id):
+		return ""
+	return String((_data[_current_node_id] as Dictionary).get("camera", ""))
+
+
+## Who speaks in the node that is open (display names, each once, in order).
+func current_speakers() -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in _lines:
+		if line is Dictionary:
+			var sp: String = String((line as Dictionary).get("speaker", ""))
+			if sp != "" and not out.has(sp):
+				out.append(sp)
+	return out
 
 
 func pick_choice(index: int) -> void:
@@ -235,6 +249,9 @@ func _show_current_line() -> void:
 
 	_speaker_label.text = speaker
 	_accent_bar.color = Color(accent_hex)
+	var cue: String = String(line.get("cue", ""))
+	if cue != "":
+		line_cue.emit(cue)
 	_update_portrait(speaker)
 	_body_label.text = text
 	_update_glossary_footer(speaker + " " + text)

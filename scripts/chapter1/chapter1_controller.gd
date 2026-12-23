@@ -37,6 +37,10 @@ var _hesen_animator: HumanoidAnimator = null
 var _daye_pos: Vector3 = Vector3.ZERO
 var _sirin_pos: Vector3 = Vector3.ZERO
 var _rostem_pos: Vector3 = Vector3.ZERO
+## The trucks' dust on the valley road below the eastern edge (from the dusk on).
+var _valley_dust: Node3D = null
+const VALLEY_ROAD_FROM := Vector3(68.0, -28.5, 46.0)
+const VALLEY_ROAD_TO := Vector3(72.0, -28.5, -70.0)
 var _hesen_pos: Vector3 = Vector3.ZERO
 var _gule_pos: Vector3 = Vector3.ZERO
 ## Çira lamps that stay cold by day and are lit when the dusk falls: {lamp, light}.
@@ -75,7 +79,7 @@ func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 		avin.global_position = Vector3(-0.6, ridge_y(-0.6, 8.2) + 0.15, 8.2)
 		AudioManager.set_chapter1_mix(0.08, 0.75)
 		if not managed_by_fader:
-			chapter_transition.play_opening_card("Act I  ·  Chapter I", "The Ridge", "The ledge above the valley, next morning")
+			chapter_transition.play_opening_card("Chapter I", "The Ridge", "The ledge above the valley, next morning")
 	camera_rig.set_target(avin)
 
 
@@ -215,6 +219,8 @@ func _build_npcs_and_interactables() -> void:
 	hesen.rotation_degrees.y = 148.0
 	npcs_root.add_child(hesen)
 	hesen.add_child(OrganicFX.make_cold_breath(Vector3(0.0, 0.92, -0.22)))
+	# "I heard you humming under the tarp": his lawik, heard only near him.
+	hesen.add_child(AudioManager.make_spatial_loop("hum", -9.0, 11.0))
 	_hesen_animator = _attach_npc_animator(hesen, "hesen")
 	# Subtle pale overcast mist wisps drifting along the eastern & southern cliff rims.
 	var east_mist: GPUParticles3D = OrganicFX.make_cliff_mist(2.4, 8.5)
@@ -242,7 +248,7 @@ func _build_npcs_and_interactables() -> void:
 
 	# 5. Dry beru oak firewood bundle
 	var wood_pos := Vector3(0.8, ridge_y(0.8, -11.4), -11.4)
-	_firewood_zone = _add_interact_zone("FirewoodZone", wood_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Gather dry berû firewood", true, _on_gather_firewood)
+	_firewood_zone = _add_interact_zone("FirewoodZone", wood_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Gather dry oak firewood", true, _on_gather_firewood)
 
 	# 6. Optional wide rushing mountain river bank interaction
 	var stream_pos := Vector3(-8.2, ridge_y(-8.2, -6.5), -6.5)
@@ -250,7 +256,7 @@ func _build_npcs_and_interactables() -> void:
 
 	# 7. West Bank Terrace: Wild Zagros mountain thyme (cehter) for mountain tea
 	var cehter_pos := Vector3(-20.2, ridge_y(-20.2, 4.4), 4.4)
-	_cehter_zone = _add_interact_zone("CehterZone", cehter_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Gather wild mountain thyme (cehter)", true, _on_gather_cehter)
+	_cehter_zone = _add_interact_zone("CehterZone", cehter_pos + Vector3(0.0, 0.6, 0.0), 0.85, "Gather wild thyme", true, _on_gather_cehter)
 
 	# 8. West Bank Terrace: Shepherd's olive-wood prayer beads (tizbî) in the mossy stone ruin
 	var tizbi_pos := Vector3(-20.15, ridge_y(-20.15, -4.85), -4.85)
@@ -379,6 +385,7 @@ func _on_interact_rostem() -> void:
 		_rostem_animator.trigger_npc_acknowledge(1.3)
 	avin.play_interaction("greet_talk", _rostem_pos, false, false)
 	if GameState.ridge_dusk_alert and not GameState.chapter1_completed:
+		_start_valley_dust()
 		dialogue_box.start_dialogue("mam_rostem_dusk_warning")
 	elif not GameState.talked_to_rostem:
 		GameState.talked_to_rostem = true
@@ -634,7 +641,8 @@ func _play_sit_into_dusk_sequence() -> void:
 		return
 	if not _sitting_dusk_active:
 		return
-	hud.show_whisper("Mam Rostem", "#8E9683", "Avîn—come to the eastern cliff edge when you can. Dust is rising on the valley road below.", 6.5)
+	hud.show_whisper("Mam Rostem", "#8E9683", "Avîn! Come to the edge when you can. There's dust on the valley road.", 6.5)
+	_start_valley_dust()
 	GameState.set_objective("Join Mam Rostem at the eastern cliff edge before dusk.")
 
 	if not await _wait_sec(1.5):
@@ -670,16 +678,16 @@ func _on_dialogue_finished(node_id: String) -> void:
 			else:
 				GameState.set_objective("Speak with Xaltîka Şîrîn beside the campfire and çaydan.")
 		"sirin_need_wood":
-			GameState.set_objective("Gather dry berû wood up north — or cross the stepping stones for wild cehter thyme.")
+			GameState.set_objective("Gather dry oak under the trees to the north. Wild thyme grows across the stepping stones.")
 		"gather_wood":
 			GameState.set_objective("Return the dry firewood to Xaltîka Şîrîn at the campfire.")
 		"sirin_fire_restored", "sirin_fire_and_tea":
-			GameState.set_objective("Bring warm nanê tîrî to Dayê — or share warmth with Bapîr Hesen.")
+			GameState.set_objective("Bring the warm bread to Dayê, or share it with Bapîr Hesen.")
 		"sirin_brew_mountain_tea":
 			if not GameState.daye_fed:
-				GameState.set_objective("Bring warm nanê tîrî and çayê çiyayê back to Dayê.")
+				GameState.set_objective("Bring the warm bread and tea back to Dayê.")
 			elif not GameState.shared_with_hesen:
-				GameState.set_objective("Share warm çayê çiyayê with Bapîr Hesen — or join Mam Rostem at the cliff.")
+				GameState.set_objective("Take a glass of tea to Bapîr Hesen, or join Mam Rostem at the edge.")
 		"daye_father_hope", "daye_father_silence":
 			if not GameState.ridge_dusk_alert:
 				GameState.ridge_dusk_alert = true
@@ -690,10 +698,19 @@ func _on_dialogue_finished(node_id: String) -> void:
 			chapter_transition.play_chapter1_ending()
 
 
+## The dust crawls along the valley road for a minute and a half, then holds near the bend.
+func _start_valley_dust() -> void:
+	if _valley_dust == null:
+		_valley_dust = Chapter1SetBuilder.make_valley_dust(self)
+		var tw := create_tween()
+		tw.tween_property(_valley_dust, "position", VALLEY_ROAD_TO, 95.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
 func _on_continue_to_chapter2() -> void:
 	SceneFader.change_scene("res://scenes/chapter2/Chapter2.tscn")
 
 
 func _on_resume_explore() -> void:
-	GameState.set_objective("Act I Complete — Explore the ridge or press I to inspect keepsakes.")
+	camera_rig.end_cinematic_pan()
+	GameState.set_objective("Chapter I complete. Explore the ridge, or press I to look at what you carry.")
 

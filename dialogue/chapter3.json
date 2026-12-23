@@ -1,44 +1,46 @@
 {
   "pass_opening_cloud": {
+    "camera": "wide",
     "lines": [
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "The cloud's still sitting on the saddle, and this rain hides us too. Stay crouched and within a stone's throw—if you lose my back in the grey, stop and wait."
+        "text": "The cloud's still on the saddle, and the rain hides us too. Stay crouched and within a stone's throw. If you lose my back in the grey, stop and wait."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "I left the çaydan on the hearth—full, with the lid on. If anyone climbs up after us, the stones'll still hold a little heat."
+        "text": "I left the çaydan on the hearth. Full, lid on. If anyone climbs up after us, the stones will still hold a little heat."
       },
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Don't fuss over me, Rostem. My knees are stiff, not broken—I can walk between these stones myself."
+        "text": "Don't fuss over me, Rostem. My knees are stiff, not broken."
       },
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Stay close to my arm all the same, Dapîr. Avîn—keep low, scout ahead to the first cover rock and wave us across when the way's clear."
+        "text": "Hold my arm all the same, Dapîr. Avîn, you're the quickest. Go ahead to the first cover rock and wave us across when it's clear."
       }
     ]
   },
   "pass_opening_clear": {
+    "camera": "wide",
     "lines": [
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "We waited our morning, and the cloud broke. Keep crouched behind the stones—the whole saddle's open to the sky."
+        "text": "We waited our morning, and the cloud broke. Keep down behind the stones. The whole saddle is open to the sky."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Nobody came up from the road, Rostem. Only that shepherd's boy at dawn—and what he told us about the lower valley..."
+        "text": "Nobody came up from the road, Rostem. Only the shepherd's boy at dawn, and what he told us about the lower valley..."
       },
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Not in front of the children. Keep low, rock to rock. Avîn—get to the first cover stones and wave us over if the sky stays clear."
+        "text": "Not in front of the children. Avîn, you're the quickest. Get to the first cover stones and wave us over if the sky stays empty."
       }
     ]
   },
@@ -52,24 +54,24 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Pull your shawl over your mouth, sister. The wind cuts deeper up here than down on the ledge."
+        "text": "Pull your shawl over your mouth, sister. The wind cuts deeper up here."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "My fingers keep finding those olive-wood beads in my pocket. Every ten steps I count one.",
+        "text": "My fingers keep finding the olive-wood beads in my pocket. Every ten steps I count one.",
         "if": "gave_tizbi"
       },
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "A man from the lower houses told me at dawn the orchards by the river went silent overnight. Not fire—something sweet-smelling that pooled in the hollows. Even the birds didn't rise.",
+        "text": "The shepherd's boy said the orchards by the river went silent overnight. Not fire. Something sweet that pooled in the hollows. Even the birds didn't rise.",
         "if": "chapter2_choice=wait_neighbors"
       },
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Enough, Hesen. Save your breath for the climb. Avîn—the next stretch is bare stone. Check the upper rocks and wave us over."
+        "text": "Enough, Hesen. Save your breath for the climb. Avîn, the next stretch is bare stone. Go up and wave us over."
       }
     ]
   },
@@ -78,29 +80,29 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Good—everyone low behind the stones. Dapîr, keep your head down out of the gust."
+        "text": "Good. Everyone low behind the stones. Dapîr, keep your head down out of the gusts."
       },
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Azad's hands are warm under your kelîm, Avîn. That wool's kept him from shivering all morning.",
+        "text": "Azad's hands are warm under your kelîm, Avîn. That wool has kept him from shivering all morning.",
         "if": "gave_kelim"
       },
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Azad slept straight through once you laid him by the warm stones last night. He's got more strength in his legs today.",
+        "text": "Azad slept straight through after you laid him by the warm stones. He has more strength in his legs today.",
         "if": "carried_azad"
       },
       {
         "speaker": "Hêvî",
         "accent": "#C0566A",
-        "text": "Avîn—look by the thorn bush on the left! Something red's moving in the wind!"
+        "text": "Avîn, look! By the thorn bush on the left. Something red is moving in the wind!"
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Stay with your grandmother, Hêvî. Let Avîn go look first."
+        "text": "Stay with your grandmother, Hêvî. Let Avîn look first."
       }
     ]
   },
@@ -109,17 +111,17 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "A dark red wool scarf, snagged on the thorn bush at the edge of the pass. Torn along the hem, soaked with rain."
+        "text": "A dark red wool scarf, caught on the thorns at the edge of the pass. Torn along the hem, soaked with rain."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "No footprints beside it—nothing fresh. Just wet rock climbing toward the border."
+        "text": "No footprints beside it. Nothing fresh. Just wet rock climbing toward the border."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Hêvî's watching my hands from behind the boulders. I promised I'd tell her the moment I saw her mother's scarf."
+        "text": "Hêvî is watching my hands from behind the boulders. I promised I'd tell her the moment I saw her mother's scarf."
       }
     ]
   },
@@ -139,12 +141,12 @@
     "choices": [
       {
         "id": "scarf_hope",
-        "label": "Give her hope—say her mother hurried on ahead",
+        "label": "Give her hope: say her mother hurried on ahead",
         "next": "hevi_scarf_hope"
       },
       {
         "id": "scarf_truth",
-        "label": "Tell her the truth—only the scarf was on the thorns",
+        "label": "Tell her the truth: only the scarf was on the thorns",
         "next": "hevi_scarf_truth"
       }
     ]
@@ -154,17 +156,17 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "She came this way, Hêvî—the thorns caught her scarf as she hurried ahead. Wrap it round your neck until we catch up."
+        "text": "She came this way, Hêvî. The thorns caught her scarf as she hurried ahead. Wear it until we catch up."
       },
       {
         "speaker": "Hêvî",
         "accent": "#C0566A",
-        "text": "It still smells like the soap from home. Come on, Azad—Mama's ahead of us!"
+        "text": "It still smells like the soap from home. Come on, Azad! Mama's ahead of us!"
       },
       {
-        "speaker": "Dapîr Gulê",
-        "accent": "#9C6B7E",
-        "text": "You've got a gentle heart, Avîn. One last climb—she needed that hope to make it."
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Dapîr Gulê says nothing. She doesn't look at me, either."
       }
     ]
   },
@@ -173,7 +175,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I promised I wouldn't lie to you, Hêvî. Only her scarf was on the thorns. Nobody was on the slope."
+        "text": "I promised to tell you, Hêvî. Only her scarf was on the thorns. Nobody was on the slope."
       },
       {
         "speaker": "Hêvî",
@@ -183,7 +185,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Come here, my little bird. You've got more courage in you than half the village. Walk beside me."
+        "text": "Come here, my little bird. Walk beside me."
       }
     ]
   },
@@ -192,22 +194,29 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Here's the Derbend crest. Beyond these stones, the slope drops into the border valley."
+        "text": "This is the Derbend crest. Past these stones the slope drops into the border valley."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Wait a moment, Avîn. Let me look back once before the ridge hides it."
+        "text": "Wait, Avîn. Let me look back once before the ridge hides it."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Just fire and dark smoke down there now, where our roofs used to be. Even from up here, you can still see them burning."
+        "text": "Smoke. Still smoke, where our roofs were.",
+        "if": "chapter2_choice=wait_neighbors"
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "Nothing. Only grey. I wanted to see it one more time.",
+        "if": "chapter2_choice!=wait_neighbors"
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I've still got Father's photograph against my chest, Dayê. The sun's still shining on our courtyard wall in it.",
+        "text": "I still have Father's photograph against my chest, Dayê. The sun is still shining on our courtyard wall in it.",
         "if": "has:photograph"
       },
       {
@@ -219,13 +228,19 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "We don't have to say his name out loud. The mountains know everyone who walked them.",
+        "text": "We don't have to say his name out loud.",
         "if": "father_answer=silence"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Bapîr Hesen starts to hum, very quietly. After two lines he stops.",
+        "cue": "hum_short"
       },
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Don't look back twice, daughter. Carry the village in your chest and trust the road ahead."
+        "text": "I'll finish it on the other side."
       },
       {
         "speaker": "Dayê",

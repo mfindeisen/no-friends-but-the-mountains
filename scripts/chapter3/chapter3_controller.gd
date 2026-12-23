@@ -69,7 +69,7 @@ func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 		avin.visual_root.rotation.y = 0.0
 		if not managed_by_fader:
 			var sub: String = "The high pass, under lifted cloud" if GameState.chapter2_choice == "wait_neighbors" else "The high pass, at first light"
-			chapter_transition.play_opening_card("Act II  ·  Chapter I", "The Derbend Pass", sub)
+			chapter_transition.play_opening_card("Chapter III", "The Derbend Pass", sub)
 	camera_rig.set_target(avin)
 
 
@@ -439,8 +439,10 @@ func _begin_look_back_at_village() -> void:
 	if camera_rig != null:
 		camera_rig.begin_custom_cinematic_pan(cam_pos, cam_look, 0.95)
 
-	# Part the high-pass mist gently so the burning village below emerges through the haze.
-	if world_env != null and world_env.environment != null:
+	# Part the high-pass mist gently so the burning village below emerges through the haze,
+	# but only under the open sky they waited for: the cloud that hid them on the pass
+	# also hides the valley, and Dayê sees nothing but grey.
+	if GameState.chapter2_choice == "wait_neighbors" and world_env != null and world_env.environment != null:
 		var env: Environment = world_env.environment
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(env, "fog_density", 0.0048, 2.2)

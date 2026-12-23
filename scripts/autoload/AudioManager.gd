@@ -283,6 +283,33 @@ func make_spatial_loop(layer: String, unit_db: float, max_distance: float) -> Au
 	return p
 
 
+## Bapîr Hesen humming his lawik once through, from `at` (a character node), on the
+## Ambience bus. `stop_after` > 0 lets him break off after that many seconds (fading out).
+func play_hum(at: Node3D, stop_after: float = 0.0, unit_db: float = -6.0) -> void:
+	if at == null or not is_instance_valid(at):
+		return
+	var path: String = BED_PATH % "hum"
+	if not ResourceLoader.exists(path):
+		return
+	var s := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+	s.loop = false
+	var p := AudioStreamPlayer3D.new()
+	p.name = "Sound_hum_once"
+	p.stream = s
+	p.bus = AMBIENCE_BUS
+	p.volume_db = unit_db
+	p.unit_size = 3.0
+	p.max_distance = 22.0
+	at.add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+	if stop_after > 0.0:
+		var tw := p.create_tween()
+		tw.tween_interval(stop_after)
+		tw.tween_property(p, "volume_db", -60.0, 1.2)
+		tw.tween_callback(p.queue_free)
+
+
 func start_menu_music() -> void:
 	_mode = "menu"
 	_target_ambient_gain = 0.24

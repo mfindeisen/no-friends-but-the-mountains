@@ -24,8 +24,8 @@ sky_material = SubResource("ProceduralSkyMaterial_dawn")
 background_mode = 2
 sky = SubResource("Sky_dawn")
 ambient_light_source = 2
-ambient_light_color = Color(0.56, 0.61, 0.68, 1)
-ambient_light_energy = 0.74
+ambient_light_color = Color(0.6, 0.61, 0.63, 1)
+ambient_light_energy = 0.72
 tonemap_mode = 3
 tonemap_exposure = 0.94
 ssao_enabled = true
@@ -38,12 +38,12 @@ glow_enabled = true
 glow_intensity = 0.32
 glow_bloom = 0.12
 fog_enabled = true
-fog_light_color = Color(0.580392, 0.639216, 0.694118, 1)
+fog_light_color = Color(0.6, 0.63, 0.66, 1)
 fog_light_energy = 0.8
 fog_density = 0.0088
 volumetric_fog_enabled = true
 volumetric_fog_density = 0.0135
-volumetric_fog_albedo = Color(0.709804, 0.760784, 0.807843, 1)
+volumetric_fog_albedo = Color(0.72, 0.74, 0.77, 1)
 
 [node name="Chapter1" type="Node3D"]
 script = ExtResource("1_ch1")

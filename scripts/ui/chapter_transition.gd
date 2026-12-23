@@ -21,10 +21,10 @@ const VEIL_COLOR := Color(0.0, 0.0, 0.0, 1.0)
 ## Shown on every end-of-chapter card: the card waits for the player, nothing else.
 const FOOTER_CONTINUE: String = "Click or press any key to continue"
 
-## Historical afterword shown after the "End of Act I" card (moved out of the intro so the
+## Historical afterword shown after the last chapter's end card (moved out of the intro so the
 ## intro runs straight toward August 1988, and this lands after the player has lost people).
 const AFTERWORD_KICKER: String = "Afterwards"
-const AFTERWORD_BODY: String = "In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom are among those that have recognised Anfal as genocide. Germany's has not.\n\nMost of the disappeared have never been found."
+const AFTERWORD_BODY: String = "Iraq did not build its poison-gas arsenal alone. Western companies supplied equipment and chemical precursors, many of them from West Germany. German firms helped equip the plants near Samarra that made mustard gas and nerve agents.\n\nIn 1996 a German court gave three businessmen from these firms suspended sentences, for breaking export law. In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom have recognised Anfal as genocide. The Bundestag has not.\n\nMost of the disappeared have never been found."
 
 var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "act1_afterword"
 
@@ -45,20 +45,20 @@ static func card_info_for_scene(scene_path: String) -> Dictionary:
 			}
 		"res://scenes/chapter1/Chapter1.tscn":
 			return {
-				"kicker": "Act I  ·  Chapter I",
+				"kicker": "Chapter I",
 				"title": "The Ridge",
 				"subtitle": "The ledge above the valley, next morning",
 			}
 		"res://scenes/chapter2/Chapter2.tscn":
 			return {
-				"kicker": "Act I  ·  Chapter II",
-				"title": "The Trail to the Şikeft",
+				"kicker": "Chapter II",
+				"title": "The Trail to the Cave",
 				"subtitle": "The goat path, at dusk",
 			}
 		"res://scenes/chapter3/Chapter3.tscn":
 			var sub: String = "The high pass, under lifted cloud" if GameState.chapter2_choice == "wait_neighbors" else "The high pass, at first light"
 			return {
-				"kicker": "Act II  ·  Chapter I",
+				"kicker": "Chapter III",
 				"title": "The Derbend Pass",
 				"subtitle": sub,
 			}
@@ -173,10 +173,10 @@ func play_chapter2_ending(choice: String) -> void:
 	GameState.is_transitioning = true
 	GameState.chapter2_completed = true
 	SceneFader.prewarm_scene("res://scenes/chapter3/Chapter3.tscn")
-	_kicker.text = "End of Act I"
-	_title.text = "No Friends but the Mountains"
+	_kicker.text = "End of Chapter II"
+	_title.text = "The Trail to the Cave"
 	if choice == "wait_neighbors":
-		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. At first light they watched the fog for a red scarf—and for anyone else still on the road."
+		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. At first light they watched the fog for a red scarf, and for anyone else still on the road."
 	else:
 		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. Before first light they left a cairn with red wool at the cave mouth and a full çaydan on the hearth, and climbed into the cloud toward the Derbend pass."
 	_footer.text = FOOTER_CONTINUE
@@ -197,10 +197,10 @@ func play_chapter2_ending(choice: String) -> void:
 func play_chapter3_ending(scarf_answer: String) -> void:
 	GameState.is_transitioning = true
 	GameState.chapter3_completed = true
-	_kicker.text = "End of Act II  ·  Chapter I"
+	_kicker.text = "End of Chapter III"
 	_title.text = "The Derbend Pass"
 	if scarf_answer == "hope":
-		_subtitle.text = "Hêvî kept the red wool knotted around her collar as the saddle dipped toward the border valley. Behind them, only firelight and dark smoke rose from the valley below."
+		_subtitle.text = "Hêvî wore the red scarf around her collar and walked ahead of everyone, down toward the border valley."
 	else:
 		_subtitle.text = "Hêvî tied the red wool around Azad's wrist so the wind couldn't take it again. Together they crossed the line of stones and started down the other side."
 	_footer.text = FOOTER_CONTINUE
@@ -218,7 +218,7 @@ func play_chapter3_ending(scarf_answer: String) -> void:
 	_end_mode = "chapter3_end"
 
 
-## Cross-fades the "End of Act I" card into the historical afterword (same veil, no title).
+## Cross-fades the last end card into the historical afterword (same veil, no title).
 func _show_act1_afterword() -> void:
 	var tw := create_tween()
 	tw.tween_property(_center, "modulate:a", 0.0, 0.8)

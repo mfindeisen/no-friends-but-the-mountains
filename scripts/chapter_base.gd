@@ -356,6 +356,34 @@ func _connect_common_signals() -> void:
 	camera_rig.set_target(avin)
 	avin.nearest_interactable_changed.connect(_on_nearest_interactable_changed)
 	pause_menu.save_requested.connect(_on_save_requested)
+	dialogue_box.node_started.connect(_on_dialogue_node_started_frame)
+	dialogue_box.line_cue.connect(_on_dialogue_line_cue)
+
+
+## Sounds that belong to a dialogue line ("cue" in the dialogue files).
+func _on_dialogue_line_cue(cue: String) -> void:
+	match cue:
+		"hum":
+			AudioManager.play_hum(_speaker_node("Bapîr Hesen"))
+		"hum_short":
+			AudioManager.play_hum(_speaker_node("Bapîr Hesen"), 6.5)
+
+
+## The character model of a speaker in this scene (by node name, see CameraRig).
+func _speaker_node(speaker: String) -> Node3D:
+	for n in get_tree().get_nodes_in_group("characters"):
+		if n is Node3D and (n as Node3D).is_visible_in_tree() and CameraRig._speaker_of(n) == speaker:
+			return n as Node3D
+	return avin
+
+
+## Each dialogue node brings the camera in to the people talking (CameraRig conversation
+## shot). Deferred, so the chapter's own reactions to the node (turning, sitting) come first.
+func _on_dialogue_node_started_frame(_node_id: String) -> void:
+	if dialogue_box.current_camera() == "wide":
+		camera_rig.hold_wide()
+		return
+	camera_rig.frame_conversation.call_deferred(dialogue_box.current_speakers())
 
 
 func _place_prop(

@@ -79,6 +79,7 @@ func _ready() -> void:
 	_model = GOAT_MODEL.instantiate() as Node3D
 	_model.scale = Vector3.ONE * body_scale
 	_model.add_to_group("characters")
+	_model.add_to_group("animals")
 	_visual.add_child(_model)
 
 	_apply_coat_palette(_model, PALETTES[absi(variant_index) % PALETTES.size()])

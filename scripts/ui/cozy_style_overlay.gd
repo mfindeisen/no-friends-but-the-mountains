@@ -86,6 +86,19 @@ var _retry_wait: float = AUTO_RETRY_SEC
 static var _auto_scale: int = 0
 static var _auto_retry_wait: float = AUTO_RETRY_SEC
 
+## Set by CameraRig every frame: below 1 while the camera is closer than its usual follow
+## view (conversation shots, close cinematics). The art grid coarsens with it, so an art
+## pixel keeps roughly its size in the world and close views stay as pixelated as the
+## usual one instead of turning smooth. Applied in ZOOM_STEPS steps, each a resize of the
+## world and art views.
+static var view_zoom: float = 1.0
+const ZOOM_STEPS: float = 8.0
+const ZOOM_MIN: float = 0.5
+## Grid rows the views and shaders use right now (0: not applied yet).
+var _rows_applied: float = 0.0
+## The look's own grid before zooming (from apply_mode_to_material).
+var _base_resolution: Vector2 = Vector2.ZERO
+
 
 func _ready() -> void:
 	process_priority = 1000 # after everything that moves the camera this frame
@@ -124,6 +137,9 @@ func _process(delta: float) -> void:
 	if _world_view == null or not _world_view_active():
 		return
 	_auto_render_scale(delta)
+	var rows: float = effective_art_rows(GameState.pixel_style_mode)
+	if rows != _rows_applied:
+		_apply_rows(rows)
 	var src: Camera3D = warm_up_camera if is_instance_valid(warm_up_camera) else get_tree().root.get_camera_3d()
 	if src == null:
 		return
@@ -252,7 +268,7 @@ func _resize_world_view() -> void:
 	var win: Vector2 = Vector2(get_tree().root.size)
 	if win.x < 1.0 or win.y < 1.0:
 		return
-	var rows: float = get_art_rows(GameState.pixel_style_mode)
+	var rows: float = effective_art_rows(GameState.pixel_style_mode)
 	var cols: float = maxf(roundf(rows * win.x / win.y), 1.0)
 	var want := Vector2i(int(cols) * supersample, int(rows) * supersample)
 	var supersampled: bool = supersample > 1
@@ -315,11 +331,38 @@ func _set_auto_scale(v: int, now: float) -> void:
 
 
 func _apply_mode(mode: int) -> void:
-	RenderingServer.global_shader_parameter_set(&"art_rows", get_art_rows(mode))
 	apply_mode_to_material(_mat, mode, world_view_enabled)
+	_base_resolution = Vector2.ZERO
+	if _mat != null:
+		var res: Variant = _mat.get_shader_parameter("target_resolution")
+		if res is Vector2:
+			_base_resolution = res
 	if _mat != null and _world_view != null and world_view_enabled:
 		_mat.set_shader_parameter("screen_texture", _world_view.get_texture())
+	_apply_rows(effective_art_rows(mode))
+
+
+## Puts a grid of `rows` art rows everywhere it is used: the global `art_rows` (outline,
+## cutaway dither), the style shader's own grid, and the world and art view sizes.
+func _apply_rows(rows: float) -> void:
+	_rows_applied = rows
+	RenderingServer.global_shader_parameter_set(&"art_rows", rows)
+	if _mat != null and _mat.shader != null:
+		if _mat.shader == PS1_CALM_SCENE_SHADER or _mat.shader == PS1_CALM_SHADER:
+			_mat.set_shader_parameter("target_height", rows)
+		elif _base_resolution.y > 0.0:
+			var res := Vector2(roundf(_base_resolution.x * rows / _base_resolution.y), rows)
+			_mat.set_shader_parameter("target_resolution", res)
 	_resize_world_view()
+
+
+## The art grid's rows for `mode` at the current view_zoom (the look's own rows at 1).
+static func effective_art_rows(mode: int) -> float:
+	var base: float = get_art_rows(mode)
+	if base >= 720.0:
+		return base # the HD looks have no grid
+	var z: float = roundf(clampf(view_zoom, ZOOM_MIN, 1.0) * ZOOM_STEPS) / ZOOM_STEPS
+	return roundf(base * z)
 
 
 ## [param scene_view]: the material samples the overlay's world SubViewport (the

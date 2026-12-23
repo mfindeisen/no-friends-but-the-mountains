@@ -204,7 +204,7 @@ func _build_light() -> void:
 func _build_flames() -> void:
 	var particles := GPUParticles3D.new()
 	particles.name = "FlameParticles"
-	particles.amount = maxi(8, int((16 if window_mode else 28) * fire_scale))
+	particles.amount = maxi(8, int((16 if window_mode else 34) * fire_scale))
 	particles.lifetime = 0.78 if window_mode else 1.15
 	particles.preprocess = 1.0
 	particles.local_coords = window_mode
@@ -221,14 +221,16 @@ func _build_flames() -> void:
 		proc.gravity = Vector3(0.0, 2.2, 0.0) - out * 0.35
 		particles.position = out * 0.10 + Vector3(0.0, 0.05, 0.0)
 	else:
-		proc.emission_box_extents = Vector3(0.95 * fire_scale, 0.15, 0.95 * fire_scale)
+		# A tight, overlapping blaze breaking through the roof, not a field of separate
+		# little tongues (spread wide over a flat roof they read as rows of candles).
+		proc.emission_box_extents = Vector3(0.55 * fire_scale, 0.15, 0.55 * fire_scale)
 		proc.direction = Vector3(0.15, 1.0, -0.1)
 		proc.spread = 18.0
 		proc.initial_velocity_min = 1.2 * fire_scale
 		proc.initial_velocity_max = 2.6 * fire_scale
 		proc.gravity = Vector3(0.4, 0.8, -0.3)
-	proc.scale_min = 0.55
-	proc.scale_max = 1.0
+	proc.scale_min = 0.55 if window_mode else 0.75
+	proc.scale_max = 1.0 if window_mode else 1.25
 	if _flame_taper_curve == null:
 		_flame_taper_curve = OrganicFX.taper_curve(0.18)
 	proc.scale_curve = _flame_taper_curve
@@ -249,7 +251,7 @@ func _build_flames() -> void:
 	particles.process_material = proc
 
 	# Pixel-art flame tongues (16x16 sheet, nearest filtered, dithered fade).
-	particles.draw_pass_1 = OrganicFX.pixel_flame_mesh((0.85 if window_mode else 1.15) * fire_scale)
+	particles.draw_pass_1 = OrganicFX.pixel_flame_mesh((0.85 if window_mode else 1.5) * fire_scale)
 	add_child(particles)
 	_flame_particles = particles
 

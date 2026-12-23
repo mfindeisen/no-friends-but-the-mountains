@@ -154,6 +154,7 @@ Ziel: Klang trägt die Atmosphäre. Heute ist er der größte ungenutzte Hebel.
   - Feuer, Fluss und Fackeln als `AudioStreamPlayer3D` an ihren Quellen.
   - Der Hubschrauber als Quelle, die sich mit dem Suchscheinwerfer bewegt.
 - [ ] **4.3 Hesens Lawik hörbar machen.**
+  - *Zwischenstand (2026-12-23):* Synthetisches, gesummtes Lawik im Maqam Kurd als Platzhalter (`tools/gen_audio.py hum`, `assets/audio/amb_hum.ogg`). Leise Schleife unter Hesens Plane in Kapitel I; im Rat (Weiterziehen) setzt es mit seiner Zeile ein, auf dem Kamm bricht es nach zwei Zeilen ab (`"cue"` in den Dialogzeilen). Offen: eine echte Stimme, gleicher Dateiname.
   - Eine echte gesummte Stimme, idealerweise eines kurdischen Sängers, mit Erlaubnis oder passender Lizenz.
   - Leise und räumlich unter der Plane in Kapitel I und am Ende des Rats.
 - [ ] **4.4 Musik (später, blockiert nichts).** Die synthetischen Themen langfristig durch eingespielte Instrumente ersetzen: Blûr, Tembûr, Duduk oder Mey.
@@ -240,3 +241,28 @@ Ziel: Klang trägt die Atmosphäre. Heute ist er der größte ungenutzte Hebel.
 - [ ] Einmal komplett durchspielen; über die Zeit alle drei Entscheidungen an der Türschwelle und beide Entscheidungen im Rat.
 - [ ] `python tools/extract_strings.py` meldet keine fehlenden Texte.
 - [ ] Keine CRLF-Zeilenenden in geänderten Dateien.
+
+---
+
+## Zweite kritische Durchsicht (2026-12-23)
+
+Grundlage: Gesamtbewertung von Story, Atmosphäre, Look und Umsetzung. Umgesetzt:
+
+- [x] **Gesprächskamera** (`CameraRig.frame_conversation`): Bei jedem Dialogknoten fährt die Kamera im Bogen nah und flach heran, über Avîns Schulter auf die Leute in ihrer Nähe und die Sprecher des Knotens. Ausweichen per Raycast, Avîn darf ihr Gegenüber nicht verdecken. Prüfwerkzeug: `tools/capture_dialogues.gd`.
+- [x] **Logikfehler:** Nur der Hirtenjunge kam von der Straße (nicht zusätzlich „ein Mann aus den unteren Häusern“); „Ich habe versprochen, es dir zu sagen“ statt „nicht zu lügen“; Dayê geht im Prolog mit Şîrîn voraus; der Dorfbewohner in der Gasse heißt Silêman; der Schal hat ein eigenes Modell (`assets/models/red_scarf.tscn`).
+- [x] **Ensemble:** Kein Lob mehr an Avîn; Hesen spricht in konkreten Erinnerungen (Zekiye, die Namen in den Liedern) statt in Sprüchen; der Titel fällt nicht mehr im Dialog; im Rat gibt es Streit (Rostem gegen Nesrîns Entscheidung, Gulê fährt ihn an); die Lüge an Hêvî wird mit Gulês Schweigen beantwortet. Avîn zögert in der Gasse und zittert nach dem Suchscheinwerfer.
+- [x] **Wegbeschreibungen** aus den Dialogen in die Ziele verschoben; Gedankenstriche in den Dialogen von 70 auf 0 Zeilen, Auslassungspunkte von 31 auf 20.
+- [x] **Kurdische Wörter dosiert:** Anreden und Kulturgegenstände bleiben, Alltägliches ist übersetzt (Eiche, Thymian, Höhle, Lampe, Brot, Tee). Kapitel II heißt „The Trail to the Cave“. Glossar entsprechend gekürzt.
+- [x] **Gas für alle Spieler** angedeutet: Im Rat berichtet Şîrîn von der Familie aus dem Nachbartal (weißer Rauch, der nach Äpfeln roch).
+- [x] **Suchscheinwerfer mit Folgen in der Geschichte** (`GameState.trail_spotted`): Şîrîn hat den Strahl stehen sehen, Rostem nennt es im Rat als Grund zum Aufbruch.
+- [x] **Blick zurück vom Kamm** hängt von der Entscheidung ab: nach dem Warten Rauch über dem Dorf, nach dem Aufbruch in der Wolke nur Grau (der Nebel reißt dann nicht mehr auf).
+- [x] **Intro/Nachwort:** Die Seite über die deutschen Lieferanten steht jetzt im Nachwort, nur mit belegbaren Aussagen (Urteil LG Darmstadt 1996: Bewährungsstrafen wegen Außenwirtschaftsgesetz; „Der Bundestag hat Anfal nicht anerkannt“ statt „mehrfach abgelehnt“).
+- [x] **Kapitelzählung** ohne Akte: Prolog, Kapitel I bis III, „Ende von Kapitel III“, dann das Nachwort.
+- [x] **Kapitel I:** Boden staubig-ocker statt fast weiß (las sich wie Schnee), Umgebungslicht weniger blau; Staub der Lastwagen im Tal ab der Dämmerung.
+- [x] **Dachfeuer:** dichte, überlappende Flammen statt einzelner „Kerzen“.
+- [x] **Oberfläche:** Ziel-Zeile tritt im Dialog zurück, Tastenhinweise verschwinden nach dem ersten Gespräch, Aufheben-Meldungen in gedämpfter Farbe.
+
+Offen:
+
+- [ ] **Neue Kurmancî- und Soranî-Texte prüfen lassen** (72 neu übersetzte Zeilen, siehe `docs/review_questions.md`), zusammen mit 5.7.
+- [ ] **Echte Aufnahmen** für Wind, Feuer, Fluss, Rotor und Hesens Stimme (4.1, 4.3); Herkunft von `theme_maqam_kurd.ogg` und `theme_prologue_village.ogg` klären.

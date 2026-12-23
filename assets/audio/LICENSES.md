@@ -10,6 +10,7 @@ link to the original page.
 | `amb_fire.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |
 | `amb_river.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |
 | `amb_rotor.ogg` | Synthesised, `tools/gen_audio.py ambience` | Own work |
+| `amb_hum.ogg` | Synthesised, `tools/gen_audio.py hum` (Bapîr Hesen's hummed lawik, stand-in for a recorded dengbêj voice) | Own work |
 | `theme_ridge_dawn.ogg` | Synthesised, `tools/gen_audio.py music` | Own work |
 | `sfx/step_*.wav` | Synthesised, `tools/gen_audio.py steps` | Own work |
 | `sfx/foley_*.wav` | Synthesised, `tools/gen_audio.py foley` | Own work |

@@ -818,9 +818,9 @@ func _build_story_triggers() -> void:
 		AudioManager.set_prologue_music_swell(-10.0)
 		_trigger_whisper("gorge_ridge")
 		if GameState.prologue_escort == "escorting":
-			GameState.set_objective("Climb past the berû oaks to the pass. Dapîr Gulê and the children follow at their own pace.")
+			GameState.set_objective("Climb past the oaks to the pass. Dapîr Gulê and the children follow at their own pace.")
 		else:
-			GameState.set_objective("Cross the limestone pass past the berû oaks.")
+			GameState.set_objective("Cross the pass beyond the oaks.")
 	)
 	_add_corridor_trigger("MountainPassExitTrigger", -74.5, 12.0, func() -> void:
 		if _pass_reached:
@@ -1088,7 +1088,7 @@ func _part_from_grandmother() -> void:
 	if not await _wait_sec(2.4):
 		return
 	GameState.is_transitioning = false
-	GameState.set_objective("Cross the limestone pass past the berû oaks.")
+	GameState.set_objective("Cross the pass beyond the oaks.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 

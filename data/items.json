@@ -28,7 +28,7 @@
 	},
 	"firewood": {
 		"kind": "carried",
-		"name": "Dry berû wood",
+		"name": "Dry oak wood",
 		"kurdish": "êzing — oak firewood",
 		"model": "res://assets/models/firewood_bundle.glb",
 		"cam_dist": 1.25,
@@ -46,7 +46,7 @@
 	},
 	"nane_tiri": {
 		"kind": "carried",
-		"name": "Warm nanê tîrî",
+		"name": "Warm flatbread",
 		"kurdish": "nanê tîrî — thin flatbread",
 		"model": "res://assets/models/nane_tiri.glb",
 		"cam_dist": 1.05,
@@ -55,7 +55,7 @@
 	},
 	"cehter_thyme": {
 		"kind": "carried",
-		"name": "Wild cehter",
+		"name": "Wild thyme",
 		"kurdish": "cehter — wild thyme",
 		"model": "res://assets/models/cehter_thyme_bundle.glb",
 		"cam_dist": 0.95,
@@ -64,16 +64,16 @@
 	},
 	"mountain_tea": {
 		"kind": "carried",
-		"name": "Warm çayê çiyayê",
+		"name": "Thyme tea",
 		"kurdish": "çayê çiyayê — mountain tea",
 		"model": "res://assets/models/mountain_tea_cup.glb",
 		"cam_dist": 1.1,
-		"description": "Black tea with cehter in a small îstîkan glass, too hot to hold for long.",
+		"description": "Black tea with wild thyme in a small glass, too hot to hold for long.",
 		"story_note": "For Dayê and Bapîr Hesen."
 	},
 	"cira_lamp": {
 		"kind": "carried",
-		"name": "Brass çira",
+		"name": "Brass lamp",
 		"kurdish": "çira — oil lamp",
 		"model": "res://assets/models/cira_hand_lantern.glb",
 		"cam_dist": 0.85,
@@ -84,9 +84,9 @@
 		"kind": "keepsake",
 		"name": "Nesrîn's red scarf",
 		"kurdish": "şalê sor — wool headscarf",
-		"model": "res://assets/models/kelim_rolled.glb",
-		"cam_dist": 1.25,
-		"description": "Dark red wool, torn along the hem and soaked with cold mountain rain.",
+		"model": "res://assets/models/red_scarf.tscn",
+		"cam_dist": 1.15,
+		"description": "Dark red wool with a darker woven border, torn along the hem and soaked with rain.",
 		"story_note": "Found on the thorns below the Derbend saddle."
 	}
 }

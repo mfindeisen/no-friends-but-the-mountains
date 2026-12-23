@@ -29,6 +29,10 @@ var _toast_tween: Tween = null
 var _whisper_queue: Array = []
 var _whisper_current: Array = []
 const WHISPER_QUEUE_MAX: int = 3
+## The key hints in the corner go once the player has talked to someone (for the rest of
+## the session, across chapters): after that they only take attention from the scene.
+static var _controls_learned: bool = false
+var _top_left_tween: Tween = null
 
 
 func _ready() -> void:
@@ -70,6 +74,7 @@ func _ready() -> void:
 	_refresh_static_labels()
 	_on_inventory_changed(GameState.inventory)
 	_on_cira_state_changed(GameState.is_cira_covered)
+	_controls_label.visible = not _controls_learned
 	_apply_safe_area()
 	if GameState.current_objective != "":
 		_on_objective_changed(GameState.current_objective)
@@ -91,9 +96,9 @@ func _on_cira_state_changed(_val: bool) -> void:
 	_lamp_btn.visible = GameState.is_holding_cira
 	var mobile: bool = GameState.is_mobile()
 	if GameState.is_cira_covered:
-		_lamp_btn.text = tr("Uncover çira") if mobile else tr("F  Uncover çira")
+		_lamp_btn.text = tr("Uncover lamp") if mobile else tr("F  Uncover lamp")
 	else:
-		_lamp_btn.text = tr("Cover çira") if mobile else tr("F  Cover çira")
+		_lamp_btn.text = tr("Cover lamp") if mobile else tr("F  Cover lamp")
 
 
 func _apply_safe_area() -> void:
@@ -136,9 +141,10 @@ func _on_prompt_gui_input(event: InputEvent) -> void:
 			get_tree().call_group("player", "interact_with_current")
 
 
-func show_whisper(speaker: String, accent_hex: String, text: String, duration: float = 5.5) -> void:
+## `wait_turn`: let a whisper that is still showing finish first instead of replacing it.
+func show_whisper(speaker: String, accent_hex: String, text: String, duration: float = 5.5, wait_turn: bool = false) -> void:
 	var entry: Array = [speaker, accent_hex, text, duration]
-	if _ui_blocked():
+	if _ui_blocked() or (wait_turn and not _whisper_current.is_empty()):
 		_queue_whisper(entry, false)
 		return
 	_play_whisper(entry)
@@ -241,5 +247,12 @@ func _on_ui_state_changed(_active: bool) -> void:
 		_whisper_panel.visible = false
 	else:
 		_play_next_whisper.call_deferred()
-	_controls_label.visible = not blocked
+	if GameState.is_dialogue_active:
+		_controls_learned = true
+	_controls_label.visible = not blocked and not _controls_learned
 	_top_right_row.visible = not GameState.is_dialogue_active and not GameState.is_pause_open
+	# The objective line steps back while people talk (the conversation shot fills the frame).
+	if _top_left_tween != null and _top_left_tween.is_valid():
+		_top_left_tween.kill()
+	_top_left_tween = create_tween()
+	_top_left_tween.tween_property(_top_left, "modulate:a", 0.0 if GameState.is_dialogue_active else 1.0, 0.5)

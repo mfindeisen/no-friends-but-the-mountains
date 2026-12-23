@@ -9,7 +9,7 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 * **Title:** `no friends but the mountains`
 * **Genre:** Story-driven, atmospheric 3D narrative adventure
 * **Engine:** Godot 4 (Forward+ / Vulkan renderer, GDScript)
-* **Language:** All in-game text, UI, dialogue, and code identifiers/comments must be in **English**, incorporating authentic **Kurdish (Kurmanji/Sorani)** cultural terms naturally where appropriate.
+* **Language:** All in-game text, UI, dialogue, and code identifiers/comments must be in **English**. The dialogue is a translation (the characters speak Kurdish), so keep Kurdish words for forms of address (Dayê, Xaltîk, Mam, Dapîr, Bapîr, keça min) and for things without a plain English word (kelîm, êlek, çaydan, tanûr, tizbî, lawik, tembûr); translate everyday things like the rest of the line (oak, thyme, cave, lamp, bread, tea). Leaving those in Kurdish marks the people as foreign in their own language. Item cards carry the Kurdish name in their `kurdish` line.
 * **Localization:** English is the source text and the message id. Translations live in `localization/<code>/strings.json` (`de` German, `ku` Kurmanji, `ckb` Sorani in Arabic script) and are loaded by the `Localization` autoload; players switch language in the main menu or in Settings. Labels/Buttons/RichTextLabels translate English text automatically, so only `%s` templates and joined fragments need `tr()`. After adding or changing any player-facing English string, run `python3 tools/extract_strings.py` and add the missing entries for every language.
 * **Setting:** Mountain villages and high limestone ridges in the north of Iraqi Kurdistan during the **1988 Anfal campaign**. The story draws on the book *The Girl Who Couldn't Escape* (Arafat Artisy); region, season and village details are still being researched against it (see `PLAN.md`, 5.0).
 * **The place is never named in-game:** player-facing text stays general ("Kurdistan, 1988"). Do not write "Zagros" or a specific region/town into dialogue, items, objectives or cards; internal asset and node names (`zagros_*`) may stay.
@@ -25,7 +25,11 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 * **Poison gas is never shown:** no images of attacks or victims and no playable gas scene. It may be named indirectly, in words: the intro's history, a rumour, a story about another village, something seen from far away.
 * **Absence, not spectacle:** Grief lives in what is missing and in what people do with their hands (counting bread, glasses, beads). Allow a single crack per character, then let them change the subject; never explain a loss in full.
 * **Characters speak to each other, not to the player:** No tourist-guide exposition ("Kurdish shepherds have done X for generations"). A custom is shown through a personal memory instead ("Father tied one like this when I was small"). Go easy on landscape words (limestone, Zagros, mist) inside dialogue; the set already shows them.
-* **No controls in dialogue:** Key hints belong in the HUD objective or a `(F)` suffix on a whisper, never in a character's line.
+* **No controls in dialogue:** Key hints belong in the HUD objective or a `(F)` suffix on a whisper, never in a character's line. Directions ("under the oaks to the north", "across the stepping stones") belong in the objective too, not in a character's mouth.
+* **No praise for the player:** Nobody thanks Avîn for what the player did or calls her brave, kind or clever. People react to what she does with their own needs and moods.
+* **Friction is allowed:** The ensemble is not a choir of the wise. Rostem can be harsh, Gulê can lose her temper, the council can quarrel. At most one aphorism per character per chapter; Bapîr Hesen speaks in concrete memories (names, his wife Zekiye), not in proverbs about mountains.
+* **Choices keep their weight:** Neither answer is rewarded. A comforting lie to Hêvî gets silence from Gulê, not approval.
+* **Punctuation:** Few em dashes and ellipses; full stops carry the pauses.
 * **Meaningful Tasks, Not Fetch Quests:** Simple survival tasks (asking for flatbread, gathering firewood, fetching water) are vehicles for quiet conversations, grief, and solidarity—never gamified checklists.
 * **Authentic Kurdish Glossary (use consistently):**
   * `Dayê` — Mother
@@ -48,13 +52,15 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 
 ## 3. Story Structure (Vertical Slice)
 
-### Act 0 — Prologue: *The Village (1988)*
+Chapters are numbered I to III without acts (Prologue, Chapter I *The Ridge*, Chapter II *The Trail to the Cave*, Chapter III *The Derbend Pass*); the historical afterword follows the last end card.
+
+### Prologue: *The Village (1988)*
 * **Format:** Short, linear, tightly directed 3–5 minute escape corridor leading uphill from the family courtyard to a rocky mountain pass.
 * **Atmosphere:** Dusk/night, burning flat earthen roofs, rising smoke and glowing embers, distant rumble/helicopter pulse, sweeping searchlight in the haze, fleeing villagers.
 * **Dapîr Gulê (mid-alley):** Halfway up the burning alley an old woman, Dapîr Gulê, sits against a terrace wall with her grandchildren Azad and Hêvî; her knees gave out. Avîn must stop: she helps her up and walks her to the pass arm in arm (slow, no running) while the children follow. Below the crest the three go on alone. Stored as `GameState.prologue_escort` ("", "escorting", "done").
 * **Key Choice:** At the family doorstep, Avîn can choose to grab the heavy rolled **`kelîm`** (briefly slows movement), take her father's **`family photograph`**, or **leave everything and run**. This choice is stored in `GameState` and alters Dayê's dialogue and visuals in Chapter I.
 
-### Act I — Chapter I: *The Ridge*
+### Chapter I: *The Ridge*
 * **Format:** Small, explorable mountain ledge hub the next morning.
 * **Atmosphere:** Stark contrast to the Prologue—cold alpine dawn/overcast sky, pale mist drifting across limestone cliffs, silence broken only by wind, a mountain stream, and a dying campfire.
 * **Core Narrative Loop:**
@@ -65,17 +71,20 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
   5. Return firewood to Xaltîka Şîrîn to revive the fire and receive warm `nanê tîrî` ("I made one sheet too many. My hands still count for Berzan."), then bring it back to Dayê.
   6. The bread scene runs on (`"next"`) into the talk about **Father**: he went down to the valley road with the men three days ago, Berzan with them; none came back. Avîn answers with hope or silence. Only then does the dusk fall and Mam Rostem warn of trucks on the road.
 
-### Act I — Chapter II: *The Trail to the Şikeft*
+### Chapter II: *The Trail to the Cave*
 * **Format:** Dusk climb up a goat trail, Dayê on Avîn's arm the whole way (`TrailCompanion`), the brass `çira` in the other hand (F covers it under the shawl). Mam Rostem speaks with them at the start, then goes ahead to watch the bend. A rock step where Dayê must rest and Avîn helps her up. A helicopter searchlight sweeps the bend: if it catches the open flame it stops on them, Dayê pulls Avîn down against the rock, and they wait until it moves on (no game over). A cairn with red wool (Father tied one like it): after a hopeful answer on the ridge, "if he is in these mountains, he knows to follow them"; after silence, one more stone and neither says his name. Then the hidden cave (`şikeft`), where Dayê lets go and sits down on her bedding.
 * **In the şikeft:** after lighting the hearth, optional moments with Xaltîka Şîrîn (she counts six glasses; if Avîn carries the `tizbî`, it goes to her: "one for every step he still has to climb"; if she carries Father's photograph, she shows it: "hold it up to the fire") and with Dapîr Gulê (Mam Rostem carried her up; Azad asleep, Hêvî watching the cave mouth).
 * **Echo of the doorstep choice, at Azad:** with the kelîm, Avîn lays Dayê's kelîm over the shivering boy (`gave_kelim`); with empty hands, she carries him to the warm stones (`carried_azad`): "I brought nothing from home, Dapîr. Only people."
-* **Council (Act I ending):** a real dilemma, both sides with a cost. *Leave at first light* while the cloud hides the Derbend pass (Dayê's strength, the bread) but anyone still coming finds an empty cave: they leave a cairn with red wool and Şîrîn's full `çaydan`. *Wait one morning* for Nesrîn and anyone else on the road, knowing that if the cloud lifts they cross the pass in the open. Stored as `GameState.chapter2_choice`.
+* **If the searchlight catches the open flame** (`GameState.trail_spotted`): Avîn's hands shake and Dayê holds her up; Şîrîn saw the beam stop, and in the council Rostem counts it as a reason to leave ("if they come looking, they'll start here").
+* **Council (end of Chapter II):** a real dilemma, both sides with a cost, and a quarrel: Şîrîn reports the family from the next valley (white smoke that smelled of apples, the one hint of gas every player hears), Rostem says Nesrîn chose the long path herself, Gulê snaps back at him, and Rostem grudgingly lets Avîn decide. *Leave at first light* while the cloud hides the Derbend pass (Dayê's strength, the bread) but anyone still coming finds an empty cave: they leave a cairn with red wool and Şîrîn's full `çaydan`. *Wait one morning* for Nesrîn and anyone else on the road, knowing that if the cloud lifts they cross the pass in the open. Stored as `GameState.chapter2_choice`.
 
 ### Story threads (keep consistent)
 * **Father** (unnamed in dialogue): went down to the valley road with the men of the lower houses three days before the Prologue; not seen since. Never confirmed dead. Avîn hopes; Dayê cannot yet.
 * **Berzan**, Xaltîka Şîrîn's son, went with them. She counts things.
 * **Nesrîn**, mother of Azad and Hêvî, went ahead with the baby and never arrived; red scarf.
-* **Hêvî's promise** (open for Act II): on the ridge Avîn promised to tell her the moment she sees a red scarf; Hêvî holds her to it at the council. Whether a red scarf is ever seen, and what Avîn tells her if it is not, is still undecided.
+* **Hêvî's promise:** on the ridge Avîn promised to tell her the moment she sees a red scarf; Hêvî holds her to it at the council, and on the Derbend pass the scarf hangs in the thorns (hope or truth).
+* **Gas, in words only:** the family from the next valley at the council (all players); after waiting, the shepherd's boy's report that the orchards by the river went silent (Bapîr Hesen on the pass). The boy is the only one who came up from the road.
+* **The look back from the crest:** after waiting, the sky is open and Dayê sees smoke where the roofs were; after leaving in the cloud she sees nothing but grey.
 * **Red wool** on cairns: the shepherds' way-marking, Father's memory, and the sign left for whoever comes after.
 
 ---
@@ -87,7 +96,8 @@ Characters must be clearly recognizable as Kurdish through silhouettes, garments
 * **Avîn (Protagonist):** Young Kurdish woman. Deep teal-blue `kiras û fîstan`, burgundy embroidered `êlek` with gold trim, pale `serpoş`. Quiet, observant, protective of her mother.
 * **Dayê (Mother):** Older woman seated at the shelter. Muted plum/maroon `kiras û fîstan`, dark vest, warm cream `serpoş`. Exhausted, steady, deeply loving.
 * **Xaltîka Şîrîn (Neighbor):** Practical, resilient village woman tending the fire. Moss-green dress, ochre/saffron `êlek`, light headscarf.
-* **Mam Rostem (Elder):** Standing watch at the cliff edge. Earthy olive/grey `şal û şapik`, patterned `piştên`, black-and-white checkered `cemedanî` turban, grey mustache. Counts people, not houses; carries Dapîr Gulê up to the şikeft on his back.
+* **Mam Rostem (Elder):** Standing watch at the cliff edge. Earthy olive/grey `şal û şapik`, patterned `piştên`, black-and-white checkered `cemedanî` turban, grey mustache. Counts people, not houses; carries Dapîr Gulê up to the cave on his back. His father hid on the same ledge in '63; Şîrîn's fire worries him more than the trucks. Practical to the point of harshness.
+* **Silêman:** the villager who shouts at Avîn in the Prologue alley (every speaker has a name).
 * **Bapîr Hesen (Dengbêj):** Old singer under the northern tarp; his tembûr stayed behind, so he hums the `lawik` alone. Carries the village "inside his chest".
 * **Dapîr Gulê, Azad and Hêvî:** The grandmother Avîn walks out of the burning alley in the Prologue, and her grandchildren (a boy and a girl). Built by `GuleFamily` from the same `VillagerLook` seeds as in the Prologue (`GrandmotherEscort`), so they are recognisable on the ridge and in the cave.
 
@@ -96,7 +106,8 @@ Characters must be clearly recognizable as Kurdish through silhouettes, garments
 ## 5. Visual Direction & Color Palettes (Godot 4 Forward+)
 
 * **Rendering Style:** Atmospheric stylized 3D (clean sculpted low-to-mid-poly geometry, tactile PBR textures for limestone/mudbrick/woven wool, ACES Filmic tonemapping, `PCFSoft` shadows, volumetric fog/mist).
-* **Camera:** Elevated 3/4 cinematic perspective camera (`FOV ~36–40°`) with smooth damping following Avîn.
+* **Camera:** Elevated 3/4 cinematic perspective camera (`FOV ~36–40°`) with smooth damping following Avîn. **Conversation shots** (`CameraRig.frame_conversation`, called at every dialogue node): the camera orbits down and in, over Avîn's shoulder onto the people near her and whoever speaks in the node (found by node name: "Daye", "XaltikaSirin", "MamRostem", ...; name new character nodes after the speaker). It avoids rocks and walls by raycast and keeps Avîn from covering her partner. A custom cinematic pan overrides it, and a node with `"camera": "wide"` keeps the follow view (each chapter's opening lines, so the place is seen first). The pixel grid follows the camera distance (`CozyStyleOverlay.view_zoom`, set by CameraRig): closer views get a coarser art grid in a few steps, so close shots stay as pixelated as the follow view.
+* **Sound cues in dialogue:** a line may carry `"cue": "hum"` / `"hum_short"` (Bapîr Hesen's hummed lawik, `assets/audio/amb_hum.ogg`, a synthesised stand-in for a recorded dengbêj).
 * **Visual Hierarchy:** Keep environments desaturated so that human clothing and firelight naturally draw the player's eye.
 * **Pixel-art surfaces (`WorldStyle`):** Every chapter calls `WorldStyle.stylize(self)` after building its set. It restyles flat Blender materials by name (foliage / stone / wood / earth / cloth) with near-white pixel detail textures and three-step lighting (`stylized_foliage`, `stylized_surface` shaders). Name new materials with those words (e.g. `Mat_FoliageX`, `Mat_LimestoneX`) so they pick up the look; characters get a rim light via `HumanoidAnimator.bind_to_model`.
 * **Ground (`GroundKit`):** Terrain uses `GroundKit.terrain_material` (dithered macro patches + grass on flat wild ground). Vertex colour alpha = wildness (0 trodden path, 1 open ground). Grass/flower/thorn tufts and pebbles are scattered with `GroundKit.scatter_tufts` / `scatter_pebbles` on a `GroundKit.Grid`. Detail textures are generated by `tools/gen_style_textures.py`.

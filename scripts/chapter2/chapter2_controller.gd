@@ -120,8 +120,8 @@ func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 		_rostem.face_toward(avin.global_position)
 		if not managed_by_fader:
 			chapter_transition.play_opening_card(
-				"Act I  ·  Chapter II",
-				"The Trail to the Şikeft",
+				"Chapter II",
+				"The Trail to the Cave",
 				"The goat path, at dusk"
 			)
 	camera_rig.set_target(avin)
@@ -149,7 +149,7 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 		_cairn_zone.available = false
 	if GameState.cave_fire_lit:
 		_activate_cave_sanctuary_visuals(true)
-	_restore_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
+	_restore_objective("Lead Dayê up the goat trail to the cave. Press F to cover your lamp.")
 
 
 ## Gentle S-curve mountain goat path meandering uphill from z = +9 to the cave mouth at z = -55.
@@ -239,7 +239,7 @@ func _build_npcs_and_interactables() -> void:
 
 	# 3. Optional ancient shepherd's cairn (kevirê rê) reflection at z = -41.5
 	var cairn_pos := Vector3(trail_center_x(-41.5) + 2.2, trail_y(-41.5), -41.5)
-	_cairn_zone = _add_interact_zone("CairnZone", cairn_pos + Vector3(-0.7, 0.7, 0.0), 0.95, "Examine the shepherd's cairn (kevirê rê)", true, _on_examine_cairn)
+	_cairn_zone = _add_interact_zone("CairnZone", cairn_pos + Vector3(-0.7, 0.7, 0.0), 0.95, "Examine the shepherds' cairn", true, _on_examine_cairn)
 
 	# 4. Inside the Şikeft Cave: Xaltîka Şîrîn, Bapîr Hesen, and (once hearth is lit) Dayê & Mam Rostem!
 	var cave_y: float = trail_y(-58.8)
@@ -356,18 +356,18 @@ func _build_trail_triggers() -> void:
 	, 0.45)
 	_add_trail_trigger("HelicopterSwellTrigger", -25.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.75, false)
-		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors over the gorge—cover the flame, Avîn! (F)", 6.0)
+		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors! Cover the flame, Avîn! (F)", 6.0)
 	)
 	_add_trail_trigger("ExposedLedgeCheckTrigger", -31.5, func() -> void:
 		if not GameState.is_cira_covered and not _searchlight_warned:
 			_searchlight_warned = true
 			hud.show_whisper("Mam Rostem", "#8E9683", "Shield the flame! Keep to the cliff shadow! (F)", 5.5)
 		elif GameState.is_cira_covered:
-			hud.show_whisper("Mam Rostem", "#8E9683", "Good—stay dark and steady. The beam is passing below us.", 5.0)
+			hud.show_whisper("Mam Rostem", "#8E9683", "Good. Stay dark. The beam is passing below us.", 5.0)
 	)
 	_add_trail_trigger("PastSearchlightTrigger", -39.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.25, false)
-		hud.show_whisper("Avîn", "#2E7485", "The rotors are fading south. You can uncover the çira (F)—the şikeft mouth is just ahead.", 5.5)
+		hud.show_whisper("Avîn", "#2E7485", "The rotors are fading south. You can uncover the lamp (F). The cave is just ahead.", 5.5)
 	)
 	_add_trail_trigger("CaveMouthTrigger", -53.8, func() -> void:
 		_entered_cave = true
@@ -377,7 +377,7 @@ func _build_trail_triggers() -> void:
 		if not GameState.daye_in_cave:
 			_daye_sits_down()
 		if not GameState.cave_fire_lit:
-			GameState.set_objective("Light the sheltered hearth inside the şikeft.")
+			GameState.set_objective("Light the sheltered hearth inside the cave.")
 	)
 
 
@@ -401,9 +401,9 @@ func _on_cira_covered_changed(covered: bool) -> void:
 	if _spotted_sequence:
 		return
 	if covered:
-		hud.show_whisper("Avîn", "#2E7485", "Çira lamp shielded beneath your shawl. (F to uncover)", 2.8)
+		hud.show_whisper("Avîn", "#2E7485", "Lamp shielded beneath your shawl. (F to uncover)", 2.8)
 	else:
-		hud.show_whisper("Avîn", "#2E7485", "Çira flame uncovered. (F to shield)", 2.8)
+		hud.show_whisper("Avîn", "#2E7485", "Lamp uncovered. (F to shield)", 2.8)
 
 
 func _on_opening_card_finished() -> void:
@@ -529,7 +529,7 @@ func _climb_past_step() -> void:
 	_seal_rock_step_behind()
 	GameState.helped_daye_trail = true
 	GameState.is_transitioning = false
-	GameState.set_objective("Continue uphill toward Mam Rostem and the şikeft.")
+	GameState.set_objective("Continue uphill toward Mam Rostem and the cave.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
@@ -586,10 +586,11 @@ func _on_searchlight_spotted() -> void:
 	if _spotted_sequence:
 		return
 	_spotted_sequence = true
+	GameState.trail_spotted = true
 	GameState.is_transitioning = true
 	hud.hide_interact_prompt()
 	AudioManager.set_chapter2_mix(0.05, 1.0, false)
-	hud.show_whisper("Dayê", "#9A4854", "Down—here, against the rock! Cover the flame!", 4.0)
+	hud.show_whisper("Dayê", "#9A4854", "Down! Here, against the rock! Cover the flame!", 4.0)
 	var z: float = avin.global_position.z - 0.3
 	var shadow := Vector3(trail_center_x(z) - 2.4, trail_y(z), z)
 	avin.start_cinematic_walk(shadow, 2.0)
@@ -614,7 +615,9 @@ func _on_searchlight_spotted() -> void:
 	AudioManager.set_chapter2_mix(0.05, 0.55, false)
 	if not await _wait_sec(2.4):
 		return
-	hud.show_whisper("Mam Rostem", "#8E9683", "It's passed. Keep the flame covered—slowly now.", 4.5)
+	hud.show_whisper("Mam Rostem", "#8E9683", "It's passed. Keep the flame covered. Slowly now.", 4.5)
+	# The one she leads is the one holding her up here (queued after Rostem's whisper).
+	hud.show_whisper("Avîn", "#2E7485", "My hands won't stop shaking. Dayê is the one holding me now.", 4.5, true)
 	avin.release_interaction_hold()
 	if _daye != null:
 		_daye.release_action()
@@ -875,7 +878,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 	match node_id:
 		"trail_opening":
 			_rostem_to_post(false)
-			GameState.set_objective("Lead Dayê uphill along the stone cairns. Press F to cover your çira.")
+			GameState.set_objective("Lead Dayê uphill along the cairns. Press F to cover your lamp.")
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"help_daye_step", "help_daye_step_tea":
 			_help_daye_up_the_step()
@@ -890,5 +893,5 @@ func _on_continue_to_chapter3() -> void:
 
 
 func _on_resume_explore() -> void:
-	GameState.set_objective("Act I Complete — Rest inside the şikeft or press I to inspect keepsakes.")
+	GameState.set_objective("Chapter II complete. Rest inside the cave, or press I to look at what you carry.")
 

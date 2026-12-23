@@ -6,6 +6,7 @@ class_name Chapter3SetBuilder
 ## Nesrîn's red scarf caught on a thorn bush, and distant valley smoke plumes.
 
 const ROCK_SCENE: PackedScene = preload("res://assets/models/limestone_rock.glb")
+const RED_SCARF_SCENE: PackedScene = preload("res://assets/models/red_scarf.tscn")
 const OAK_SCENE: PackedScene = preload("res://assets/models/beru_oak.glb")
 const GNARLED_OAK_SCENE: PackedScene = preload("res://assets/models/zagros_oak_gnarled.glb")
 const PISTACHIO_SCENE: PackedScene = preload("res://assets/models/zagros_pistachio_scrub.glb")
@@ -249,42 +250,12 @@ static func _build_red_scarf_prop(ctrl: Chapter3Controller, pos: Vector3) -> Nod
 	var holder := Node3D.new()
 	holder.name = "RedScarfProp"
 	holder.position = pos
+	holder.rotation_degrees = Vector3(0.0, -24.0, 0.0)
 	ctrl.env_root.add_child(holder)
-
-	var mat := StandardMaterial3D.new()
-	mat.resource_name = "Mat_WoolRedScarf"
-	mat.albedo_color = Color("#A8242C")
-	mat.roughness = 0.92
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-
-	# Draped knot + two fluttering cloth tails caught on the thorn branch
-	var knot := MeshInstance3D.new()
-	var kmesh := BoxMesh.new()
-	kmesh.size = Vector3(0.16, 0.11, 0.12)
-	knot.mesh = kmesh
-	knot.material_override = mat
-	holder.add_child(knot)
-
-	var tail1 := MeshInstance3D.new()
-	tail1.name = "Tail1"
-	var t1m := BoxMesh.new()
-	t1m.size = Vector3(0.46, 0.14, 0.025)
-	tail1.mesh = t1m
-	tail1.material_override = mat
-	tail1.position = Vector3(0.24, -0.05, 0.02)
-	tail1.rotation_degrees = Vector3(8.0, -14.0, -16.0)
-	holder.add_child(tail1)
-
-	var tail2 := MeshInstance3D.new()
-	tail2.name = "Tail2"
-	var t2m := BoxMesh.new()
-	t2m.size = Vector3(0.32, 0.10, 0.022)
-	tail2.mesh = t2m
-	tail2.material_override = mat
-	tail2.position = Vector3(0.14, -0.14, -0.04)
-	tail2.rotation_degrees = Vector3(-12.0, 18.0, -34.0)
-	holder.add_child(tail2)
-
+	# The same scarf the inventory shows, hanging over the thorn branch.
+	var scarf := RED_SCARF_SCENE.instantiate() as Node3D
+	scarf.set("draped", true)
+	holder.add_child(scarf)
 	return holder
 
 

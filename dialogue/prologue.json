@@ -1,15 +1,16 @@
 {
   "opening": {
+    "camera": "wide",
     "lines": [
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Avîn—up the alley! Leave the courtyard—meet me past the oaks at the ridge!"
+        "text": "Avîn, the alley! Şîrîn has my arm. We'll meet you past the oaks at the ridge!"
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Smoke's already rolling over the lower roofs. One breath at our door—then I run."
+        "text": "Smoke's already rolling over the lower roofs. One breath at our door, then I run."
       }
     ]
   },
@@ -49,7 +50,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Heavy wool, still smelling of the room it lay in. Two winters at the loom—it'll keep the cold off Dayê tonight."
+        "text": "Heavy wool, still smelling of the room it lay in. Two winters at the loom. It will keep the cold off Dayê tonight."
       }
     ]
   },
@@ -67,7 +68,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Empty hands. Just breath and uphill stone—stay alive, reach Dayê."
+        "text": "Empty hands. Just breath and uphill stone. Stay alive, reach Dayê."
       }
     ]
   },
@@ -95,21 +96,26 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Azad, Hêvî—my daughter went ahead with the baby. Please, help me get them up to the pass."
+        "text": "Azad, Hêvî. My daughter went ahead with the baby. Please, help me get them up to the pass."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Of course, Dapîr. Up you come—slowly. Climb at your own pace; I'll keep to the path ahead of you. Azad, Hêvî—hold on to her dress and stay with her."
+        "text": "Dayê is waiting past the oaks. And the flares come back every few minutes."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "...Give me your arm, Dapîr. Slowly. Azad, Hêvî, hold on to her dress."
       }
     ]
   },
   "cart_bottleneck": {
     "lines": [
       {
-        "speaker": "Fleeing Villager",
+        "speaker": "Silêman",
         "accent": "#8F9485",
-        "text": "Don't look back at the tanûr, girl! Keep moving along the wall—when they come, they light up the whole gorge with flares!"
+        "text": "Don't stop at the tanûr, girl! Along the wall! When the flares come, the whole gorge goes white!"
       }
     ]
   },
@@ -118,7 +124,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Just past the berû oaks. When the flare burns out, the dark will hide us again."
+        "text": "Just past the oaks. When the flare burns out, the dark will hide us again."
       }
     ]
   },
@@ -127,7 +133,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Wait... let an old woman breathe. Only a moment, keça min."
+        "text": "Wait... let an old woman breathe. Only a moment."
       }
     ]
   },
@@ -136,7 +142,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Avîn… keça min, wait."
+        "text": "Avîn... wait for us."
       }
     ]
   },
@@ -145,7 +151,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Hêdî, Avîn… hêdî."
+        "text": "Slowly, Avîn... slowly."
       }
     ]
   },
@@ -154,7 +160,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Not so far ahead, keça min…"
+        "text": "Not so far ahead, girl..."
       }
     ]
   },
@@ -163,17 +169,17 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Stop a moment, keça min... I can see the crest. Their mother said she'd wait for us beyond it, by the shepherds' huts."
+        "text": "Stop a moment, keça min. I can see the crest. Their mother said she'd wait for us beyond it, by the shepherds' huts."
       },
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "From here my old legs can manage. Xwedê te biparêze. You brought three of us out of the fire tonight. Now go—find your own Dayê."
+        "text": "From here my old legs can manage. Xwedê te biparêze. Now go. Find your mother."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Walk slow, Dapîr. Keep the children close."
+        "text": "Walk slowly, Dapîr. Keep the children close."
       }
     ]
   },

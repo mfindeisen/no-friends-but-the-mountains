@@ -62,6 +62,7 @@ const STORY_FLAGS: Dictionary = {
 	"daye_in_cave": [false, "chapter2"],
 	"gave_kelim": [false, "chapter2"],
 	"carried_azad": [false, "chapter2"],
+	"trail_spotted": [false, "chapter2"],
 	"pass_stage": [0, "chapter3"],
 	"found_red_scarf": [false, "chapter3"],
 	"hevi_scarf_answer": ["", "chapter3"],
@@ -114,6 +115,7 @@ var chapter2_completed: bool = false
 var visited_gule_cave: bool = false
 var sat_with_sirin_cave: bool = false
 var gave_tizbi: bool = false # the prayer beads went to Xaltîka Şîrîn in the şikeft
+var trail_spotted: bool = false # the searchlight held on Avîn's open flame on the trail
 var daye_in_cave: bool = false # Dayê has let go of Avîn's arm and sits on her bedding in the şikeft
 var gave_kelim: bool = false # Dayê's kelîm went over the sleeping Azad
 var carried_azad: bool = false # empty-handed, Avîn carried Azad to the warm stones
@@ -472,11 +474,11 @@ func get_save_summary() -> Dictionary:
 	var chap: String = String(d.get("chapter", "prologue"))
 	var label: String = "Prologue · The Village"
 	if chap == "chapter1":
-		label = "Act I · The Ridge"
+		label = "Chapter I · The Ridge"
 	elif chap == "chapter2":
-		label = "Act I · The Trail to the Şikeft"
+		label = "Chapter II · The Trail to the Cave"
 	elif chap == "chapter3":
-		label = "Act II · The Derbend Pass"
+		label = "Chapter III · The Derbend Pass"
 	return {
 		"chapter": chap,
 		"label": label,
@@ -682,7 +684,7 @@ func start_chapter2_state() -> void:
 		add_item("cira_lamp")
 	inventory_changed.emit(inventory)
 	# Replace Chapter I's objective immediately so it never lingers on the new HUD.
-	set_objective("Lead Dayê up the goat trail toward the şikeft. Press F to cover your çira.")
+	set_objective("Lead Dayê up the goat trail to the cave. Press F to cover your lamp.")
 
 
 func start_chapter3_state() -> void:

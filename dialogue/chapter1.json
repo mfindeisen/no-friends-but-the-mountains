@@ -1,10 +1,11 @@
 {
   "ridge_opening": {
+    "camera": "wide",
     "lines": [
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Morning, and no sun. My hands still smell of smoke. Dayê's under the tarp—she hasn't said a word since we reached the ridge."
+        "text": "Morning, and no sun. My hands still smell of smoke. Dayê is under the tarp. She hasn't said a word since we got up here."
       }
     ]
   },
@@ -13,17 +14,17 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "You dragged the kelîm all the way up in the dark, my girl... At least the ground isn't biting through the wool."
+        "text": "You dragged the kelîm all the way up in the dark, my girl. At least the ground isn't biting through the wool."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Stay under the tarp, Dayê—your hands are freezing. Let me see if Xaltîka Şîrîn still has embers left for tea and bread."
+        "text": "Stay under the tarp, Dayê. Your hands are freezing. I'll see if Xaltîka Şîrîn has embers left for tea and bread."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Go carefully, Avîn. And stay out of the wind along the cliff edge."
+        "text": "Go carefully. And keep away from the edge, the wind pulls there."
       }
     ]
   },
@@ -32,12 +33,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Look, Dayê—I grabbed Father's photograph from the doorstep before the alley closed."
+        "text": "Look, Dayê. I took Father's photograph from the doorstep before the alley came down."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Oh, Avîn... Look at him, squinting into the sun the way he always does. Keep it tucked in your êlek. Keep it close."
+        "text": "Oh, Avîn. Look at him, squinting into the sun the way he always does. Keep it in your êlek. Keep it close."
       },
       {
         "speaker": "Avîn",
@@ -47,7 +48,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "...Go check on Xaltîka Şîrîn by the fire ring. Her hands were shaking when she set the çaydan down."
+        "text": "...Şîrîn's hands were shaking when she set the çaydan down. Go and see to her."
       }
     ]
   },
@@ -56,17 +57,17 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I left everything on the doorstep, Dayê. The kelîm, Father's picture—I just ran."
+        "text": "I left everything on the doorstep, Dayê. The kelîm, Father's picture. I just ran."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Hush, daughter. Give me your cold hands. You made it up here alive—that's all I prayed for."
+        "text": "Hush. Give me your cold hands. You're here. That's all I prayed for."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Go check on Xaltîka Şîrîn by the fire ring. She's been fighting dead coals since dawn."
+        "text": "Şîrîn has been fighting dead coals since dawn. Go and help her."
       }
     ]
   },
@@ -75,7 +76,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "I'm fine under the tarp, Avîn. Help Xaltîka Şîrîn get the fire going—hot tea and nanê tîrî will steady all of us."
+        "text": "I'm all right under here. Şîrîn is fighting that fire on her own. Go."
       }
     ]
   },
@@ -84,7 +85,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Feeling's coming back into my fingers, Avîn. Go ask Mam Rostem what he spotted down on the valley road—I'll gather our things."
+        "text": "The feeling's coming back into my fingers. Rostem hasn't left that edge all day. Go and stand with him a while."
       }
     ]
   },
@@ -93,17 +94,17 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Avîn... come here, let me look at you. Good. Half the village climbed this slope in the dark, and I can't stop counting faces."
+        "text": "Avîn. Come here, let me look at you. Good. Half the village climbed this slope in the dark, and I can't stop counting faces."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "I hauled dough and my çaydan all the way up, and now the coals are dying on me. Bring me dry berû from under the oaks to the north, and I'll bake for you and your Dayê."
+        "text": "I carried dough and my çaydan all the way up, and now the coals are dying on me. Bring me dry oak, the dead kind that snaps, and I'll bake for you and your mother."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "And across the stepping stones, on the far bank, cehter grows between the rocks. A sprig in the pot would ease Bapîr Hesen's chest."
+        "text": "And if you come across wild thyme by the water, bring a sprig. It would ease Bapîr Hesen's chest."
       },
       {
         "speaker": "Avîn",
@@ -117,7 +118,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Look under the gnarled berû oaks on the northern rise, daughter. Even one dry bundle'll wake these coals."
+        "text": "Dead oak, daughter, the kind that snaps. Even one bundle will wake these coals."
       }
     ]
   },
@@ -126,7 +127,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dry berû branches, snapped clean beneath the oaks. Father always said oak burns with less smoke. Today that matters."
+        "text": "Dry oak branches, snapped clean. Father always said oak burns with less smoke. Today that matters."
       }
     ]
   },
@@ -135,12 +136,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Cehter. I crush a sprig between my fingers, and for one breath it's summer and Dayê's calling me down from the roof."
+        "text": "Wild thyme. I crush a sprig between my fingers, and for one breath it's summer and Dayê is calling me down from the roof."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "She always dropped a pinch into the çaydan on mornings like this. Xaltîk'll know what to do with it."
+        "text": "She always dropped a pinch into the çaydan on mornings like this. Xaltîk will know what to do with it."
       }
     ]
   },
@@ -149,12 +150,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Tucked against a stone in the old shepherds' ruin—a tizbî of olive wood on faded red silk. Thirty-three beads."
+        "text": "Tucked against a stone in the old shepherds' ruin: a tizbî of olive wood on faded red silk. Thirty-three beads."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Worn smooth by another hand. Someone hid here before us, counting them through the dark, waiting for danger to pass."
+        "text": "Worn smooth by another hand. Someone hid here before us and counted them through the dark."
       }
     ]
   },
@@ -163,7 +164,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "The water's so cold it stings. Soot drifts off my hands in grey threads, and the current carries it back toward the village."
+        "text": "The water is so cold it stings. Soot drifts off my hands in grey threads, and the current carries it back toward the village."
       },
       {
         "speaker": "Avîn",
@@ -177,7 +178,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Keça min! Come here, let me look at you. Azad—this is the girl who walked me up out of the fire."
+        "text": "Keça min! Come here, let me look at you. Azad, this is the girl who walked me up out of the fire."
       },
       {
         "speaker": "Hêvî",
@@ -187,7 +188,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Nesrîn's sensible. With the baby she'll have taken the long path, round by the spring. She'll spot the smoke and catch up."
+        "text": "Nesrîn is sensible. With the baby she'll have taken the long path, round by the spring. She'll see the smoke and catch up."
       },
       {
         "speaker": "Hêvî",
@@ -211,7 +212,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Go on, keça min. We're only sitting. Sitting I can still manage."
+        "text": "Go on, girl. We're only sitting. Sitting I can still manage."
       }
     ]
   },
@@ -220,17 +221,17 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Ah... Avîn, daughter of the upper courtyard. Step out of the wind for a breath. I'm glad you and your Dayê made it up here."
+        "text": "Ah. Avîn, daughter of the upper courtyard. Step out of the wind a moment. I'm glad you and your mother made it up."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Bapîr Hesen... I heard you humming under the tarp. Are you warm enough?"
+        "text": "Bapîr Hesen, I heard you humming under the tarp. Are you warm enough?"
       },
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "This damp air creeps into old bones, my child. My mulberry tembûr stayed behind by the hearth—so today my throat has to carry the old lawik alone."
+        "text": "This damp gets into old bones. My tembûr stayed behind by the hearth, so today my throat has to carry the lawik alone."
       }
     ],
     "choices": [
@@ -251,7 +252,12 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Walls fall to ash, Avîn, and wood burns. A dengbêj carries his village inside his chest—as long as we remember the names of our springs and our elders, they can't erase us."
+        "text": "The songs are mostly names, girl. Who dug the spring, who planted the walnut by the mill, who fell at the ford."
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "I'll sing them as long as I have breath. After that, you'll have to."
       }
     ]
   },
@@ -260,7 +266,7 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Don't trouble yourself, girl—though I won't turn away a glass of çayê çiyayê if the fire takes."
+        "text": "Don't trouble yourself. Though I won't say no to a glass of tea, if the fire takes."
       }
     ]
   },
@@ -269,12 +275,24 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Here, Bapîr Hesen—straight from Xaltîka Şîrîn's fire. Take it while it's hot."
+        "text": "Here, Bapîr Hesen. Straight from Xaltîka Şîrîn's fire."
       },
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Wild cehter and warm bread... It takes the shake right out of my fingers. May the mountain hold you and Dayê safe tonight."
+        "text": "Thyme. My Zekiye put it in everything, even where it didn't belong.",
+        "if": "has_tea"
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "Warm bread. My Zekiye always burned the first sheet, every single time.",
+        "if": "!has_tea"
+      },
+      {
+        "speaker": "Bapîr Hesen",
+        "accent": "#B34B4E",
+        "text": "...Thank you, girl. Go on, it's getting cold in your hands."
       }
     ]
   },
@@ -283,7 +301,7 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Listen to the river, Avîn. Even in dark years, water never forgets its way down."
+        "text": "Go on, girl. I'm only humming. It keeps my teeth from chattering."
       }
     ]
   },
@@ -292,12 +310,12 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "There—hear it catch? Dry berû never lets you down."
+        "text": "There. Hear it catch? Dry oak never lets you down."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Take these to your Dayê, wrapped in linen so the wind can't steal the heat."
+        "text": "Take these to your mother, wrapped in linen so the wind can't steal the heat."
       },
       {
         "speaker": "Xaltîka Şîrîn",
@@ -311,12 +329,12 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "There—hear it catch? Dry berû never lets you down. And you found cehter too!"
+        "text": "There. Hear it catch? Dry oak never lets you down. And you found thyme."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Bread in linen, and glasses of çayê çiyayê. Take them to your Dayê—and spare a sip for Bapîr Hesen under the northern tarp."
+        "text": "Bread in linen, and tea in the glasses. Take them to your mother, and a glass for Bapîr Hesen. His chest rattles worse than my çaydan."
       },
       {
         "speaker": "Xaltîka Şîrîn",
@@ -330,12 +348,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I found cehter across the stepping stones, Xaltîk—still wet with dew."
+        "text": "I found thyme by the water, Xaltîk. Still wet with dew."
       },
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Give it here—straight into the çaydan. That sharp smell almost fools you into thinking it's an ordinary morning. Take a glass to Dayê, and one to Bapîr Hesen."
+        "text": "Give it here, straight into the çaydan. That smell almost fools you into thinking it's an ordinary morning. A glass for your mother, and one for Bapîr Hesen."
       }
     ]
   },
@@ -344,7 +362,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "The çaydan's singing now. If you spot wild cehter across the stepping stones, bring me a sprig—it makes the tea twice as soothing."
+        "text": "The çaydan's singing now. A sprig of wild thyme would do Hesen's chest good, if you come across some."
       }
     ]
   },
@@ -353,7 +371,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "I'll keep these coals banked low so no smoke gives us away. Check on Dayê and Mam Rostem whenever you're ready."
+        "text": "I'll keep the coals banked low. Oak gives little smoke. Little is not none."
       }
     ]
   },
@@ -362,12 +380,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Warm nanê tîrî, Dayê—Xaltîka Şîrîn got the embers burning again."
+        "text": "Warm bread, Dayê. Xaltîka Şîrîn got the embers going again."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Sit beside me for a moment, Avîn. Tear it in two. The smoke's behind us, the air is still, and we're here together."
+        "text": "Sit with me a moment. Tear it in two. The smoke's behind us, and we're here together."
       }
     ],
     "next": "daye_father"
@@ -377,12 +395,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "I brought fresh nanê tîrî from Xaltîka Şîrîn's fire—and cold water from the mountain stream."
+        "text": "Warm bread from Xaltîka Şîrîn's fire, and cold water from the stream."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Cold water and warm bread... You think of everything, Avîn. Sit with me under the tarp. For this quiet hour, the mountain keeps us."
+        "text": "Water. My throat has been full of smoke since last night. Sit with me under the tarp."
       }
     ],
     "next": "daye_father"
@@ -392,12 +410,12 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Warm nanê tîrî, Dayê—and steaming çayê çiyayê steeped with wild cehter from across the stream."
+        "text": "Warm bread, Dayê, and tea with wild thyme in it."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Cehter... We used to drink this on the roof before the sun cleared the ridge. Before any of this."
+        "text": "Thyme... We used to drink this on the roof before the sun cleared the ridge. Before all this."
       },
       {
         "speaker": "Dayê",
@@ -417,17 +435,17 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dayê... where is he? Mam Rostem's been watching the road all morning, like he's waiting for someone."
+        "text": "Dayê, where is he? Mam Rostem has been watching the road all morning, as if he's waiting for someone."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Three days ago he went down to the valley road with the men from the lower houses—to see which way the trucks were coming. None of them came back."
+        "text": "Three days ago he went down to the valley road with the men from the lower houses, to see which way the trucks were coming. None of them came back."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Berzan went with them. Şîrîn's boy. Don't ask her about it, Avîn—let her keep her hands busy."
+        "text": "Berzan went with them. Şîrîn's boy. Don't ask her about it, Avîn. Let her keep her hands busy."
       }
     ],
     "choices": [
@@ -448,7 +466,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Then you keep watching the road for both of us. I can't—not yet."
+        "text": "Then you keep watching the road for both of us. I can't. Not yet."
       },
       {
         "speaker": "Dayê",
@@ -476,7 +494,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Not so close to the drop, Avîn. From here you can follow the valley road all the way to the bend."
+        "text": "Not so close to the edge, Avîn. From here you can follow the valley road all the way to the bend."
       },
       {
         "speaker": "Mam Rostem",
@@ -497,7 +515,7 @@
       },
       {
         "id": "rostem_mountains",
-        "label": "How long can we shelter up on this ridge?",
+        "label": "How long can we stay up here?",
         "next": "mam_rostem_mountains_reply"
       }
     ]
@@ -507,12 +525,12 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Last night I watched my own roof catch. My father cut those dar beams from the berû on this very slope."
+        "text": "Last night I watched my own roof catch. My father cut those beams from the oaks on this very slope."
       },
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Everywhere they've struck before, they came back with machines and left nothing standing. Walls can be rebuilt, Avîn. Today I count people, not houses."
+        "text": "Wherever they've been, they come back with machines and leave nothing standing. Walls can be rebuilt. Today I count people, not houses."
       }
     ]
   },
@@ -521,7 +539,12 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "My grandfather said it whenever the valleys turned cruel: we have no friends but the mountains. These ledges hid our people before. They'll hide us now."
+        "text": "As long as the cloud holds. My father hid on this ledge in '63 with his brothers. Eleven days. They ate acorn bread and never once lit a fire."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Şîrîn's fire worries me more than the trucks."
       }
     ]
   },
@@ -530,7 +553,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "The road's quiet for now, Avîn. Tend to your Dayê—I'll keep watch over the bend."
+        "text": "The road's quiet for now. See to your mother. I'll watch the bend."
       }
     ]
   },
@@ -539,17 +562,17 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Avîn—look past the bend. Thin dust rising along the valley road. Military trucks moving again before nightfall."
+        "text": "Avîn. Look past the bend. Dust on the valley road. Trucks, moving again before dark."
       },
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Can they spot our smoke from down there?"
+        "text": "Can they see our smoke from down there?"
       },
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Not yet—the cloud cover's hiding us. Once the sky clears after dark, this open ledge is too exposed. Above the northern oaks there's an old shepherds' şikeft my father showed me forty years ago."
+        "text": "Not yet. The cloud is hiding us. When the sky clears after dark, this ledge is too open. Above the oaks there's an old shepherds' cave. My father showed it to me forty years ago."
       }
     ],
     "choices": [
@@ -560,7 +583,7 @@
       },
       {
         "id": "dusk_daye",
-        "label": "Can Dayê manage the steep trail in the dark?",
+        "label": "Can Dayê manage the trail in the dark?",
         "next": "mam_rostem_dusk_daye_reply"
       }
     ]
@@ -570,7 +593,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "We climb together—every soul on this ridge. I'll carry Dapîr Gulê up on my back. Take a brass çira from the stones and help your Dayê; before full dark, the şikeft will hide us all."
+        "text": "We all go. Every one of us. I'll carry Dapîr Gulê on my back. Take a lamp and keep your mother's arm. Before full dark the cave will hide us all."
       }
     ]
   },
@@ -579,7 +602,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Slow steps, a covered çira, and your hand steady on her arm. We'll rest at every turn—no one's getting left behind tonight."
+        "text": "Slow steps, a covered lamp, your hand on her arm. We rest at every turn. Nobody gets left behind tonight."
       }
     ]
   }

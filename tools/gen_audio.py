@@ -20,6 +20,10 @@ Writes:
   assets/audio/sfx/flare_pop.wav          and its shell bursting open high above.
   assets/audio/amb_<layer>.ogg            Ambience loops (wind, wind_soft, fire, river,
                                           rotor) until there are field recordings.
+  assets/audio/amb_hum.ogg                Bapîr Hesen humming a lawik under his breath:
+                                          an old man's closed-mouth hum in maqam Kurd on D,
+                                          three descending phrases. A stand-in until a
+                                          dengbêj can be recorded (PLAN 4.3).
 
 Needs numpy, scipy and soundfile.
 """
@@ -695,10 +699,107 @@ def make_ambience():
     write_ogg(AUDIO / "amb_rotor.ogg", amb_rotor(rng))
 
 
+# ---------------------------------------------------------------- Hesen's hum
+
+HUM_TONIC = 146.83  # D3: an old man's voice, quiet
+# Maqam Kurd on D, in cents above the tonic.
+HUM_NOTE = {"D": 0, "Eb": 100, "F": 300, "G": 500, "A": 700, "Bb": 800, "C": 1000, "D'": 1200}
+# (start s, gain, [(note, seconds)]): free-rhythm phrases that sink to the tonic, like a
+# lawik line hummed half to oneself. Grace notes are short (<= 0.3 s).
+HUM_PHRASES = [
+    (0.8, 0.9, [("A", 0.9), ("Bb", 0.22), ("A", 0.6), ("G", 0.5), ("A", 1.4), ("G", 0.4),
+                ("F", 0.5), ("G", 0.3), ("F", 0.4), ("Eb", 0.6), ("D", 2.2)]),
+    (11.6, 0.8, [("F", 0.5), ("G", 0.5), ("A", 0.6), ("C", 1.2), ("Bb", 0.4), ("A", 0.5),
+                 ("Bb", 0.28), ("A", 0.9), ("G", 0.6), ("F", 1.6)]),
+    (20.6, 0.85, [("G", 0.4), ("A", 0.4), ("Bb", 1.0), ("A", 0.4), ("G", 0.5), ("F", 0.4),
+                  ("G", 0.3), ("F", 0.5), ("Eb", 0.5), ("D", 0.5), ("Eb", 0.26), ("D", 2.6)]),
+]
+HUM_SECONDS = 33.0
+
+
+def render_hum(rng):
+    n = int(HUM_SECONDS * AMB_SR)
+    sr = AMB_SR
+    t = np.arange(n) / sr
+    target = np.full(n, np.nan)
+    amp = np.zeros(n)
+    vib_depth = np.zeros(n)
+    breath = np.zeros(n)
+    for start, gain, notes in HUM_PHRASES:
+        cur = start
+        s0 = int(start * sr)
+        for i, (name, dur) in enumerate(notes):
+            a, b = int(cur * sr), int((cur + dur) * sr)
+            target[a:b] = HUM_NOTE[name]
+            if dur >= 0.9:
+                ramp = np.clip((t[a:b] - cur - 0.25) / 0.5, 0.0, 1.0)
+                vib_depth[a:b] = ramp * 24.0
+            if i > 0 and dur > 0.3:
+                # a soft re-articulation of the hum between notes ("hm-m")
+                k = np.arange(max(a - 700, 0), min(a + 700, n))
+                amp[k] -= 0.18 * gain * np.exp(-((k - a) / 330.0) ** 2)
+            cur += dur
+        s1 = int(cur * sr)
+        rel = int(0.45 * sr)
+        seg = np.arange(s1 + rel - s0) / sr
+        env = np.clip(seg / 0.18, 0.0, 1.0) ** 1.3
+        env[s1 - s0:] *= np.linspace(1.0, 0.0, len(seg) - (s1 - s0)) ** 2
+        # the voice tires through a long note
+        amp[s0:s1 + rel] += env * gain * (1.0 - 0.12 * np.clip(seg / max(cur - start, 0.1), 0, 1))
+        target[s1:s1 + rel] = HUM_NOTE[notes[-1][0]] - 30.0
+        target[s0] = HUM_NOTE[notes[0][0]] - 90.0  # scoop into the first note
+        # an audible breath in before the phrase
+        b0 = max(s0 - int(0.55 * sr), 0)
+        bl = s0 - b0
+        breath[b0:s0] += np.sin(np.linspace(0, np.pi, bl)) ** 2 * 0.5
+    amp = np.clip(amp, 0.0, None)
+
+    cents = np.zeros(n)
+    state = 0.0
+    alpha = 1.0 - np.exp(-1.0 / (0.035 * sr))
+    for i in range(n):
+        tg = target[i]
+        if np.isnan(tg):
+            continue
+        if i == 0 or np.isnan(target[i - 1]):
+            state = tg
+        state += (tg - state) * alpha
+        cents[i] = state
+    drift = lowpass(rng.standard_normal(n), 2.0, sr=sr)
+    drift = drift / (np.abs(drift).max() + 1e-9) * 8.0
+    jitter = lowpass(rng.standard_normal(n), 30.0, sr=sr)
+    jitter = jitter / (np.abs(jitter).max() + 1e-9) * 4.0
+    vib = vib_depth * np.sin(2 * np.pi * 5.1 * t + 0.8 * np.sin(2 * np.pi * 0.31 * t))
+    freq = HUM_TONIC * 2.0 ** ((cents + vib + drift + jitter) / 1200.0)
+    phase = 2 * np.pi * np.cumsum(freq) / sr
+
+    # Glottal-ish source, then a closed mouth: nasal resonance low, the rest muffled.
+    tone = np.zeros(n)
+    for k in range(1, 16):
+        tone += (1.0 / k ** 1.5) * np.sin(k * phase + 0.4 * k)
+    shimmer = lowpass(rng.standard_normal(n), 12.0, sr=sr)
+    shimmer = 1.0 + shimmer / (np.abs(shimmer).max() + 1e-9) * 0.06
+    voiced = tone * amp * shimmer
+    b, a = signal.iirpeak(270.0, 1.6, fs=sr)
+    nasal = signal.lfilter(b, a, voiced)
+    bn, an = signal.iirnotch(1050.0, 1.2, fs=sr)
+    muffled = signal.lfilter(bn, an, lowpass(voiced, 1400, sr=sr))
+    hum = 0.55 * muffled + 0.9 * nasal
+    air = coloured_noise(rng, n, 400, 2600) * breath * 0.12
+    nose = coloured_noise(rng, n, 180, 900) * amp * 0.02
+    return lowpass(hum + air + nose, 3200, sr=sr)
+
+
+def make_hum():
+    rng = np.random.default_rng(1988_0825)
+    hum = render_hum(rng)
+    write_ogg(AUDIO / "amb_hum.ogg", _to_level(hum, -17.0))
+
+
 if __name__ == "__main__":
     import sys
-    # Optional: name the parts to rebuild (steps, foley, ui, flare, music, ambience); default is all.
-    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "flare", "music", "ambience"}
+    # Optional: name the parts to rebuild (steps, foley, ui, flare, music, ambience, hum); default is all.
+    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "flare", "music", "ambience", "hum"}
     if "steps" in parts:
         make_footsteps()
         print("wrote", (SFX / "step_*.wav").relative_to(ROOT))
@@ -715,3 +816,5 @@ if __name__ == "__main__":
         make_music()
     if "ambience" in parts:
         make_ambience()
+    if "hum" in parts:
+        make_hum()

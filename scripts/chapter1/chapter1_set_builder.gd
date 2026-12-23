@@ -98,11 +98,13 @@ static func _build_ridge_terrain(ctrl: Chapter1Controller) -> void:
 			verts.append(Vector3(vx, vy, vz))
 
 			# Sun-baked Iraqi Kurdistan limestone, buff earth, and marl bands (late summer / early autumn).
-			var limestone := Color("#C4BBA9")
-			var ochre := Color("#B2A189")
-			var marl := Color("#9E8E76")
-			var dry_lichen := Color("#838068")
-			var bank_stone := Color("#92897B")
+			# Open ground is dusty, tawny earth between the rocks; only the rocks themselves
+			# keep the pale chalky limestone (a near-white floor read as snow under the grey sky).
+			var limestone := Color("#A6967A")
+			var ochre := Color("#927D62")
+			var marl := Color("#8A785F")
+			var dry_lichen := Color("#7A7459")
+			var bank_stone := Color("#8E8576")
 
 			var camp_dist: float = Vector2(vx - 0.5, vz - 2.0).length()
 			var path_t: float = clampf(1.0 - camp_dist / 10.5, 0.0, 1.0)
@@ -130,8 +132,8 @@ static func _build_ridge_terrain(ctrl: Chapter1Controller) -> void:
 			colors.append(col)
 
 	var mat: ShaderMaterial = GroundKit.terrain_material({
-		"grass_color": Color("#827B58"),
-		"grass_amount": 0.42,
+		"grass_color": Color("#857A52"),
+		"grass_amount": 0.55,
 		"dark_mul": Vector3(0.86, 0.84, 0.80),
 		"light_mul": Vector3(1.06, 1.04, 0.99),
 		"macro_size": 13.0,
@@ -173,7 +175,7 @@ static func _scatter_ground_life(ctrl: Chapter1Controller) -> void:
 		var west_talus: float = clampf((-x - 19.0) / 5.0, 0.0, 1.0)
 		var north_talus: float = clampf((-z - 12.0) / 6.0, 0.0, 1.0)
 		return clampf(maxf(r, maxf(west_talus, north_talus)), 0.0, 1.0)
-	GroundKit.scatter_pebbles(ctrl.env_root, ctrl._ground, rng, 1500, [Color("#CFC6B6"), Color("#BEB3A0"), Color("#C7B599"), Color("#A59987")],
+	GroundKit.scatter_pebbles(ctrl.env_root, ctrl._ground, rng, 1100, [Color("#BDB3A1"), Color("#AA9F8B"), Color("#B5A487"), Color("#968B78")],
 		func(x: float, z: float) -> float: return 0.22 + 0.78 * near_river_or_cliff.call(x, z))
 
 
@@ -637,7 +639,7 @@ static func _build_zagros_mountains(ctrl: Chapter1Controller) -> void:
 		Vector3(84.0, 0.0, -54.0), Vector3(34.0, 0.0, -44.0), Vector3(-4.0, 0.0, -40.0),
 		Vector3(-60.0, 0.0, -36.0),
 	]), {
-		"seed": 3105, "foot_y": foot_y, "material": mat, "ground_color": Color("#A0968A"), "name": "NorthMassif",
+		"seed": 3105, "foot_y": foot_y, "material": mat, "ground_color": Color("#978972"), "name": "NorthMassif",
 		"talus": Vector2(12.0, 6.0),
 		"bands": [Vector3(16.0, 8.0, 4.0), Vector3(28.0, 14.0, 6.0), Vector3(18.0, 10.0, 6.0), Vector3(14.0, 0.0, 0.0)],
 		"crest": Vector2(22.0, 10.0), "taper": Vector2(30.0, 6.0),
@@ -646,7 +648,7 @@ static func _build_zagros_mountains(ctrl: Chapter1Controller) -> void:
 		Vector3(-37.0, 0.0, -68.0), Vector3(-37.0, 0.0, -12.0), Vector3(-34.0, 0.0, 20.0),
 		Vector3(-35.0, 0.0, 60.0), Vector3(-30.0, 0.0, 110.0),
 	]), {
-		"seed": 3101, "foot_y": foot_y, "material": mat, "ground_color": Color("#A0968A"), "name": "WestValleyWall",
+		"seed": 3101, "foot_y": foot_y, "material": mat, "ground_color": Color("#978972"), "name": "WestValleyWall",
 		"talus": Vector2(12.0, 6.0),
 		"bands": [Vector3(14.0, 8.0, 4.0), Vector3(26.0, 14.0, 6.0), Vector3(18.0, 10.0, 6.0), Vector3(14.0, 0.0, 0.0)],
 		"crest": Vector2(22.0, 10.0), "taper": Vector2(6.0, 30.0),
@@ -655,7 +657,7 @@ static func _build_zagros_mountains(ctrl: Chapter1Controller) -> void:
 		Vector3(154.0, -30.0, 156.0), Vector3(144.0, -30.0, 76.0), Vector3(132.0, -30.0, -4.0),
 		Vector3(114.0, -30.0, -84.0), Vector3(64.0, -30.0, -134.0),
 	]), {
-		"seed": 3103, "material": mat, "ground_color": Color("#A0968A"), "name": "FarEastRange", "shadows": false, "step": 4.0,
+		"seed": 3103, "material": mat, "ground_color": Color("#978972"), "name": "FarEastRange", "shadows": false, "step": 4.0,
 		"talus": Vector2(20.0, 8.0),
 		"bands": [Vector3(20.0, 14.0, 8.0), Vector3(34.0, 18.0, 10.0), Vector3(24.0, 0.0, 0.0)],
 		"crest": Vector2(30.0, 14.0), "taper": Vector2(10.0, 50.0), "valley_floor": Vector2(112.0, 16.0),
@@ -665,9 +667,59 @@ static func _build_zagros_mountains(ctrl: Chapter1Controller) -> void:
 		Vector3(304.0, -32.0, -214.0), Vector3(164.0, -32.0, -184.0), Vector3(44.0, -32.0, -174.0),
 		Vector3(-76.0, -32.0, -184.0), Vector3(-196.0, -32.0, -214.0),
 	]), {
-		"seed": 3104, "material": mat, "ground_color": Color("#A0968A"), "name": "FarNorthRange", "shadows": false, "step": 6.0,
+		"seed": 3104, "material": mat, "ground_color": Color("#978972"), "name": "FarNorthRange", "shadows": false, "step": 6.0,
 		"talus": Vector2(30.0, 12.0),
 		"bands": [Vector3(30.0, 24.0, 12.0), Vector3(46.0, 26.0, 14.0), Vector3(30.0, 0.0, 0.0)],
 		"crest": Vector2(40.0, 24.0), "taper": 0.0, "valley_floor": Vector2(140.0, 0.0),
 		"block": 2.6, "fold": 20.0, "scatter_scale": 2.4,
 	}))
+
+
+## The trucks Mam Rostem warns of: a dust plume crawling along the valley road far below the
+## eastern edge (the valley floor lies about 30 m under the ledge). Returned unmoved; the
+## controller drives it along the road.
+static func make_valley_dust(ctrl: Chapter1Controller) -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "ValleyDust"
+	holder.position = Chapter1Controller.VALLEY_ROAD_FROM
+	ctrl.env_root.add_child(holder)
+	var p := GPUParticles3D.new()
+	p.name = "TruckDust"
+	p.amount = 46
+	p.lifetime = 10.0
+	p.preprocess = 4.0
+	p.local_coords = false
+	p.visibility_aabb = AABB(Vector3(-40.0, -6.0, -40.0), Vector3(80.0, 30.0, 80.0))
+	var proc := ParticleProcessMaterial.new()
+	proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	proc.emission_sphere_radius = 1.6
+	proc.direction = Vector3(0.0, 1.0, 0.0)
+	proc.spread = 35.0
+	proc.initial_velocity_min = 0.5
+	proc.initial_velocity_max = 1.3
+	proc.gravity = Vector3(0.25, 0.05, 0.0)
+	proc.damping_min = 0.2
+	proc.damping_max = 0.4
+	proc.scale_min = 3.0
+	proc.scale_max = 6.5
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.15, 0.7, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.66, 0.58, 0.47, 0.0), Color(0.64, 0.57, 0.46, 0.42),
+		Color(0.6, 0.55, 0.48, 0.22), Color(0.58, 0.55, 0.5, 0.0),
+	])
+	var gtex := GradientTexture1D.new()
+	gtex.gradient = grad
+	proc.color_ramp = gtex
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.0, 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	quad.material = mat
+	p.process_material = proc
+	p.draw_pass_1 = quad
+	holder.add_child(p)
+	return holder
