@@ -25,6 +25,7 @@ const PORTRAIT_MAP: Dictionary = {
 	"Bapîr Hesen": "res://assets/textures/portraits/portrait_hesen.png",
 	"Dapîr Gulê": "res://assets/textures/portraits/portrait_gule.png",
 	"Hêvî": "res://assets/textures/portraits/portrait_hevi.png",
+	"Azad": "res://assets/textures/portraits/portrait_azad.png",
 	"Silêman": "res://assets/textures/portraits/portrait_villager.png",
 }
 

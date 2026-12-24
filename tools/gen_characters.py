@@ -71,6 +71,7 @@ ATLAS_TILES: Dict[str, Tuple[int, int]] = {
     "satchel": (2, 2),
     "sash": (3, 2),
     "sash_hesen": (0, 3),
+    "cemedani_red": (1, 3),
 }
 
 Vec3 = Tuple[float, float, float]
@@ -244,6 +245,40 @@ def gen_cemedani_tex() -> bytes:
     return make_tex_rgba(128, 128, px)
 
 
+def gen_cemedani_red_tex() -> bytes:
+    def px(x: int, y: int, u: float, v: float):
+        # Authentic muted Kurdish red-and-black checkered cemedanî (sor û reş).
+        gx = x % 12
+        gy = y % 12
+        grain = (hash2(x, y, 103) - 0.5) * 12.0
+        cx = (x // 12) % 2
+        cy = (y // 12) % 2
+        if cx == cy:
+            # Muted weathered madder-crimson woven square (fits overcast palette)
+            shift = 7.0 if (gx + gy) % 2 == 0 else -6.0
+            r, g, b = 136.0 + shift, 44.0 + shift * 0.4, 46.0 + shift * 0.4
+        else:
+            # True charcoal-black plaid check with subtle woven crosshatch threads
+            if (gx % 3 == 0) or (gy % 3 == 0):
+                r, g, b = 52.0, 34.0, 36.0
+            else:
+                r, g, b = 26.0, 22.0, 24.0
+        # Thin border stripe along top/bottom edges
+        if v < 0.08 or v > 0.92:
+            if x % 4 < 2:
+                r, g, b = 28.0, 24.0, 26.0
+            else:
+                r, g, b = 124.0, 40.0, 42.0
+        return (
+            int(clamp(r + grain, 16, 255)),
+            int(clamp(g + grain * 0.5, 14, 255)),
+            int(clamp(b + grain * 0.5, 16, 255)),
+            255,
+        )
+
+    return make_tex_rgba(128, 128, px)
+
+
 def gen_hair_strand_tex() -> bytes:
     def px(x: int, y: int, u: float, v: float):
         s1 = math.sin(u * math.tau * 26.0 + math.sin(v * math.tau * 3.0) * 0.5) * 0.09
@@ -397,6 +432,7 @@ def get_tex(key: str) -> bytes:
             "serpos": gen_serpos_linen_tex,
             "wool": gen_wool_sapik_tex,
             "cemedani": gen_cemedani_tex,
+            "cemedani_red": gen_cemedani_red_tex,
             "hair": gen_hair_strand_tex,
             "skin": gen_skin_tex,
             "kelas": gen_kelas_braid_tex,
@@ -1716,7 +1752,9 @@ def build_man(
     mat_sash: str = "Mat_KelimSash", sash_mode: str = "classic",
     mat_sole: str = "Mat_KelasSole", mat_kelas: str = "Mat_KelasWhite",
     has_cemedani: bool = True,
+    cemedani_tex: str = "cemedani",
     mustache: bool = True,
+    mustache_style: str = "standard",
     beard: bool = False, mat_beard: Optional[str] = None, col_beard: Optional[str] = None,
     has_shawl: bool = False, mat_shawl: str = "Mat_HesenShawl", col_shawl: str = "#8C806F",
     has_satchel: bool = False,
@@ -1741,7 +1779,7 @@ def build_man(
     cb.add_texture("tex_kelas", "kelas")
     cb.add_texture("tex_sash", "sash_hesen" if sash_mode == "hesen" else "sash")
     if has_cemedani:
-        cb.add_texture("tex_cemedani", "cemedani")
+        cb.add_texture("tex_cemedani", cemedani_tex)
     if has_satchel:
         cb.add_texture("tex_satchel", "satchel")
 
@@ -1984,14 +2022,29 @@ def build_man(
     if beard:
         cb.add_ellipsoid(b_brow, hpt(0.0, -0.088, -0.042), (0.068 * hs, 0.060 * hs, 0.056 * hs), lambda _p: [(b_head, 1.0)], segs=12, rings=8)
     if mustache:
-        mu_pts = [
-            (hpt(-0.042, -0.042, -0.090), 0.010 * hs, 0.008 * hs, [(b_head, 1.0)]),
-            (hpt(-0.018, -0.032, -0.109), 0.012 * hs, 0.010 * hs, [(b_head, 1.0)]),
-            (hpt(0.0, -0.031, -0.111), 0.011 * hs, 0.009 * hs, [(b_head, 1.0)]),
-            (hpt(0.018, -0.032, -0.109), 0.012 * hs, 0.010 * hs, [(b_head, 1.0)]),
-            (hpt(0.042, -0.042, -0.090), 0.010 * hs, 0.008 * hs, [(b_head, 1.0)]),
-        ]
-        cb.add_tube_along_path(b_brow, mu_pts, segs=6)
+        if mustache_style == "kurdish":
+            # Full, proud curved Kurdish mustache (simbêl), seated cleanly beneath the nose
+            # and sweeping downward past both corners of the mouth.
+            mu_pts = [
+                (hpt(-0.049, -0.072, -0.064), 0.0075 * hs, 0.0065 * hs, [(b_head, 1.0)]),
+                (hpt(-0.043, -0.056, -0.080), 0.0105 * hs, 0.0085 * hs, [(b_head, 1.0)]),
+                (hpt(-0.032, -0.044, -0.095), 0.0120 * hs, 0.0095 * hs, [(b_head, 1.0)]),
+                (hpt(-0.016, -0.039, -0.106), 0.0120 * hs, 0.0095 * hs, [(b_head, 1.0)]),
+                (hpt(0.0,    -0.038, -0.108), 0.0105 * hs, 0.0088 * hs, [(b_head, 1.0)]),
+                (hpt(0.016,  -0.039, -0.106), 0.0120 * hs, 0.0095 * hs, [(b_head, 1.0)]),
+                (hpt(0.032,  -0.044, -0.095), 0.0120 * hs, 0.0095 * hs, [(b_head, 1.0)]),
+                (hpt(0.043,  -0.056, -0.080), 0.0105 * hs, 0.0085 * hs, [(b_head, 1.0)]),
+                (hpt(0.049,  -0.072, -0.064), 0.0075 * hs, 0.0065 * hs, [(b_head, 1.0)]),
+            ]
+        else:
+            mu_pts = [
+                (hpt(-0.042, -0.042, -0.090), 0.010 * hs, 0.008 * hs, [(b_head, 1.0)]),
+                (hpt(-0.018, -0.032, -0.109), 0.012 * hs, 0.010 * hs, [(b_head, 1.0)]),
+                (hpt(0.0, -0.031, -0.111), 0.011 * hs, 0.009 * hs, [(b_head, 1.0)]),
+                (hpt(0.018, -0.032, -0.109), 0.012 * hs, 0.010 * hs, [(b_head, 1.0)]),
+                (hpt(0.042, -0.042, -0.090), 0.010 * hs, 0.008 * hs, [(b_head, 1.0)]),
+            ]
+        cb.add_tube_along_path(b_brow, mu_pts, segs=7 if mustache_style == "kurdish" else 6)
 
     # 6. Hair & solid checkered Kurdish cemedanî headwrap (zero slits, covers occipital curve cleanly!)
     cb.add_ellipsoid(mat_hair, hpt(0.0, 0.022, 0.022), (0.094 * hs, 0.100 * hs, 0.120 * hs), lambda _p: [(b_head, 1.0)], segs=18, rings=12)
@@ -2105,10 +2158,10 @@ def build_mam_rostem() -> CharacterBuilder:
         mat_lapel="Mat_OliveLapel", col_lapel="#4A4E43",
         mat_shirt="Mat_ShirtCream", col_shirt="#DDD5C6",
         mat_cemedani="Mat_Cemedani", col_cemedani="#DDD7CC",
-        mat_hair="Mat_HairSaltPep", col_hair="#6E6B6D",
+        mat_hair="Mat_HairSaltPep", col_hair="#7A7779",
         mat_skin="Mat_Skin_Rostem", col_skin="#BE9476",
-        has_cemedani=True, mustache=True, beard=True,
-        mat_beard="Mat_HairSilver", col_beard="#9E9B9D", elder=True,
+        has_cemedani=True, mustache=True, mustache_style="kurdish",
+        beard=False, elder=True,
     )
 
 
@@ -2119,12 +2172,13 @@ def build_bapir_hesen() -> CharacterBuilder:
         mat_dark="Mat_HesenLapel", col_dark="#434A52",
         mat_lapel="Mat_HesenLapel", col_lapel="#434A52",
         mat_shirt="Mat_HesenShirt", col_shirt="#D8D0C0",
-        mat_cemedani="Mat_HesenCem", col_cemedani="#D8D2C6",
+        mat_cemedani="Mat_HesenCem", col_cemedani="#FFFFFF",
         mat_hair="Mat_HesenBeard", col_hair="#B6B2AC",
         mat_skin="Mat_HesenSkin", col_skin="#C49D80",
         mat_sash="Mat_HesenSash", sash_mode="hesen",
         mat_sole="Mat_HesenSole", mat_kelas="Mat_HesenKelas",
-        has_cemedani=True, mustache=True, beard=True,
+        has_cemedani=True, cemedani_tex="cemedani_red",
+        mustache=True, beard=True,
         mat_beard="Mat_HesenBeard", col_beard="#B6B2AC",
         has_shawl=True, mat_shawl="Mat_HesenShawl", col_shawl="#7A6E60",
         elder=True,
