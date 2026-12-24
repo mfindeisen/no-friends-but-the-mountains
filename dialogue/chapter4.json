@@ -1,0 +1,340 @@
+{
+	"border_opening": {
+		"camera": "wide",
+		"lines": [
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "The wire begins down there. Don't run toward the barrier, and keep your hands where they can see them."
+			},
+			{
+				"speaker": "Dayê",
+				"accent": "#9A4854",
+				"text": "We walked off the cloud and straight into dust.",
+				"if": "chapter2_choice!=wait_neighbors"
+			},
+			{
+				"speaker": "Dayê",
+				"accent": "#9A4854",
+				"text": "At least the rotors stayed behind the ridge.",
+				"if": "chapter2_choice=wait_neighbors"
+			},
+			{
+				"speaker": "Xaltîka Şîrîn",
+				"accent": "#C98D32",
+				"text": "People are already lined up behind the canvas. Let me stand beside Dayê. You speak for us, Avîn."
+			}
+		]
+	},
+	"checkpoint_gate": {
+		"lines": [
+			{
+				"speaker": "Border Guard",
+				"accent": "#6E7668",
+				"text": "Stop at the rope. Bundles on the ground. One person speaks."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "There are seven of us. Our village burned three nights ago. We are looking for my father and two neighbours."
+			},
+			{
+				"speaker": "Border Guard",
+				"accent": "#6E7668",
+				"text": "No names of missing people. Speak slowly, and keep your voices down. Only who stands here."
+			},
+			{
+				"speaker": "Young Sentry",
+				"accent": "#7A8174",
+				"text": "Two women, two elders, one older man, two children. Seven."
+			},
+			{
+				"speaker": "Border Guard",
+				"accent": "#6E7668",
+				"text": "Seven. You stay behind the wire as guests. No papers, no going past the outer fence. Wait for the lists when the clerks come."
+			},
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "Guests. He doesn't even write our names."
+			},
+			{
+				"speaker": "Border Guard",
+				"accent": "#6E7668",
+				"text": "Inside. Move."
+			}
+		]
+	},
+	"checkpoint_after": {
+		"lines": [
+			{
+				"speaker": "Young Sentry",
+				"accent": "#7A8174",
+				"text": "Stay behind the rope. The clerks come when they come."
+			}
+		]
+	},
+	"name_list_board": {
+		"lines": [
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Four sheets of lined paper pinned to a board with rusty tacks. Pencil marks from different hands, half smeared by sweat."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Lower valley villages, names of people who reached the tents two days ago. Several lines crossed through."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Neither Father nor Berzan. No Nesrîn. Just blank lines left at the bottom of the last page."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "I press my fingers against the photograph under my êlek. The paper is dry now, and stiff at the corners.",
+				"if": "has:photograph"
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "On the ridge I told Dayê he knows every path. Here, the paper doesn't care what a man knows.",
+				"if": "father_answer=hope"
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Dayê was right not to ask me to read it aloud.",
+				"if": "father_answer=silence"
+			}
+		]
+	},
+	"name_list_after": {
+		"lines": [
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Nothing new has been pinned up. The empty lines wait at the bottom of the sheet."
+			}
+		]
+	},
+	"nazdar_fence": {
+		"lines": [
+			{
+				"speaker": "Nazdar",
+				"accent": "#8F5A62",
+				"text": "Don't look straight at me. Wait until the guard turns back to the shed."
+			},
+			{
+				"speaker": "Nazdar",
+				"accent": "#8F5A62",
+				"text": "My cousin came from your side ten years ago. Our ovens have been lit since morning. Take the cloth before he walks back."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Three sheets of flatbread, still warm through the cotton. The young sentry stares straight down at his boots and says nothing."
+			},
+			{
+				"speaker": "Nazdar",
+				"accent": "#8F5A62",
+				"text": "They tell us not to speak our language at the wire. Go back to your mother, keça min."
+			}
+		]
+	},
+	"nazdar_after": {
+		"lines": [
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "She has stepped back behind the dry wall. Only the gap beneath the bottom wire stays empty."
+			}
+		]
+	},
+	"sirin_camp": {
+		"lines": [
+			{
+				"speaker": "Xaltîka Şîrîn",
+				"accent": "#C98D32",
+				"text": "Seven bowls if you count the children as one each. No, eight. Wait. I left the çaydan in the cave, and I still keep reaching for the lid."
+			},
+			{
+				"speaker": "Xaltîka Şîrîn",
+				"accent": "#C98D32",
+				"text": "These olive-wood beads haven't left my pocket. Every time a line of people walks through the gate, I count them again.",
+				"if": "gave_tizbi"
+			},
+			{
+				"speaker": "Xaltîka Şîrîn",
+				"accent": "#C98D32",
+				"text": "Warm bread from across the wire? Give it here. I'll tear it into seven pieces, small ones, so everyone tastes salt today.",
+				"if": "has:border_bread"
+			},
+			{
+				"speaker": "Xaltîka Şîrîn",
+				"accent": "#C98D32",
+				"text": "The clerks say trucks will take us inland to concrete flats before autumn ends. Nobody knows how far.",
+				"if": "!got_border_bread"
+			}
+		]
+	},
+	"sirin_camp_bread": {
+		"lines": [
+			{
+				"speaker": "Xaltîka Şîrîn",
+				"accent": "#C98D32",
+				"text": "Still warm from someone's oven. Sit down for a breath, girl. Take your piece."
+			}
+		]
+	},
+	"gule_camp": {
+		"lines": [
+			{
+				"speaker": "Dapîr Gulê",
+				"accent": "#9C6B7E",
+				"text": "Dust on the tents, dust in my teeth. At least this ground doesn't slope beneath my knees."
+			},
+			{
+				"speaker": "Dapîr Gulê",
+				"accent": "#9C6B7E",
+				"text": "Azad slept wrapped in your mother's kelîm straight through the wind. Two days of walking, and he finally stopped shaking.",
+				"if": "gave_kelim"
+			},
+			{
+				"speaker": "Dapîr Gulê",
+				"accent": "#9C6B7E",
+				"text": "Azad won't leave my skirt since we passed the guard. He remembers the noise in the alley.",
+				"if": "carried_azad"
+			},
+			{
+				"speaker": "Hêvî",
+				"accent": "#C0566A",
+				"text": "Every time someone lifts the gate bar, I look for Mama's coat. She's behind us, isn't she?",
+				"if": "hevi_scarf_answer=hope"
+			},
+			{
+				"speaker": "Dapîr Gulê",
+				"accent": "#9C6B7E",
+				"text": "She kept that red wool tied round Azad's wrist all night. She didn't ask about the gate once.",
+				"if": "hevi_scarf_answer=truth"
+			},
+			{
+				"speaker": "Dapîr Gulê",
+				"accent": "#9C6B7E",
+				"text": "Sit down when the wind drops, Hêvî. Let the gate be.",
+				"if": "hevi_scarf_answer=hope"
+			}
+		]
+	},
+	"hesen_camp": {
+		"lines": [
+			{
+				"speaker": "Bapîr Hesen",
+				"accent": "#B34B4E",
+				"text": "From here you can still see the saddle where we came down. In forty years I never stood on this side of it."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "On the crest you said you'd finish the lawik on the other side."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "He opens his mouth, holds two low notes beneath the wind, and stops again.",
+				"cue": "hum_short"
+			},
+			{
+				"speaker": "Bapîr Hesen",
+				"accent": "#B34B4E",
+				"text": "This isn't the other side, keça min. It's just another yard with a fence."
+			}
+		]
+	},
+	"rostem_amnesty": {
+		"lines": [
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "A man from the upper tents brought news off a battery radio. Baghdad declared a general amnesty. They say whoever walks back down to the towns will be left alone."
+			},
+			{
+				"speaker": "Dayê",
+				"accent": "#9A4854",
+				"text": "Left alone. Like the men who went down to the road three days before the fire?"
+			},
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "I don't trust a word spoken into a microphone. My father watched the army make promises in 1963. Still, there is nothing behind us here but canvas and locked trucks."
+			},
+			{
+				"speaker": "Dayê",
+				"accent": "#9A4854",
+				"text": "And if your father is standing at a town gate waiting for us, Avîn? If Nesrîn went back with the baby?"
+			},
+			{
+				"speaker": "Dapîr Gulê",
+				"accent": "#9C6B7E",
+				"text": "Don't put Nesrîn on her shoulders too. Either way we walk into dark water."
+			},
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "Families at the far fence are already tying their bundles. What do we do when the sun comes up?"
+			}
+		],
+		"choices": [
+			{
+				"id": "stay_camp",
+				"label": "Stay behind the wire as guests and wait for news",
+				"next": "amnesty_stay"
+			},
+			{
+				"id": "cross_back",
+				"label": "Follow the families back towards the amnesty road",
+				"next": "amnesty_return"
+			}
+		]
+	},
+	"amnesty_stay": {
+		"lines": [
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "We don't go back to the people who burned our roofs. We stay behind the wire."
+			},
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "Then we wait inside someone else's fence until the trucks decide where to move us."
+			},
+			{
+				"speaker": "Dayê",
+				"accent": "#9A4854",
+				"text": "And nobody out there writes down his name. Come stand with me by the wire, Avîn."
+			}
+		]
+	},
+	"amnesty_return": {
+		"lines": [
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "We can't sit here while nobody knows if they're alive. We go back down the road."
+			},
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "Then pray the radio tells the truth for once in its life. I won't pretend I believe it."
+			},
+			{
+				"speaker": "Dayê",
+				"accent": "#9A4854",
+				"text": "Keep close to me, Avîn. Before we pack the bundles, look back at the pass with me once."
+			}
+		]
+	}
+}

@@ -88,5 +88,14 @@
 		"cam_dist": 1.15,
 		"description": "Dark red wool with a darker woven border, torn along the hem and soaked with rain.",
 		"story_note": "Found on the thorns below the Derbend saddle."
+	},
+	"border_bread": {
+		"kind": "carried",
+		"name": "Wrapped flatbread",
+		"kurdish": "nanê tîrî — flatbread in cloth",
+		"model": "res://assets/models/nane_tiri.glb",
+		"cam_dist": 1.05,
+		"description": "Three folded sheets wrapped in pale cotton, still faintly warm from an oven on the other side of the fence.",
+		"story_note": "Passed under the wire."
 	}
 }

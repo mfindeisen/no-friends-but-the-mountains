@@ -58,6 +58,7 @@ func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
+	chapter_transition.continue_requested.connect(_on_continue_to_chapter4)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
 
 	AudioManager.start_chapter3_ambience()
@@ -507,6 +508,10 @@ func _begin_crest_crossing_ending() -> void:
 	if not await _wait_sec(2.0):
 		return
 	chapter_transition.play_chapter3_ending(GameState.hevi_scarf_answer)
+
+
+func _on_continue_to_chapter4() -> void:
+	SceneFader.change_scene("res://scenes/chapter4/Chapter4.tscn")
 
 
 func _on_resume_explore() -> void:

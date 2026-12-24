@@ -5,13 +5,13 @@ class_name GrandmotherEscort
 ##
 ## Her knees gave out at the terrace wall; the children would not leave her. Avîn stops
 ## and helps her up; from there Dapîr climbs on her own stick at her own slow pace along
-## `route`, the children holding her hem, while Avîn is free to go ahead. Dapîr never
+## `route`, supported on each side by the children, while Avîn is free to go ahead. Dapîr never
 ## overtakes Avîn: she stops and waits when Avîn falls behind or stands close by. Once,
 ## midway up, she stops to catch her breath. When Avîn gets far ahead she calls after her
 ## (`called_out`, for a short non-blocking line). Below the crest they may part.
 ##
 ## WAITING     Dapîr sits against the wall (a StrandedVillager); the children stand by her.
-## ESCORTING   Dapîr walks the route behind Avîn; the children walk at her hem.
+## ESCORTING   Dapîr walks the route behind Avîn; the children steady her at each side.
 ## RELEASED    All three are handed to FleeingVillager and walk over the crest.
 ##
 ## The three keep the same look throughout: every stage builds its model from the
@@ -31,11 +31,11 @@ const GIRL_SEED: int = 5147
 
 ## Where Dapîr stands up, in Avîn's facing frame (-Z ahead, +X to her right): at her left.
 const RISE_OFFSET := Vector3(-0.45, 0.0, 0.05)
-## Offsets in Dapîr's facing frame (-Z ahead, +X right): both children walk at her back,
-## each holding her dress with the hand nearest her.
+## Offsets in Dapîr's facing frame (-Z ahead, +X right): both children walk at her sides,
+## each steadying her with the inner arm.
 const KID_FOLLOW: Array[Dictionary] = [
-	{"kind": K.GIRL, "seed": GIRL_SEED, "offset": Vector3(-0.34, 0.0, 0.40), "hem_side": 1},  # Hêvî, right hand on Dapîr's dress
-	{"kind": K.BOY, "seed": BOY_SEED, "offset": Vector3(0.38, 0.0, 0.42), "hem_side": -1},    # Azad, left hand on Dapîr's dress
+	{"kind": K.GIRL, "seed": GIRL_SEED, "offset": Vector3(-0.41, 0.0, -0.09), "support_side": 1},  # Hêvî, right arm supporting Dapîr's left side
+	{"kind": K.BOY, "seed": BOY_SEED, "offset": Vector3(0.39, 0.0, -0.09), "support_side": -1},    # Azad, left arm supporting Dapîr's right side
 ]
 ## How many call-out lines there are (called_out cycles through them).
 const CALL_LINES: int = 3
@@ -119,7 +119,7 @@ func _ready() -> void:
 		# Turned toward their grandmother until Avîn comes close.
 		_face_node(visual, sit_spot - root.global_position, 1.0)
 		_kids.append({"root": root, "visual": visual, "anim": anim, "offset": spec["offset"],
-			"hem_side": spec["hem_side"], "kind": spec["kind"], "seed": spec["seed"], "legs": legs})
+			"support_side": spec["support_side"], "kind": spec["kind"], "seed": spec["seed"], "legs": legs})
 
 
 ## Where Avîn stands to help Dapîr up: beside her knees, facing uphill.
@@ -147,13 +147,14 @@ func stand_up_beside_avin(animate_rise: bool = true) -> void:
 	_rise_t = 0.0 if animate_rise else 1.0
 	_place_rising_gran()
 	_route_index = _first_route_index_above(_gran.global_position.z)
+	_gran_animator.supported_by_children = true
 	for kid in _kids:
-		(kid["anim"] as HumanoidAnimator).holding_hem_side = int(kid["hem_side"])
+		(kid["anim"] as HumanoidAnimator).supporting_adult_side = int(kid["support_side"])
 	if animate_rise:
 		_gran_animator.play_action("rise_supported")
 
 
-## Restores the climb from a save: Dapîr a few steps downhill of Avîn, children at her hem.
+## Restores the climb from a save: Dapîr a few steps downhill of Avîn, children supporting her sides.
 func resume_escort() -> void:
 	stand_up_beside_avin(false)
 	var back: Vector3 = avin.global_position + Vector3(0.0, 0.0, 1.6)
@@ -190,15 +191,17 @@ func group_distance_to(pos: Vector3) -> float:
 	return best
 
 
-## Called as Avîn and Dapîr Gulê stop to part ways: the children let go of the dress and
+## Called as Avîn and Dapîr Gulê stop to part ways: the children lower their arms and
 ## turn to Avîn with their grandmother.
 func relax_for_farewell() -> void:
 	if state != State.ESCORTING:
 		return
 	_farewell_relaxed = true
 	_breath_left = 0.0
+	if _gran_animator != null:
+		_gran_animator.supported_by_children = false
 	for kid in _kids:
-		(kid["anim"] as HumanoidAnimator).holding_hem_side = 0
+		(kid["anim"] as HumanoidAnimator).supporting_adult_side = 0
 
 
 ## Below the crest: the three go on without Avîn, slowly, and fade out past the ridge.
@@ -243,10 +246,10 @@ func _build_walking_gran() -> void:
 	model.rotation.x = deg_to_rad(-9.0) # stooped over her stick
 	_gran_visual.add_child(model)
 	var s: float = model.scale.y
-	# Her stick planted ahead in her right hand, like the other elders on the climb.
+	# Her stick planted ahead in her right hand, clear of Azad beside her.
 	var stick := VillagerLook.make_stick(1.05 * s)
-	stick.position = Vector3(0.3, 0.5, -0.32) * s
-	stick.rotation_degrees = Vector3(-10.0, 0.0, 6.0)
+	stick.position = Vector3(0.22, 0.49, -0.40) * s
+	stick.rotation_degrees = Vector3(-10.0, 0.0, 4.0)
 	_gran_visual.add_child(stick)
 
 	var legs: float = VillagerLook.leg_ratio(model)
@@ -271,7 +274,7 @@ func _first_route_index_above(z: float) -> int:
 	return route.size()
 
 
-## Where a child walks: at Dapîr's back, in her facing frame.
+## Where a child walks: right beside Dapîr, in her facing frame.
 func _kid_target(kid: Dictionary) -> Vector3:
 	var off: Vector3 = kid["offset"] as Vector3
 	var out: Vector3 = _gran.global_position + Basis(Vector3.UP, _gran_visual.rotation.y) * off
@@ -390,16 +393,19 @@ func _update_kids(delta: float, gran_speed: float) -> void:
 		var dist: float = flat.length()
 		var speed: float = 0.0
 		if dist > 0.03:
-			# Briskly enough to stay at the hem of her dress.
+			# Briskly enough to stay right at her side.
 			speed = minf(maxf(dist * 6.5, gran_speed), 3.6 * float(kid["legs"]))
 			var step: float = minf(speed * delta, dist)
 			root.global_position += Vector3(to_t.x, 0.0, to_t.z) / dist * step
-		# Facing the way she walks, turned a little toward the hem they hold.
-		var desired_dir: Vector3 = (_gran.global_position - root.global_position) if dist <= 0.16 else to_t
-		if gran_speed > 0.05 and dist <= 0.16:
-			desired_dir = Basis(Vector3.UP, _gran_visual.rotation.y) * Vector3.FORWARD
+		# Face Dapîr's heading once in place, angled slightly inward to steady her.
+		var desired_dir: Vector3 = to_t
+		if dist <= 0.22:
+			var inward: float = -deg_to_rad(10.0) * float(kid["support_side"])
+			desired_dir = Basis(Vector3.UP, _gran_visual.rotation.y + inward) * Vector3.FORWARD
 		_face_node(kid["visual"], desired_dir, clampf(delta * 8.5, 0.0, 1.0))
 		root.global_position.y = _ground(root.global_position.x, root.global_position.z).y
-		var anim_speed: float = gran_speed if (dist <= 0.18 and gran_speed > 0.05) else speed
+		var anim_speed: float = gran_speed if (dist <= 0.22 and gran_speed > 0.05) else speed
+		if dist <= 0.22 and gran_speed > 0.05 and _gran_animator != null:
+			anim.set_gait_phase(_gran_animator.get_gait_phase())
 		anim.slope_grade = _gran_animator.slope_grade
 		anim.update_locomotion(delta, anim_speed, false)

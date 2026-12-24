@@ -41,8 +41,11 @@ var turn_bank: float = 0.0
 var catching_breath: bool = false
 ## True on the exposed Derbend pass: hunched crouch-walk while moving, deep hiding crouch while stopped.
 @export var crouched: bool = false
-## Child clutching the dress/hem ahead while walking (-1 = left hand, +1 = right hand, 0 = none).
-@export var holding_hem_side: int = 0
+## Child walking beside an adult and steadying them with their inner arm (-1 = left arm, +1 = right arm, 0 = none).
+@export var supporting_adult_side: int = 0
+## Elder walking between two shorter grandchildren, left hand resting on the nearer child's shoulder
+## while the right hand steadies her walking stick out ahead.
+@export var supported_by_children: bool = false
 
 # Dual backend: Skeleton3D bones (preferred) or legacy Node3D pivots
 var _skel: Skeleton3D = null
@@ -102,8 +105,9 @@ var _smooth_breath_pause: float = 0.0
 var _smooth_crouch: float = 0.0
 var _smooth_support: float = 0.0
 var _smooth_lean: float = 0.0
-var _smooth_hem_l: float = 0.0
-var _smooth_hem_r: float = 0.0
+var _smooth_support_l: float = 0.0
+var _smooth_support_r: float = 0.0
+var _smooth_kid_supported: float = 0.0
 var _smooth_look_yaw: float = 0.0
 var _smooth_look_pitch: float = 0.0
 var _look_target: Node3D = null
@@ -383,8 +387,9 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 	var pose_rate: float = clampf(delta * 5.5, 0.0, 1.0)
 	_smooth_support = lerpf(_smooth_support, 1.0 if supporting_left else 0.0, pose_rate)
 	_smooth_lean = lerpf(_smooth_lean, 1.0 if leaning_on_right else 0.0, pose_rate)
-	_smooth_hem_r = lerpf(_smooth_hem_r, 1.0 if holding_hem_side > 0 else 0.0, pose_rate)
-	_smooth_hem_l = lerpf(_smooth_hem_l, 1.0 if holding_hem_side < 0 else 0.0, pose_rate)
+	_smooth_support_r = lerpf(_smooth_support_r, 1.0 if supporting_adult_side > 0 else 0.0, pose_rate)
+	_smooth_support_l = lerpf(_smooth_support_l, 1.0 if supporting_adult_side < 0 else 0.0, pose_rate)
+	_smooth_kid_supported = lerpf(_smooth_kid_supported, 1.0 if supported_by_children else 0.0, pose_rate)
 
 	var uphill: float = maxf(_smooth_slope, 0.0)
 	var downhill: float = minf(_smooth_slope, 0.0)
@@ -531,20 +536,40 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 			torso_rot.x -= 0.24 * bp - heave
 			head_rot.x -= 0.16 * bp + heave * 0.8
 
-	# Child clutching the dress/hem ahead
-	var hem_w: float = maxf(_smooth_hem_l, _smooth_hem_r)
-	if hem_w > 0.005:
-		var reach_bob: float = sin(_gait_phase) * 0.05 * m
-		torso_rot.x -= 0.10 * hem_w
-		head_rot.x += 0.08 * hem_w
-		if _smooth_hem_r > 0.005:
-			sh_r_rot = sh_r_rot.lerp(Vector3(0.88 + reach_bob, -0.20, -0.08), _smooth_hem_r)
-			fa_r_x = lerpf(fa_r_x, 0.34, _smooth_hem_r)
-			head_rot.y -= 0.12 * _smooth_hem_r
-		if _smooth_hem_l > 0.005:
-			sh_l_rot = sh_l_rot.lerp(Vector3(0.88 + reach_bob, 0.20, 0.08), _smooth_hem_l)
-			fa_l_x = lerpf(fa_l_x, 0.34, _smooth_hem_l)
-			head_rot.y += 0.12 * _smooth_hem_l
+	# Elder steadied on both sides by children, right hand forward on her stick, left resting on the child's shoulder
+	if _smooth_kid_supported > 0.005:
+		var ks: float = _smooth_kid_supported
+		var stick_bob: float = sin(_gait_phase * 2.0) * 0.025 * m
+		sh_l_rot = sh_l_rot.lerp(Vector3(0.06 + stick_bob, 0.0, -0.28), ks)
+		fa_l_x = lerpf(fa_l_x, 0.24, ks)
+		fa_l_y = lerpf(fa_l_y, 0.0, ks)
+		sh_r_rot = sh_r_rot.lerp(Vector3(0.28 + stick_bob, -0.06, 0.0), ks)
+		fa_r_x = lerpf(fa_r_x, 0.88, ks)
+		fa_r_y = lerpf(fa_r_y, 0.0, ks)
+		hand_r_rot = hand_r_rot.lerp(Vector3(-0.18, 0.0, 0.0), ks)
+		torso_rot.x -= 0.06 * ks
+		head_rot.x += 0.04 * ks
+
+	# Child walking beside an adult and wrapping the inner arm behind their waist to steady them
+	var sup_w: float = maxf(_smooth_support_l, _smooth_support_r)
+	if sup_w > 0.005:
+		var reach_bob: float = sin(_gait_phase) * 0.03 * m
+		torso_rot.x -= 0.06 * sup_w
+		head_rot.x += 0.04 * sup_w
+		if _smooth_support_r > 0.005:
+			var sr: float = _smooth_support_r
+			sh_r_rot = sh_r_rot.lerp(Vector3(0.14 + reach_bob, -0.68, 1.06), sr)
+			fa_r_x = lerpf(fa_r_x, 0.90, sr)
+			fa_r_y = lerpf(fa_r_y, 0.0, sr)
+			torso_rot.z -= 0.04 * sr
+			head_rot.y -= 0.14 * sr
+		if _smooth_support_l > 0.005:
+			var sl: float = _smooth_support_l
+			sh_l_rot = sh_l_rot.lerp(Vector3(0.14 + reach_bob, 0.68, -1.08), sl)
+			fa_l_x = lerpf(fa_l_x, 0.90, sl)
+			fa_l_y = lerpf(fa_l_y, 0.0, sl)
+			torso_rot.z += 0.04 * sl
+			head_rot.y += 0.14 * sl
 
 	# Exposed-pass crouch
 	if _smooth_crouch > 0.01:
@@ -563,7 +588,7 @@ func update_locomotion(delta: float, horizontal_speed: float, is_running: bool) 
 		foot_r_x = lerpf(foot_r_x, 0.38, cr * (1.0 - m * 0.45))
 		torso_rot.x -= lerpf(0.66, 0.52, m) * cr
 		head_rot.x += lerpf(0.28, 0.24, m) * cr
-		if not supporting_left and not leaning_on_right:
+		if not supporting_left and not leaning_on_right and not supported_by_children:
 			sh_l_rot.x = sh_l_rot.x * lerpf(1.0, 0.45, cr) + lerpf(0.52, 0.28, m) * cr
 			sh_l_rot.z = lerpf(sh_l_rot.z, -0.16, cr * (1.0 - m * 0.5))
 			fa_l_x += lerpf(1.18, 0.72, m) * cr

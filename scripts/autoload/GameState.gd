@@ -67,6 +67,15 @@ const STORY_FLAGS: Dictionary = {
 	"found_red_scarf": [false, "chapter3"],
 	"hevi_scarf_answer": ["", "chapter3"],
 	"chapter3_completed": [false, "chapter3"],
+	"border_cleared": [false, "chapter4"],
+	"checked_name_list": [false, "chapter4"],
+	"met_nazdar": [false, "chapter4"],
+	"got_border_bread": [false, "chapter4"],
+	"talked_sirin_camp": [false, "chapter4"],
+	"talked_gule_camp": [false, "chapter4"],
+	"talked_hesen_camp": [false, "chapter4"],
+	"chapter4_choice": ["", "chapter4"],
+	"chapter4_completed": [false, "chapter4"],
 }
 
 ## 1: flags at the top level of the save file. 2: flags under "flags".
@@ -123,6 +132,15 @@ var pass_stage: int = 0 # 0 = start, 1 = shelter 1, 2 = shelter 2, 3 = crest
 var found_red_scarf: bool = false
 var hevi_scarf_answer: String = "" # "hope" or "truth"
 var chapter3_completed: bool = false
+var border_cleared: bool = false
+var checked_name_list: bool = false
+var met_nazdar: bool = false
+var got_border_bread: bool = false
+var talked_sirin_camp: bool = false
+var talked_gule_camp: bool = false
+var talked_hesen_camp: bool = false
+var chapter4_choice: String = "" # "stay_camp" or "cross_back"
+var chapter4_completed: bool = false
 var is_holding_cira: bool = false
 var is_cira_covered: bool = false
 
@@ -464,6 +482,8 @@ func get_save_summary() -> Dictionary:
 		label = "Chapter II · The Trail to the Cave"
 	elif chap == "chapter3":
 		label = "Chapter III · The Derbend Pass"
+	elif chap == "chapter4":
+		label = "Chapter IV · The Border Valley"
 	return {
 		"chapter": chap,
 		"label": label,
@@ -559,6 +579,8 @@ func apply_save_payload(d: Dictionary) -> String:
 		target_scene = "res://scenes/chapter2/Chapter2.tscn"
 	elif current_chapter == "chapter3":
 		target_scene = "res://scenes/chapter3/Chapter3.tscn"
+	elif current_chapter == "chapter4":
+		target_scene = "res://scenes/chapter4/Chapter4.tscn"
 	return target_scene
 
 
@@ -677,6 +699,28 @@ func start_chapter3_state() -> void:
 		add_item("photograph")
 	inventory_changed.emit(inventory)
 	set_objective("Scout ahead to the first shelter rock on the Derbend pass.")
+
+
+func start_chapter4_state() -> void:
+	current_chapter = "chapter4"
+	_reset_flags(["chapter4"])
+	is_holding_cira = false
+	is_cira_covered = false
+	is_dialogue_active = false
+	is_inventory_open = false
+	is_pause_open = false
+	is_transitioning = false
+	set_movement_weight(0.94)
+	if chapter2_choice == "":
+		chapter2_choice = "border_pass"
+	if hevi_scarf_answer == "":
+		hevi_scarf_answer = "truth"
+	if prologue_choice == "kelim" and not has_item("kelim") and not gave_kelim:
+		add_item("kelim")
+	elif prologue_choice == "photograph" and not has_item("photograph"):
+		add_item("photograph")
+	inventory_changed.emit(inventory)
+	set_objective("Step up to the border barrier and wait to be counted.")
 
 
 func set_holding_cira(holding: bool) -> void:

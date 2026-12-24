@@ -26,7 +26,7 @@ const FOOTER_CONTINUE: String = "Click or press any key to continue"
 const AFTERWORD_KICKER: String = "Afterwards"
 const AFTERWORD_BODY: String = "Iraq did not build its poison-gas arsenal alone. Western companies, many of them from West Germany, supplied equipment and chemical precursors. German firms helped equip the plants near Samarra that made mustard gas and nerve agents.\n\nIn 1996 a German court gave three businessmen from these firms suspended sentences for breaking export law. In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom have recognised Anfal as genocide. The Bundestag has not.\n\nMost of the disappeared have never been found."
 
-var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "act1_afterword"
+var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "chapter3_end", "chapter4_end", "act1_afterword"
 
 
 func get_end_mode() -> String:
@@ -61,6 +61,12 @@ static func card_info_for_scene(scene_path: String) -> Dictionary:
 				"kicker": "Chapter III",
 				"title": "The Derbend Pass",
 				"subtitle": sub,
+			}
+		"res://scenes/chapter4/Chapter4.tscn":
+			return {
+				"kicker": "Chapter IV",
+				"title": "The Border Valley",
+				"subtitle": "The other side of the pass, late summer 1988",
 			}
 		_:
 			return {}
@@ -197,6 +203,7 @@ func play_chapter2_ending(choice: String) -> void:
 func play_chapter3_ending(scarf_answer: String) -> void:
 	GameState.is_transitioning = true
 	GameState.chapter3_completed = true
+	SceneFader.prewarm_scene("res://scenes/chapter4/Chapter4.tscn")
 	_kicker.text = "End of Chapter III"
 	_title.text = "The Derbend Pass"
 	if scarf_answer == "hope":
@@ -216,6 +223,30 @@ func play_chapter3_ending(scarf_answer: String) -> void:
 	tw.tween_property(_center, "modulate:a", 1.0, 1.1)
 	await tw.finished
 	_end_mode = "chapter3_end"
+
+
+func play_chapter4_ending(choice: String) -> void:
+	GameState.is_transitioning = true
+	GameState.chapter4_completed = true
+	_kicker.text = "End of Chapter IV"
+	_title.text = "The Border Valley"
+	if choice == "cross_back":
+		_subtitle.text = "Before dawn some families folded their cloth bundles and walked back towards the stones. Dayê stood at the wire and watched the dust rise on the southern road."
+	else:
+		_subtitle.text = "They stayed behind the wire, counted each morning as guests. At dusk the trucks drove past the gate and nobody wrote down the missing names."
+	_footer.text = FOOTER_CONTINUE
+	_footer.visible = true
+
+	_veil.visible = true
+	_center.visible = true
+	_veil.color = Color(VEIL_COLOR, 0.0)
+	_center.modulate.a = 0.0
+
+	var tw := create_tween()
+	tw.tween_property(_veil, "color:a", 1.0, 1.8)
+	tw.tween_property(_center, "modulate:a", 1.0, 1.1)
+	await tw.finished
+	_end_mode = "chapter4_end"
 
 
 ## Cross-fades the last end card into the historical afterword (same veil, no title).
@@ -274,6 +305,8 @@ func _input(event: InputEvent) -> void:
 		elif mode == "chapter2_end":
 			continue_requested.emit()
 		elif mode == "chapter3_end":
+			continue_requested.emit()
+		elif mode == "chapter4_end":
 			_show_act1_afterword()
 		elif mode == "act1_afterword":
 			await fade_out_overlay()

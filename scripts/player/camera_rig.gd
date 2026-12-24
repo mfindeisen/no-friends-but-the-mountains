@@ -67,6 +67,7 @@ const CONV_OUT_TIME: float = 0.85
 const SPEAKER_KEYS: Dictionary = {
 	"daye": "Dayê", "sirin": "Xaltîka Şîrîn", "rostem": "Mam Rostem", "hesen": "Bapîr Hesen",
 	"hevi": "Hêvî", "azad": "Azad", "gule": "Dapîr Gulê", "grandmother": "Dapîr Gulê",
+	"guard": "Border Guard", "sentry": "Young Sentry", "nazdar": "Nazdar",
 }
 var _conv_active: bool = false
 ## This dialogue keeps the follow view as it is (hold_wide): no shot, no dialogue zoom.

@@ -274,3 +274,12 @@ Grundlage: [evaluation_stimmung_setting.md](docs/evaluation_stimmung_setting.md)
 - [x] **Klang:** Nahtloser Regen-Loop `assets/audio/amb_rain.ogg` für Kapitel III (ohne unpassenden Fluss auf dem Sattel); Höhle in Kapitel II ohne Hauptmenü-Musik; Kapitel III ohne recycelte `ridge_dawn`-Schleife; Kapitel-II-Pfad stark zurückgenommen.
 - [x] **Dorf in Kapitel III:** Ohne grelle `SphereMesh`-Feuerkugeln, weiter entfernt, träger Rauch und zwei schwache Glutpunkte.
 - [x] **Texte, Intro & UI:** Türschwellen-Tooltip entfernt, `gorge` im Prolog ersetzt, Kupferkrug verortet, Familie-am-Biegungs-Brücke zwischen Kap. I und II geschlossen, `azad_carried` verschlankt, `Keepsakes` → `Kept` / „Behalten“, Intro auf 4 Seiten gestrafft, optionale „History“-Seite im Hauptmenü ergänzt, Kapitel-I-Hinweis vor `daye_father`, weitere 8 Auslassungspunkte durch Punkte/ruhige Anfänge ersetzt.
+
+---
+
+## Kapitel IV: *The Border Valley* (2026-12-24)
+
+- [x] **Szene, Weltbau & Ablauf** ([Chapter4.tscn](scenes/chapter4/Chapter4.tscn), [chapter4_set_builder.gd](scripts/chapter4/chapter4_set_builder.gd), [chapter4_controller.gd](scripts/chapter4/chapter4_controller.gd)): Spätsommerliches, trockenes Grenztal hinter dem Derbend-Pass mit Stacheldraht-Kontrollpunkt, Schranke, Wellblech-Posten, Namenslisten-Brett, Zeltlager, einem rußgeschwärzten Ofenfass (einzige Wärme) und kurdischem Nachbardorf hinter dem Ostzaun.
+- [x] **Tonfall an der Grenze** ([chapter4.json](dialogue/chapter4.json)): Keine karikiert rassistischen Soldaten; kühle Bürokratie („Gäste“, Zählen ohne Namen der Vermissten), leise Solidarität über den Zaun (**Nazdar**, `border_bread`), Bapîr Hesens abgebrochener Lawik, Echos auf Prolog/Kap. I–III und ein echtes Schlussdilemma zur September-„Generalamnestie“ (`stay_camp` vs. `cross_back`). Historisches Nachwort läuft jetzt nach Kapitel IV.
+- [x] **Übersetzungen (`de`, `ku`, `ckb`):** Alle 77 neuen Strings ergänzt (`extract_strings.py`: 542/542 in allen drei Sprachen).
+- [ ] **Muttersprachler-Prüfung (offen):** Die 77 neuen Kurmancî- und Soranî-Zeilen aus Kapitel IV zusammen mit 5.7 prüfen lassen.

@@ -32,6 +32,7 @@ func _run_all() -> void:
 	await _test_chapter1_flow()
 	await _test_chapter2_flow()
 	await _test_chapter3_flow()
+	await _test_chapter4_flow()
 	await _test_render_batching()
 	await _test_click_pathfinding()
 	await _test_save_load_roundtrip()
@@ -102,6 +103,7 @@ func _test_dialogue_integrity() -> void:
 		{"json": "res://dialogue/chapter1.json", "script": "res://scripts/chapter1/chapter1_controller.gd"},
 		{"json": "res://dialogue/chapter2.json", "script": "res://scripts/chapter2/chapter2_controller.gd"},
 		{"json": "res://dialogue/chapter3.json", "script": "res://scripts/chapter3/chapter3_controller.gd"},
+		{"json": "res://dialogue/chapter4.json", "script": "res://scripts/chapter4/chapter4_controller.gd"},
 	]
 	var re := RegEx.new()
 	re.compile("start_dialogue\\(\"([a-zA-Z0-9_]+)\"\\)")
@@ -459,6 +461,84 @@ func _test_chapter3_flow() -> void:
 	_assert(c3.chapter_transition.get_end_mode() == "chapter3_end", "Chapter III: end card reached")
 
 	await _unload_chapter(c3)
+
+
+# ------------------------------------------------------------------
+# 4c. Chapter IV end-to-end
+# ------------------------------------------------------------------
+func _test_chapter4_flow() -> void:
+	print("[4c] Running Chapter IV end-to-end...")
+	# Carries over chapter2_choice, hevi_scarf_answer="truth", gave_kelim, gave_tizbi, father_answer
+	var c4 := await _load_chapter("res://scenes/chapter4/Chapter4.tscn") as Chapter4Controller
+	if c4 == null:
+		return
+
+	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(not GameState.is_dialogue_active, "Chapter IV: opening dialogue closed")
+	_assert(not GameState.border_cleared, "Chapter IV: starts before checkpoint clearance")
+	_assert(not c4._list_zone.available and not c4._amnesty_zone.available, "Chapter IV: yard zones locked until border cleared")
+
+	# Checkpoint barrier -> guard counts seven -> gate opens
+	c4._checkpoint_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(GameState.border_cleared, "Chapter IV: border_cleared set")
+	_assert(c4._list_zone.available and c4._nazdar_zone.available, "Chapter IV: yard zones unlocked after clearance")
+	_assert(not c4._amnesty_zone.available, "Chapter IV: amnesty zone waits for name list check")
+
+	# Pinned name list board -> unlocks amnesty decision
+	c4._list_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(GameState.checked_name_list, "Chapter IV: checked_name_list set")
+	_assert(c4._amnesty_zone.available, "Chapter IV: amnesty zone unlocked after checking names")
+
+	# Local Kurdish woman Nazdar passes bread under the wire
+	c4._nazdar_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(GameState.met_nazdar and GameState.got_border_bread and GameState.has_item("border_bread"), "Chapter IV: Nazdar bread received")
+	_assert(not c4._bread_bundle_node.visible, "Chapter IV: bread bundle hidden after pickup")
+
+	# Xaltîka Şîrîn takes the wrapped flatbread
+	c4._sirin_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(GameState.talked_sirin_camp and not GameState.has_item("border_bread"), "Chapter IV: Şîrîn shared the flatbread")
+
+	# Dapîr Gulê & Hêvî, Bapîr Hesen
+	c4._gule_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(GameState.talked_gule_camp, "Chapter IV: talked_gule_camp set")
+
+	c4._hesen_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box)
+	_assert(GameState.talked_hesen_camp, "Chapter IV: talked_hesen_camp set")
+
+	# Save/load round-trip inside Chapter IV (verifies open gate + camp state restore)
+	var mid_payload: Dictionary = GameState.build_save_payload(Vector3(0.5, 0.15, -18.0), 0.2)
+	var mid_parsed: Dictionary = JSON.parse_string(JSON.stringify(mid_payload))
+	await _unload_chapter(c4)
+	var target: String = GameState.apply_save_payload(mid_parsed)
+	_assert(target == "res://scenes/chapter4/Chapter4.tscn", "Chapter IV save targets Chapter4.tscn")
+	c4 = await _load_chapter(target) as Chapter4Controller
+	if c4 == null:
+		return
+	_assert(GameState.border_cleared and GameState.checked_name_list, "Chapter IV restore preserved flags")
+	_assert(c4._gate_blocker.collision_layer == CollisionLayers.NONE, "Chapter IV restore keeps gate open")
+	_assert(c4._amnesty_zone.available, "Chapter IV restore keeps amnesty zone available")
+
+	# Amnesty dilemma -> follow families back (index 1) -> Chapter IV end card
+	c4._amnesty_zone.trigger_interact()
+	await _finish_dialogue(c4.dialogue_box, [1])
+	await _wait_until(func() -> bool: return c4.chapter_transition.get_end_mode() == "chapter4_end", 4.0)
+	_assert(GameState.chapter4_choice == "cross_back", "Chapter IV: amnesty choice recorded as cross_back")
+	_assert(GameState.chapter4_completed, "Chapter IV: chapter4_completed set")
+	_assert(c4.chapter_transition.get_end_mode() == "chapter4_end", "Chapter IV: end card reached")
+
+	# Historical afterword follows Chapter IV end card
+	c4.chapter_transition._show_act1_afterword()
+	await _wait_until(func() -> bool: return c4.chapter_transition.get_end_mode() == "act1_afterword", 4.0)
+	_assert(c4.chapter_transition.get_end_mode() == "act1_afterword", "Chapter IV: historical afterword follows end card")
+
+	await _unload_chapter(c4)
 
 
 # ------------------------------------------------------------------

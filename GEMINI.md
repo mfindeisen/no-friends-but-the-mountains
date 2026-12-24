@@ -52,7 +52,7 @@ This file defines the narrative, visual, cultural, and technical rules for **no 
 
 ## 3. Story Structure (Vertical Slice)
 
-Chapters are numbered I to III without acts (Prologue, Chapter I *The Ridge*, Chapter II *The Trail to the Cave*, Chapter III *The Derbend Pass*); the historical afterword follows the last end card.
+Chapters are numbered I to IV without acts (Prologue, Chapter I *The Ridge*, Chapter II *The Trail to the Cave*, Chapter III *The Derbend Pass*, Chapter IV *The Border Valley*); the historical afterword follows the last end card.
 
 ### Prologue: *The Village (1988)*
 * **Format:** Short, linear, tightly directed 3–5 minute escape corridor leading uphill from the family courtyard to a rocky mountain pass.
@@ -78,6 +78,12 @@ Chapters are numbered I to III without acts (Prologue, Chapter I *The Ridge*, Ch
 * **If the searchlight catches the open flame** (`GameState.trail_spotted`): Avîn's hands shake and Dayê holds her up; Şîrîn saw the beam stop, and in the council Rostem counts it as a reason to leave ("if they come looking, they'll start here").
 * **Council (end of Chapter II):** a real dilemma, both sides with a cost, and a quarrel: Şîrîn reports the family from the next valley (white smoke that smelled of apples, the one hint of gas every player hears), Rostem says Nesrîn chose the long path herself, Gulê snaps back at him, and Rostem grudgingly lets Avîn decide. *Leave at first light* while the cloud hides the Derbend pass (Dayê's strength, the bread) but anyone still coming finds an empty cave: they leave a cairn with red wool and Şîrîn's full `çaydan`. *Wait one morning* for Nesrîn and anyone else on the road, knowing that if the cloud lifts they cross the pass in the open. Stored as `GameState.chapter2_choice`.
 
+### Chapter IV: *The Border Valley*
+* **Format:** Dry, dusty late-summer valley floor descending from the Derbend pass to a barbed-wire border checkpoint and penned temporary tent yard (`z = 12` to `-40`). No music loop; only wind, footsteps, and the single blackened stove drum fire.
+* **Tone at the border:** No caricatured racist soldiers. Clipped, bureaucratic border control (**Border Guard**, **Young Sentry**): they count seven heads, call the arrivals *"guests"* (no papers, no missing names written down), and lift the drop-bar barrier into the yard. Across the eastern wire, **Nazdar** (a local Kurdish woman) quietly pushes cloth-wrapped flatbread beneath the bottom wire while the sentry stares down at his boots.
+* **Echoes & Absence:** Pinned name-list sheets with blank bottom lines (no Father, no Berzan, no Nesrîn; echoes `father_answer` and `has:photograph`); Xaltîka Şîrîn counting bowls ("seven... no, eight") and sharing Nazdar's bread (`border_bread`); Dapîr Gulê with Azad and Hêvî (`gave_kelim`/`carried_azad` and `hevi_scarf_answer`); Bapîr Hesen humming two low notes of his `lawik` and stopping ("This isn't the other side. It's just another yard with a fence.").
+* **Dilemma (end of Chapter IV):** Radio word of the September "general amnesty". Neither answer is rewarded: *stay behind the wire as guests* (`stay_camp`) or *follow the families back towards the amnesty road* (`cross_back`). Stored as `GameState.chapter4_choice`; the end card cross-fades into the historical afterword.
+
 ### Story threads (keep consistent)
 * **Father** (unnamed in dialogue): went down to the valley road with the men of the lower houses three days before the Prologue; not seen since. Never confirmed dead. Avîn hopes; Dayê cannot yet.
 * **Berzan**, Xaltîka Şîrîn's son, went with them. She counts things.
@@ -100,6 +106,8 @@ Characters must be clearly recognizable as Kurdish through silhouettes, garments
 * **Silêman:** the villager who shouts at Avîn in the Prologue alley (every speaker has a name).
 * **Bapîr Hesen (Dengbêj):** Old singer under the northern tarp; his tembûr stayed behind, so he hums the `lawik` alone. Carries the village "inside his chest".
 * **Dapîr Gulê, Azad and Hêvî:** The grandmother Avîn walks out of the burning alley in the Prologue, and her grandchildren (a boy and a girl). Built by `GuleFamily` from the same `VillagerLook` seeds as in the Prologue (`GrandmotherEscort`), so they are recognisable on the ridge and in the cave.
+* **Border Guard & Young Sentry (Chapter IV):** Olive-drab border personnel at the checkpoint barrier. Procedural, tired, quiet bureaucracy—no caricatured hostility.
+* **Nazdar (Chapter IV):** Local Kurdish woman from the village beyond the eastern wire who passes warm flatbread under the fence before the guard turns back.
 
 ---
 
