@@ -85,7 +85,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "The feeling's coming back into my fingers. Rostem hasn't left that edge all day. Go and stand with him a while."
+        "text": "The feeling's coming back into my fingers. Rostem hasn't left that edge all morning. Go and stand with him a while."
       }
     ]
   },
@@ -150,7 +150,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Tucked against a stone in the old shepherds' ruin: a tizbî of olive wood on faded red silk. Thirty-three beads."
+        "text": "Tucked against a stone in the old shepherds' wall: a tizbî of olive wood on faded red silk. Thirty-three beads."
       },
       {
         "speaker": "Avîn",
@@ -164,7 +164,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "The water is so cold it stings. Soot drifts off my hands in grey threads, and the current carries it back toward the village."
+        "text": "The water is so cold it stings. Soot drifts off my hands in grey threads, and the current carries it back towards the village."
       },
       {
         "speaker": "Avîn",
@@ -286,7 +286,7 @@
       {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
-        "text": "Warm bread. My Zekiye always burned the first sheet, every single time.",
+        "text": "Warm bread. My Zekiye always burnt the first sheet, every single time.",
         "if": "!has_tea"
       },
       {

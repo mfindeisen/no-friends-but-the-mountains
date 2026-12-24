@@ -86,6 +86,23 @@ func apply_language(code: String, notify: bool = true) -> void:
 		language_changed.emit(code)
 
 
+func get_arabic_font() -> Font:
+	if _pixel_font == null:
+		var theme: Theme = ThemeDB.get_project_theme()
+		if theme != null:
+			_pixel_font = theme.default_font
+	if _arabic_fallback == null:
+		# Arabic face first so its (trimmed) metrics set the line height; the pixel font
+		# still draws Latin key hints, punctuation and digits it lacks.
+		_arabic_fallback = FontVariation.new()
+		_arabic_fallback.base_font = ARABIC_FONT
+		_arabic_fallback.spacing_top = ARABIC_SPACING_TOP
+		_arabic_fallback.spacing_bottom = ARABIC_SPACING_BOTTOM
+		if _pixel_font != null:
+			_arabic_fallback.fallbacks = [_pixel_font]
+	return _arabic_fallback
+
+
 func _update_font_fallback(needs_arabic: bool) -> void:
 	var theme: Theme = ThemeDB.get_project_theme()
 	if theme == null:
@@ -93,15 +110,7 @@ func _update_font_fallback(needs_arabic: bool) -> void:
 	if _pixel_font == null:
 		_pixel_font = theme.default_font
 	if needs_arabic:
-		if _arabic_fallback == null:
-			# Arabic face first so its (trimmed) metrics set the line height; the pixel font
-			# still draws Latin key hints and digits it lacks.
-			_arabic_fallback = FontVariation.new()
-			_arabic_fallback.base_font = ARABIC_FONT
-			_arabic_fallback.spacing_top = ARABIC_SPACING_TOP
-			_arabic_fallback.spacing_bottom = ARABIC_SPACING_BOTTOM
-			_arabic_fallback.fallbacks = [_pixel_font]
-		theme.default_font = _arabic_fallback
+		theme.default_font = get_arabic_font()
 	else:
 		theme.default_font = _pixel_font
 

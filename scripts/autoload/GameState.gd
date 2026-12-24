@@ -153,9 +153,6 @@ var text_speed_mode: int = 1 # 0 = Gentle, 1 = Normal, 2 = Fast
 ## World render quality: 0 = Auto (CozyStyleOverlay picks by frame rate), 1 = Sharp
 ## (2 x 2 samples per art pixel), 2 = Fast (one sample per art pixel).
 var render_quality_mode: int = 0
-## Furthest chapter reached (0 Prologue, 1 Chapter I, 2 Chapter II): the main menu only
-## offers the chapters up to it. Kept in settings.cfg, so it survives a new game.
-var unlocked_chapter: int = 0
 
 # Save/Load transfer payload
 var _pending_load_data: Dictionary = {}
@@ -188,14 +185,6 @@ func _ready() -> void:
 	_ensure_input_actions()
 	_apply_custom_cursors()
 	load_settings()
-	# Saves from before chapters were unlocked still count as having got that far.
-	match String(get_save_summary().get("chapter", "")):
-		"chapter1":
-			unlocked_chapter = maxi(unlocked_chapter, 1)
-		"chapter2":
-			unlocked_chapter = maxi(unlocked_chapter, 2)
-		"chapter3":
-			unlocked_chapter = maxi(unlocked_chapter, 3)
 
 
 func _load_item_catalog() -> void:
@@ -276,7 +265,6 @@ func load_settings() -> void:
 		fullscreen_enabled = bool(cfg.get_value("video", "fullscreen", true)) if _fullscreen_user_set else true
 	text_speed_mode = clampi(int(cfg.get_value("gameplay", "text_speed_mode", 1)), 0, 2)
 	render_quality_mode = clampi(int(cfg.get_value("video", "render_quality", 0)), 0, 2)
-	unlocked_chapter = clampi(int(cfg.get_value("progress", "unlocked_chapter", 0)), 0, 3)
 	if not web_build:
 		_apply_window_mode()
 	audio_settings_changed.emit()
@@ -295,7 +283,6 @@ func save_settings() -> void:
 	cfg.set_value("gameplay", "text_speed_mode", text_speed_mode)
 	cfg.set_value("video", "render_quality", render_quality_mode)
 	cfg.set_value("general", "language", Localization.current_language)
-	cfg.set_value("progress", "unlocked_chapter", unlocked_chapter)
 	cfg.save(SETTINGS_PATH)
 
 
@@ -634,20 +621,8 @@ func reset_prologue() -> void:
 	set_objective("Pause at the family doorstep — or flee uphill.")
 
 
-## True once the player has reached chapter `n` (1 or 2), or in a test run (--no-save).
-func is_chapter_unlocked(n: int) -> bool:
-	return saving_disabled or unlocked_chapter >= n
-
-
-func unlock_chapter(n: int) -> void:
-	if n > unlocked_chapter:
-		unlocked_chapter = n
-		save_settings()
-
-
 func start_chapter1_state() -> void:
 	current_chapter = "chapter1"
-	unlock_chapter(1)
 	_reset_flags(["chapter1"])
 	is_dialogue_active = false
 	is_inventory_open = false
@@ -665,7 +640,6 @@ func start_chapter1_state() -> void:
 
 func start_chapter2_state() -> void:
 	current_chapter = "chapter2"
-	unlock_chapter(2)
 	_reset_flags(["chapter2"])
 	is_holding_cira = false
 	is_cira_covered = false
@@ -687,7 +661,6 @@ func start_chapter2_state() -> void:
 
 func start_chapter3_state() -> void:
 	current_chapter = "chapter3"
-	unlock_chapter(3)
 	_reset_flags(["chapter3"])
 	is_holding_cira = false
 	is_cira_covered = false

@@ -133,10 +133,6 @@ Ziel: Was Avîn tut und trägt, kommt wieder vor, ohne erklärt zu werden.
   - Sobald Avîn den Hof verlässt, spätestens bei Dapîr Gulê, stürzt hinter ihr ein brennender Balken in die Gasse. Dann ist die Schwelle nicht mehr erreichbar.
   - Logik anpassen in [prologue_controller.gd:364](scripts/prologue/prologue_controller.gd#L364) und [:1065](scripts/prologue/prologue_controller.gd#L1065).
   - Das passt zu „I have seconds … before the alley closes behind us“.
-- [x] **3.7 Kapitelauswahl erst nach Erreichen freischalten.**
-  - *Umgesetzt:* `unlocked_chapter` in settings.cfg, ein vorhandener Spielstand zählt mit. Im Testmodus (`--no-save`) sind alle Kapitel offen.
-  - Hauptmenü ([main_menu.gd](scripts/ui/main_menu.gd)) und der Wert `unlocked_chapter` in `settings.cfg`.
-  - Wer direkt mit Kapitel I startet, bekommt eine feste Prolog-Wahl.
 
 ---
 

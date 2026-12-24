@@ -40,8 +40,9 @@ func _ready() -> void:
 		# than the pixel font and would otherwise make the list jump.
 		btn.custom_minimum_size = Vector2(0, 66)
 		if code == "ckb":
-			# The pixel font has no Arabic glyphs; this entry must render in any language.
-			btn.add_theme_font_override("font", Localization.ARABIC_FONT)
+			# The pixel font has no Arabic glyphs and Noto Sans Arabic lacks ASCII
+			# parentheses, so use the combined fallback font in every language.
+			btn.add_theme_font_override("font", Localization.get_arabic_font())
 			btn.add_theme_font_size_override("font_size", 30)
 		btn.focus_entered.connect(_on_focus.bind(btn, code, true))
 		btn.focus_exited.connect(_on_focus.bind(btn, code, false))

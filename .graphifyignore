@@ -1,0 +1,47 @@
+# Godot engine caches and generated artifacts
+.godot/
+.git/
+export_templates/
+feature_profiles/
+script_templates/
+text_editor_themes/
+build/
+export/
+graphify-out/
+
+# Godot metadata / import sidecars
+*.uid
+*.import
+*.translation
+*.gdignore
+*.gitkeep
+
+# Binary assets (keep shaders separately via build_graph.py)
+assets/audio/
+assets/cursors/
+assets/fonts/
+assets/models/
+assets/textures/
+assets/ui/
+assets/blender/
+screenshots/
+*.glb
+*.blend
+*.blend1
+*.blend2
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.ogg
+*.wav
+*.ttf
+*.otf
+*.svg
+
+# Large translation string tables (English source lives in code & dialogue/)
+localization/
+
+# Python caches
+__pycache__/
+*.pyc

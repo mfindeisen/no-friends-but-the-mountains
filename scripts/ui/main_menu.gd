@@ -15,9 +15,6 @@ const GITHUB_URL: String = "https://github.com/mfindeisen/no-friends-but-the-mou
 @onready var _btn_continue: Button = $LeftMargin/VBox/Buttons/BtnContinue
 @onready var _continue_info: Label = $LeftMargin/VBox/Buttons/ContinueInfo
 @onready var _btn_prologue: Button = $LeftMargin/VBox/Buttons/BtnPrologue
-@onready var _btn_chapter1: Button = $LeftMargin/VBox/Buttons/BtnChapter1
-@onready var _btn_chapter2: Button = $LeftMargin/VBox/Buttons/BtnChapter2
-@onready var _btn_chapter3: Button = $LeftMargin/VBox/Buttons/BtnChapter3
 @onready var _btn_settings: Button = $LeftMargin/VBox/Buttons/BtnSettings
 @onready var _btn_language: Button = $LeftMargin/VBox/Buttons/BtnLanguage
 @onready var _btn_history: Button = $LeftMargin/VBox/Buttons/BtnHistory
@@ -46,9 +43,6 @@ func _ready() -> void:
 
 	_btn_continue.pressed.connect(_on_continue_game)
 	_btn_prologue.pressed.connect(_on_begin_prologue)
-	_btn_chapter1.pressed.connect(_on_begin_chapter1)
-	_btn_chapter2.pressed.connect(_on_begin_chapter2)
-	_btn_chapter3.pressed.connect(_on_begin_chapter3)
 	_btn_settings.pressed.connect(_on_open_settings)
 	_btn_language.pressed.connect(_on_cycle_language)
 	_btn_history.pressed.connect(_on_open_history)
@@ -65,10 +59,6 @@ func _ready() -> void:
 	_on_pixel_style_changed(GameState.pixel_style_mode)
 
 	_refresh_continue_button()
-	# Chapters appear in the menu once the player has reached them.
-	_btn_chapter1.visible = GameState.is_chapter_unlocked(1)
-	_btn_chapter2.visible = GameState.is_chapter_unlocked(2)
-	_btn_chapter3.visible = GameState.is_chapter_unlocked(3)
 	if GameState.is_mobile():
 		_btn_quit.visible = false
 		_apply_safe_area()
@@ -112,7 +102,7 @@ func _on_pixel_style_changed(mode: int) -> void:
 
 
 func _menu_items() -> Array[Button]:
-	return [_btn_continue, _btn_prologue, _btn_chapter1, _btn_chapter2, _btn_chapter3, _btn_settings, _btn_language, _btn_history, _btn_credits, _btn_quit]
+	return [_btn_continue, _btn_prologue, _btn_settings, _btn_language, _btn_history, _btn_credits, _btn_quit]
 
 
 func _setup_menu_items() -> void:
@@ -268,28 +258,6 @@ func _on_begin_prologue() -> void:
 	GameState.reset_prologue()
 	# The historical introduction plays first and then hands over to the prologue.
 	_transition_to("res://scenes/ui/Intro.tscn")
-
-
-## Starting a chapter from the menu without having played what came before (in this
-## session): the doorstep choice falls back to the kelîm.
-func _on_begin_chapter1() -> void:
-	if GameState.prologue_choice == "":
-		GameState.prologue_choice = "kelim"
-	_transition_to("res://scenes/chapter1/Chapter1.tscn")
-
-
-func _on_begin_chapter2() -> void:
-	if GameState.prologue_choice == "":
-		GameState.prologue_choice = "kelim"
-	_transition_to("res://scenes/chapter2/Chapter2.tscn")
-
-
-func _on_begin_chapter3() -> void:
-	if GameState.prologue_choice == "":
-		GameState.prologue_choice = "kelim"
-	if GameState.chapter2_choice == "":
-		GameState.chapter2_choice = "border_pass"
-	_transition_to("res://scenes/chapter3/Chapter3.tscn")
 
 
 func _apply_safe_area() -> void:

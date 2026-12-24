@@ -2,7 +2,7 @@
 	"kelim": {
 		"kind": "keepsake",
 		"name": "Rolled kelîm",
-		"kurdish": "kelîm — woven wool rug",
+		"kurdish": "kelîm — hand-woven wool rug",
 		"model": "res://assets/models/kelim_rolled.glb",
 		"cam_dist": 1.45,
 		"description": "Two winters on Dayê's loom. It still smells of the room it lay in.",
@@ -11,7 +11,7 @@
 	"photograph": {
 		"kind": "keepsake",
 		"name": "Father's photograph",
-		"kurdish": "Wêneyê bavê — a paper photograph",
+		"kurdish": "wêneyê bavê — paper photograph",
 		"model": "res://assets/models/family_photo.glb",
 		"cam_dist": 1.02,
 		"description": "Father by the courtyard wall in 1981, squinting into the sun. One corner is already soft from her thumb.",

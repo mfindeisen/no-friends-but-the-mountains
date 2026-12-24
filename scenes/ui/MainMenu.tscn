@@ -178,36 +178,6 @@ theme_type_variation = &"MenuItem"
 text = "Begin"
 alignment = 0
 
-[node name="ChaptersGap" type="Control" parent="LeftMargin/VBox/Buttons"]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
-
-[node name="ChaptersHeader" type="Label" parent="LeftMargin/VBox/Buttons"]
-layout_mode = 2
-theme_type_variation = &"SectionLabel"
-text = "Chapters"
-
-[node name="BtnChapter1" type="Button" parent="LeftMargin/VBox/Buttons"]
-layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"MenuItemSmall"
-text = "I    The Ridge"
-alignment = 0
-
-[node name="BtnChapter2" type="Button" parent="LeftMargin/VBox/Buttons"]
-layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"MenuItemSmall"
-text = "II   The Trail to the Cave"
-alignment = 0
-
-[node name="BtnChapter3" type="Button" parent="LeftMargin/VBox/Buttons"]
-layout_mode = 2
-size_flags_horizontal = 0
-theme_type_variation = &"MenuItemSmall"
-text = "III  The Derbend Pass"
-alignment = 0
-
 [node name="SettingsGap" type="Control" parent="LeftMargin/VBox/Buttons"]
 custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
@@ -317,11 +287,11 @@ text = "Since 1980 Iraq had been at war with Iran. In the northern mountains, Ku
 
 In 1987 Saddam Hussein's Ba'ath regime gave Ali Hassan al-Majid command over the Kurdish north. He declared thousands of villages \"prohibited areas\" and ordered anyone still found inside them killed.
 
-Between February and September 1988, in eight military offensives called \"al-Anfal\" (\"the spoils\", after a chapter of the Qur'an), the army bombed hundreds of villages, many with poison gas. On 16 March 1988 chemical weapons struck the town of Halabja, murdering around 5,000 people within hours.
+Between February and September 1988, in eight military offensives called \"al-Anfal\" (\"the spoils\", after a chapter of the Qur'an), the army bombed hundreds of villages, many with poison gas. On 16 March 1988 the town of Halabja was struck with chemical weapons, killing around 5,000 people within hours.
 
-Families who could not escape were forced into detention camps. Men and boys were separated, driven south into the desert, shot and buried in mass graves; thousands of women, children and elderly people also died there. Demolition crews dynamited and bulldozed thousands of villages so no one could return.
+Families who could not escape were forced into detention camps. Men and boys were separated from their families, driven south into the desert, shot and buried in mass graves; thousands of women, children and elderly people also died. Demolition crews dynamited and bulldozed thousands of villages so no one could return.
 
-When the war with Iran ended in August 1988, tens of thousands fled on foot across the mountains toward Turkey and Iran. Human Rights Watch estimates 50,000 to 100,000 murdered during Anfal. Kurdish sources put the toll as high as 182,000."
+When the war with Iran ended in August 1988, tens of thousands fled on foot across the mountains towards Turkey and Iran. Human Rights Watch estimates 50,000 to 100,000 murdered during Anfal. Kurdish sources put the toll as high as 182,000."
 autowrap_mode = 3
 
 [node name="BtnCloseHistory" type="Button" parent="HistoryOverlay/Center/Panel/VBox"]

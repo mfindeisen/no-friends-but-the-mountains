@@ -128,7 +128,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "The kindling catches fast out of the draft. Firelight climbs the ceiling, black with the soot of other people's fires."
+        "text": "The kindling catches fast out of the draught. Firelight climbs the ceiling, black with the soot of other people's fires."
       }
     ]
   },
@@ -158,7 +158,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Hold it up to the fire, daughter. Let him see how far you came.",
+        "text": "Hold it up to the fire, daughter. Let him see how far you've come.",
         "if": "has:photograph"
       }
     ]
@@ -189,7 +189,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Hold it up to the fire, daughter. Let him see how far you came.",
+        "text": "Hold it up to the fire, daughter. Let him see how far you've come.",
         "if": "has:photograph"
       }
     ]
@@ -246,7 +246,7 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Your mother's kelîm? I remember the summer she dyed that red. The whole lane smelled of madder root."
+        "text": "Your mother's kelîm? I remember the summer she dyed that red. The whole lane smelt of madder root."
       },
       {
         "speaker": "Hêvî",
@@ -284,7 +284,7 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Everyone from the ridge is under rock now. The rotors have turned back toward the lowlands. For tonight."
+        "text": "Everyone from the ridge is under rock now. The rotors have turned back towards the lowlands. For tonight."
       },
       {
         "speaker": "Dayê",
@@ -305,7 +305,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "That family that slipped past below the bend while you were with your mother, from the valley behind ours. The smoke over their village was white, they said, and smelled of apples. Then they stopped talking."
+        "text": "That family from the valley behind ours, the ones who passed below the bend today. The smoke over their village was white, they said, and smelt of apples. Then they stopped talking."
       },
       {
         "speaker": "Mam Rostem",

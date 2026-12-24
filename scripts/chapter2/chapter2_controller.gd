@@ -515,7 +515,7 @@ func _climb_past_step() -> void:
 	_seal_rock_step_behind()
 	GameState.helped_daye_trail = true
 	GameState.is_transitioning = false
-	GameState.set_objective("Continue uphill toward Mam Rostem and the cave.")
+	GameState.set_objective("Continue uphill towards Mam Rostem and the cave.")
 	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 

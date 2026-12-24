@@ -1,0 +1,7 @@
+.godot/
+.git/
+assets/
+screenshots/
+*.gitkeep
+*.gdignore
+*.import

@@ -24,7 +24,7 @@ const FOOTER_CONTINUE: String = "Click or press any key to continue"
 ## Historical afterword shown after the last chapter's end card (moved out of the intro so the
 ## intro runs straight toward August 1988, and this lands after the player has lost people).
 const AFTERWORD_KICKER: String = "Afterwards"
-const AFTERWORD_BODY: String = "Iraq did not build its poison-gas arsenal alone. Western companies supplied equipment and chemical precursors, many of them from West Germany. German firms helped equip the plants near Samarra that made mustard gas and nerve agents.\n\nIn 1996 a German court gave three businessmen from these firms suspended sentences, for breaking export law. In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom have recognised Anfal as genocide. The Bundestag has not.\n\nMost of the disappeared have never been found."
+const AFTERWORD_BODY: String = "Iraq did not build its poison-gas arsenal alone. Western companies, many of them from West Germany, supplied equipment and chemical precursors. German firms helped equip the plants near Samarra that made mustard gas and nerve agents.\n\nIn 1996 a German court gave three businessmen from these firms suspended sentences for breaking export law. In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom have recognised Anfal as genocide. The Bundestag has not.\n\nMost of the disappeared have never been found."
 
 var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "act1_afterword"
 
@@ -149,11 +149,11 @@ func play_chapter1_ending() -> void:
 	# One image, not a list of what was gathered; it only follows what came up from the doorstep.
 	match GameState.prologue_choice:
 		"kelim":
-			_subtitle.text = "Dayê slept under her own kelîm while the light went. Below, dust rose behind the trucks; at dark they would climb to the shepherds' cave."
+			_subtitle.text = "Dayê slept under her own kelîm while the light went. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave."
 		"photograph":
-			_subtitle.text = "Dayê held Father's photograph to the last of the light. Below, dust rose behind the trucks; at dark they would climb to the shepherds' cave."
+			_subtitle.text = "Dayê held Father's photograph to the last of the light. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave."
 		_:
-			_subtitle.text = "Dayê ate the warm bread slowly, as if there were time. Below, dust rose behind the trucks; at dark they would climb to the shepherds' cave."
+			_subtitle.text = "Dayê ate the warm bread slowly, as if there were time. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave."
 	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
@@ -178,7 +178,7 @@ func play_chapter2_ending(choice: String) -> void:
 	if choice == "wait_neighbors":
 		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. At first light they watched the fog for a red scarf, and for anyone else still on the road."
 	else:
-		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. Before first light they left a cairn with red wool at the cave mouth and a full çaydan on the hearth, and climbed into the cloud toward the Derbend pass."
+		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. Before first light they left a cairn with red wool at the cave mouth and a full çaydan on the hearth, and climbed into the cloud towards the Derbend pass."
 	_footer.text = FOOTER_CONTINUE
 	_footer.visible = true
 
@@ -200,7 +200,7 @@ func play_chapter3_ending(scarf_answer: String) -> void:
 	_kicker.text = "End of Chapter III"
 	_title.text = "The Derbend Pass"
 	if scarf_answer == "hope":
-		_subtitle.text = "Hêvî wore the red scarf around her collar and walked ahead of everyone, down toward the border valley."
+		_subtitle.text = "Hêvî wore the red scarf around her collar and walked ahead of everyone, down towards the border valley."
 	else:
 		_subtitle.text = "Hêvî tied the red wool around Azad's wrist so the wind couldn't take it again. Together they crossed the line of stones and started down the other side."
 	_footer.text = FOOTER_CONTINUE

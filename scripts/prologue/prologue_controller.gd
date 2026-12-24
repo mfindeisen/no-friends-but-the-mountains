@@ -136,7 +136,7 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	else:
 		avin.set_carrying_kelim(false)
 
-	_restore_objective("Flee uphill through the burning village toward the mountain pass.")
+	_restore_objective("Flee uphill through the burning village towards the mountain pass.")
 	if avin.global_position.z < -4.0:
 		_collapse_tower_roof(false)
 	if avin.global_position.z < -10.5:
@@ -1017,7 +1017,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 			GameState.set_objective("Pause at the family doorstep — or flee uphill.")
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"choice_kelim", "choice_photograph", "choice_nothing":
-			GameState.set_objective("Flee uphill through the burning village toward the mountain pass.")
+			GameState.set_objective("Flee uphill through the burning village towards the mountain pass.")
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"mountain_pass":
 			_begin_cinematic_pass_exit()

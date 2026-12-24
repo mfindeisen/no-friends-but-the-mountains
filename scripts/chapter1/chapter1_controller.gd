@@ -680,7 +680,7 @@ func _on_dialogue_finished(node_id: String) -> void:
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"daye_first_kelim", "daye_first_photograph", "daye_first_nothing":
 			if GameState.has_wood:
-				GameState.set_objective("Bring the dry firewood to Xaltîka Şîrîn at the fire ring.")
+				GameState.set_objective("Bring the dry firewood to Xaltîka Şîrîn at the campfire.")
 			else:
 				GameState.set_objective("Speak with Xaltîka Şîrîn beside the campfire and çaydan.")
 		"sirin_need_wood":
