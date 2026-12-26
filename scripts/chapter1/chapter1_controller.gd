@@ -559,9 +559,14 @@ func _ignite_campfire() -> void:
 	AudioManager.set_chapter1_mix(0.85, 0.72)
 
 
+var _dusk_tween: Tween = null
+
+
 func _shift_to_dusk_atmosphere(instant: bool = false, duration: float = 10.5, with_lamps: bool = true) -> void:
 	# The grey day sinks slowly into a cold blue dusk; the campfire and
 	# the two lamps lit for the climb become the only warm light on the ridge.
+	if _dusk_tween != null and _dusk_tween.is_valid():
+		_dusk_tween.kill()
 	if with_lamps:
 		_light_dusk_lamps(instant)
 	if world_env == null or world_env.environment == null:
@@ -589,6 +594,7 @@ func _shift_to_dusk_atmosphere(instant: bool = false, duration: float = 10.5, wi
 			overcast_sun.light_energy = SUN_E
 		return
 	var tw := create_tween().set_parallel(true)
+	_dusk_tween = tw
 	tw.tween_property(env, "ambient_light_color", target_amb, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(env, "ambient_light_energy", AMB_E, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_property(env, "fog_light_color", target_fog, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -622,8 +628,9 @@ func _sit_beside_daye() -> void:
 
 
 ## Quiet interlude after sharing warm bread: Avîn stays seated beside Dayê under the tarp
-## while the grey afternoon gradually sinks into cold blue dusk and the lamps come on.
-## Only after the evening has settled does Mam Rostem call out from the eastern cliff edge.
+## and falls asleep: the grey day starts to go, the screen closes like her eyes, and when
+## it opens it is dusk and the lamps are lit. Dayê has sat there all the while.
+## Only after that does Mam Rostem call out from the eastern cliff edge.
 func _play_sit_into_dusk_sequence() -> void:
 	_sitting_dusk_active = true
 	GameState.is_transitioning = true
@@ -637,13 +644,15 @@ func _play_sit_into_dusk_sequence() -> void:
 	)
 	_shift_to_dusk_atmosphere(false, 11.0, false)
 
-	if not await _wait_sec(3.8):
+	if not await _wait_sec(3.2):
 		return
 	if not _sitting_dusk_active:
 		return
-	_light_dusk_lamps(false, 3.6)
-
-	if not await _wait_sec(4.0):
+	await SceneFader.cover(func() -> void: _shift_to_dusk_atmosphere(true), 1.5, 2.2)
+	if not is_inside_tree() or not _sitting_dusk_active:
+		return
+	hud.show_whisper("Dayê", "#9A4854", "You slept. I let you.", 3.6)
+	if not await _wait_sec(5.0):
 		return
 	if not _sitting_dusk_active:
 		return

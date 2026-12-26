@@ -368,3 +368,62 @@ static func make_cliff_mist(extent_x: float, extent_z: float) -> GPUParticles3D:
 	p.process_material = proc
 	p.draw_pass_1 = soft_puff_mesh(4.6)
 	return p
+
+
+## A ring of hand-sized stones for a small ground fire.
+static func fire_ring(rng: RandomNumberGenerator, radius: float, count: int, stone_color: Color) -> Node3D:
+	var root := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "Mat_StoneFireRing"
+	mat.albedo_color = stone_color
+	mat.roughness = 0.97
+	for i in range(count):
+		var a: float = TAU * float(i) / float(count) + rng.randf_range(-0.14, 0.14)
+		var stone := MeshInstance3D.new()
+		stone.mesh = flagstone_mesh(rng, Vector2(rng.randf_range(0.17, 0.25), rng.randf_range(0.13, 0.19)), rng.randf_range(0.09, 0.14))
+		stone.material_override = mat
+		stone.position = Vector3(cos(a) * radius, 0.045, sin(a) * radius)
+		stone.rotation = Vector3(rng.randf_range(-0.12, 0.12), -a, rng.randf_range(-0.12, 0.12))
+		root.add_child(stone)
+	return root
+
+
+## A fire someone left before light: the ring, grey ash with a black heart, burnt ends of oak.
+static func cold_fire_pit(pit_seed: int) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = pit_seed
+	var root: Node3D = fire_ring(rng, 0.36, 7, Color("#7A7064"))
+	root.name = "ColdFirePit"
+	for layer: Array in [[0.33, 0.030, Color("#8C8780")], [0.17, 0.042, Color("#2E2B29")]]:
+		var ash := MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = float(layer[0]) * 0.86
+		disc.bottom_radius = layer[0]
+		disc.height = layer[1]
+		disc.radial_segments = 9
+		disc.rings = 1
+		ash.mesh = disc
+		var ash_mat := StandardMaterial3D.new()
+		ash_mat.resource_name = "Mat_AshCold"
+		ash_mat.albedo_color = layer[2]
+		ash_mat.roughness = 1.0
+		ash.material_override = ash_mat
+		ash.position.y = float(layer[1]) * 0.5
+		root.add_child(ash)
+	var char_mat := StandardMaterial3D.new()
+	char_mat.resource_name = "Mat_WoodCharred"
+	char_mat.albedo_color = Color("#1E1B19")
+	char_mat.roughness = 0.98
+	for i in range(3):
+		var stick := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.018
+		cyl.bottom_radius = 0.028
+		cyl.height = rng.randf_range(0.24, 0.38)
+		cyl.radial_segments = 5
+		stick.mesh = cyl
+		stick.material_override = char_mat
+		stick.position = Vector3(rng.randf_range(-0.12, 0.12), 0.065, rng.randf_range(-0.12, 0.12))
+		stick.rotation = Vector3(PI * 0.5 + rng.randf_range(-0.12, 0.12), rng.randf_range(0.0, TAU), 0.0)
+		root.add_child(stick)
+	return root

@@ -5,6 +5,8 @@ uniform vec4 water_color : source_color = vec4(0.30, 0.35, 0.40, 0.76);
 uniform vec4 rim_color : source_color = vec4(0.22, 0.23, 0.24, 0.58);
 uniform vec3 ripple_color : source_color = vec3(0.74, 0.80, 0.86);
 uniform float seed_offset = 0.0;
+// 1 while it rains; 0 leaves still water that only holds the sky.
+uniform float rain = 1.0;
 
 float ripple_ring(vec2 uv, vec2 center, float t_offset) {
 	float cycle = fract(TIME * 0.65 + t_offset);
@@ -31,7 +33,7 @@ void fragment() {
 	rip += ripple_ring(UV, vec2(0.38, 0.44), seed_offset * 0.31);
 	rip += ripple_ring(UV, vec2(0.64, 0.56), seed_offset * 0.31 + 0.37);
 	rip += ripple_ring(UV, vec2(0.48, 0.62), seed_offset * 0.31 + 0.71);
-	rip = clamp(rip, 0.0, 1.0) * water_mask;
+	rip = clamp(rip, 0.0, 1.0) * water_mask * rain;
 
 	vec3 base_col = mix(rim_color.rgb, water_color.rgb, water_mask);
 	ALBEDO = mix(base_col, ripple_color, rip * 0.42);

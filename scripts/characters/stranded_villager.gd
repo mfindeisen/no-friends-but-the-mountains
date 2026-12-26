@@ -19,6 +19,7 @@ enum Pose {
 	LIE_FRONT,   ## Face down, one arm reaching ahead along the ground.
 	LIE_BACK,    ## On the back, one knee raised, a hand on the chest.
 	SIT_CROSS,   ## Sitting cross-legged by a fire, upright, hands on the knees.
+	SIT_PRAY,    ## Sitting back on the heels in prayer, upright, hands on the thighs, eyes lowered.
 }
 
 ## Pivot rotations per pose (radians, Godot's YXZ Euler order), for an adult rig.
@@ -65,6 +66,13 @@ const POSES: Dictionary = {
 		"sh_l": Vector3(0.42, 0.0, -0.2), "fa_l": 0.85, "sh_r": Vector3(0.42, 0.0, 0.2), "fa_r": 0.85,
 		"skirt_f": Vector3(1.45, 0.0, 0.0), "skirt_b": Vector3(-0.25, 0.0, 0.0), "skirt_f_len": 0.6, "skirt_b_len": 0.3,
 		"feq": -1.1,
+	},
+	Pose.SIT_PRAY: {
+		"pelvis_y": 0.26, "hip_l": Vector3(1.45, 0.0, -0.05), "hip_r": Vector3(1.45, 0.0, 0.05),
+		"knee_l": -2.75, "knee_r": -2.75, "torso": Vector3(-0.10, 0.0, 0.0), "head": Vector3(-0.34, 0.0, 0.0),
+		"sh_l": Vector3(0.34, 0.0, -0.06), "fa_l": 0.86, "sh_r": Vector3(0.34, 0.0, 0.06), "fa_r": 0.86,
+		"skirt_f": Vector3(1.4, 0.0, 0.0), "skirt_b": Vector3(-0.35, 0.0, 0.0), "skirt_f_len": 0.5, "skirt_b_len": 0.4,
+		"feq": -1.0,
 	},
 	Pose.LIE_BACK: {
 		"root": Vector3(PI * 0.5, 0.0, 0.0), "hip_l": Vector3(0.95, 0.0, -0.08), "hip_r": Vector3(0.05, 0.0, 0.06),
@@ -119,6 +127,9 @@ func _ready() -> void:
 	if fixed_scene != null:
 		_model = fixed_scene.instantiate() as Node3D
 		_model.scale = Vector3.ONE * fixed_scale
+		# The palette rigs get the atlas shader when they are recoloured; a character's own
+		# model has to be given it here, or it shows up as bare white cloth.
+		WorldStyle.stylize_character(_model)
 	elif fixed_colors.is_empty():
 		_model = VillagerLook.build(kind, rng)
 	else:
@@ -269,7 +280,7 @@ func _snap_to_ground() -> void:
 		if pose in [Pose.LIE_SIDE, Pose.LIE_FRONT, Pose.LIE_BACK]:
 			_model.position.y = 0.14 * s
 			bounds = AABB(Vector3(-0.35 * s, 0.0, -0.82 * s), Vector3(0.70 * s, 0.36 * s, 1.64 * s))
-		elif pose in [Pose.SIT_WALL, Pose.SIT_CROSS, Pose.SIT_HEELS]:
+		elif pose in [Pose.SIT_WALL, Pose.SIT_CROSS, Pose.SIT_HEELS, Pose.SIT_PRAY]:
 			_model.position.y = -0.04 * s
 		elif pose == Pose.KNEEL_TEND:
 			_model.position.y = -0.02 * s
@@ -307,6 +318,16 @@ func _add_blocker(bounds: AABB) -> void:
 	cs.position.y = box.size.y * 0.5
 	sb.add_child(cs)
 	add_child(sb)
+
+
+## Lifts a bowed head for `hold` seconds, as when everyone hears the same sound, and lets
+## it sink again.
+func raise_head(hold: float) -> void:
+	var rest_x: float = _head_rest.x
+	var tw := create_tween()
+	tw.tween_property(self, "_head_rest:x", 0.16, 0.7).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(hold)
+	tw.tween_property(self, "_head_rest:x", rest_x, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _process(delta: float) -> void:

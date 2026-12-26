@@ -48,6 +48,14 @@ func setup(kind: VillagerLook.Kind, colors: Dictionary, body_scale: float, stoop
 	_setup_with_model(VillagerLook.build_fixed(kind, colors, body_scale), stoop_deg, leaning)
 
 
+## Builds the rig as one particular villager: the same look the given seed has everywhere
+## else in the game (Dapîr Gulê, Hêvî and Azad, see GuleFamily).
+func setup_seeded(kind: VillagerLook.Kind, look_seed: int, stoop_deg: float, leaning: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = look_seed
+	_setup_with_model(VillagerLook.build(kind, rng), stoop_deg, leaning)
+
+
 ## Builds the rig using a character's own skinned GLB (daye.glb, mam_rostem.glb, ...).
 func setup_scene(packed: PackedScene, body_scale: float, stoop_deg: float, leaning: bool) -> void:
 	var model := packed.instantiate() as Node3D

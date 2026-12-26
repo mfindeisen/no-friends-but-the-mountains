@@ -49,7 +49,16 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "My lungs burn in this rain, Avîn. Give me two breaths against the rock."
+        "text": "My lungs burn in this rain, Avîn. Give me two breaths against the rock.",
+        "if": "chapter2_choice!=wait_neighbors",
+        "cue": "breath"
+      },
+      {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "My lungs burn up here, Avîn. Give me two breaths against the rock.",
+        "if": "chapter2_choice=wait_neighbors",
+        "cue": "breath"
       },
       {
         "speaker": "Xaltîka Şîrîn",
@@ -63,6 +72,12 @@
         "if": "gave_tizbi"
       },
       {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "They were at the cave mouth an hour after us. I saw them from the bend. They'd come for the light on the trail.",
+        "if": "chapter2_choice=wait_neighbors & trail_spotted"
+      },
+      {
         "speaker": "Bapîr Hesen",
         "accent": "#B34B4E",
         "text": "The shepherd's boy said the orchards by the river went silent overnight. Not fire. Something sweet that pooled in the hollows. Even the birds didn't rise.",
@@ -71,7 +86,14 @@
       {
         "speaker": "Mam Rostem",
         "accent": "#8E9683",
-        "text": "Enough, Hesen. Save your breath for the climb. Avîn, the next stretch is bare stone. Go up and wave us over."
+        "text": "Enough, Hesen. Save your breath for the climb. Avîn, the next stretch is bare stone. Go up and wave us over.",
+        "if": "chapter2_choice=wait_neighbors"
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Save your breath for the climb. Avîn, the next stretch is bare stone. Go up and wave us over.",
+        "if": "chapter2_choice!=wait_neighbors"
       }
     ]
   },
@@ -111,7 +133,7 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "A dark red wool scarf, caught on the thorns at the edge of the pass. Torn along the hem, soaked with rain."
+        "text": "A dark red wool scarf, caught on the thorns at the edge of the pass. Torn along the hem, soaked through."
       },
       {
         "speaker": "Avîn",
@@ -131,6 +153,12 @@
         "speaker": "Hêvî",
         "accent": "#C0566A",
         "text": "You found it! Is Mama just over the rise? Did she wait for us?"
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "Give me the end of it. This has been wet longer than one night.",
+        "if": "chapter2_choice=wait_neighbors"
       },
       {
         "speaker": "Dapîr Gulê",

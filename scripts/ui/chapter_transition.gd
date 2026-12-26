@@ -24,7 +24,9 @@ const FOOTER_CONTINUE: String = "Click or press any key to continue"
 ## Historical afterword shown after the last chapter's end card (moved out of the intro so the
 ## intro runs straight toward August 1988, and this lands after the player has lost people).
 const AFTERWORD_KICKER: String = "Afterwards"
-const AFTERWORD_BODY: String = "Iraq did not build its poison-gas arsenal alone. Western companies, many of them from West Germany, supplied equipment and chemical precursors. German firms helped equip the plants near Samarra that made mustard gas and nerve agents.\n\nIn 1996 a German court gave three businessmen from these firms suspended sentences for breaking export law. In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom have recognised Anfal as genocide. The Bundestag has not.\n\nMost of the disappeared have never been found."
+## The first paragraph follows from the choice in the border yard. Source: Human Rights Watch,
+## "Genocide in Iraq: The Anfal Campaign Against the Kurds" (1993), chapters 11 and 12.
+const AFTERWORD_BODY: String = "Many who had fled came back under the amnesty of 6 September 1988. According to Human Rights Watch, they were assigned to settlements and had to sign that they would face the death penalty if they moved away without permission. Some who gave themselves up under the amnesty were killed all the same.\n\nIraq did not build its poison-gas arsenal alone. Western companies, many of them from West Germany, supplied equipment and chemical precursors. German firms helped equip the plants near Samarra that made mustard gas and nerve agents.\n\nIn 1996 a German court gave three businessmen from these firms suspended sentences for breaking export law. In 2007 an Iraqi court convicted Ali Hassan al-Majid of genocide. The parliaments of Sweden, Norway and the United Kingdom have recognised Anfal as genocide. The Bundestag has not.\n\nMost of the disappeared have never been found."
 
 var _end_mode: String = "" # "", "prologue_end", "chapter1_end", "chapter2_end", "chapter3_end", "chapter4_end", "act1_afterword"
 
@@ -155,7 +157,7 @@ func play_chapter1_ending() -> void:
 	# One image, not a list of what was gathered; it only follows what came up from the doorstep.
 	match GameState.prologue_choice:
 		"kelim":
-			_subtitle.text = "Dayê slept under her own kelîm while the light went. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave."
+			_subtitle.text = "Dayê folded her kelîm small and tied it up for the climb. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave."
 		"photograph":
 			_subtitle.text = "Dayê held Father's photograph to the last of the light. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave."
 		_:
@@ -182,7 +184,7 @@ func play_chapter2_ending(choice: String) -> void:
 	_kicker.text = "End of Chapter II"
 	_title.text = "The Trail to the Cave"
 	if choice == "wait_neighbors":
-		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. At first light they watched the fog for a red scarf, and for anyone else still on the road."
+		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. Nobody came up out of the fog but a shepherd's boy. When the cloud lifted they covered the embers and set out for the pass, under an open sky."
 	else:
 		_subtitle.text = "Behind the bend in the rock, the small fire held through the night. Before first light they left a cairn with red wool at the cave mouth and a full çaydan on the hearth, and climbed into the cloud towards the Derbend pass."
 	_footer.text = FOOTER_CONTINUE
@@ -231,7 +233,7 @@ func play_chapter4_ending(choice: String) -> void:
 	_kicker.text = "End of Chapter IV"
 	_title.text = "The Border Valley"
 	if choice == "cross_back":
-		_subtitle.text = "Before dawn some families folded their cloth bundles and walked back towards the stones. Dayê stood at the wire and watched the dust rise on the southern road."
+		_subtitle.text = "Before dawn they folded their bundles and joined the families on the road. At the first bend Dayê turned round once. Nobody at the wire wrote down how many went."
 	else:
 		_subtitle.text = "They stayed behind the wire, counted each morning as guests. At dusk the trucks drove past the gate and nobody wrote down the missing names."
 	_footer.text = FOOTER_CONTINUE
@@ -257,11 +259,32 @@ func _show_act1_afterword() -> void:
 	_kicker.text = AFTERWORD_KICKER
 	_title.visible = false
 	_subtitle.text = AFTERWORD_BODY
+	await _fit_card()
 	tw = create_tween()
 	tw.tween_interval(0.5)
 	tw.tween_property(_center, "modulate:a", 1.0, 1.4)
 	await tw.finished
 	_end_mode = "act1_afterword"
+
+
+## The afterword is the longest card, and in Soranî every line of it stands taller: it would
+## run off the top and bottom of the screen. Until it fits, widens the column, then closes
+## up the lines, then takes a smaller letter. Called while the card is faded out.
+func _fit_card() -> void:
+	var column := _subtitle.get_parent() as VBoxContainer
+	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var width: float = column.custom_minimum_size.x
+	var wide: float = maxf(width, minf(1080.0, screen.x - 80.0))
+	var spacing: int = _subtitle.get_theme_constant("line_spacing")
+	var letter: int = _subtitle.get_theme_font_size("font_size")
+	for step: Array in [[width, 0, 0], [wide, 0, 0], [wide, 6, 0], [wide, 10, 2], [wide, 12, 4]]:
+		column.custom_minimum_size.x = float(step[0])
+		_subtitle.add_theme_constant_override("line_spacing", spacing - int(step[1]))
+		_subtitle.add_theme_font_size_override("font_size", letter - int(step[2]))
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if column.get_combined_minimum_size().y <= screen.y - 64.0:
+			return
 
 
 func fade_out_overlay() -> void:

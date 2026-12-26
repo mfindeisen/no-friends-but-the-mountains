@@ -15,7 +15,8 @@ Atmosphere and human storytelling take precedence over complex mechanics. The ga
 - **Prologue — The Village (1988):** A short escape uphill through a burning mountain village. Choose what to carry from the family doorstep and help Dapîr Gulê and her grandchildren out of the alley.
 - **Chapter I — The Ridge:** Cold overcast morning on a mountain ledge. Gather dry oak firewood for Xaltîka Şîrîn's dying fire, listen to neighbors, and speak with Dayê about those who did not return from the valley road.
 - **Chapter II — The Trail to the Cave:** A dusk climb up a goat trail with Dayê on Avîn's arm and a brass oil lamp (`çira`) in the other hand, hiding from a sweeping searchlight on the way to a limestone cave, where the neighbors argue over whether to wait for those still on the road.
-- **Chapter III — The Derbend Pass:** A rain-swept, crouched crossing over the exposed Derbend saddle, shaped by the council decision made in the cave.
+- **Chapter III — The Derbend Pass:** A crouched crossing over the exposed Derbend saddle, inside a rain cloud or under an open sky, depending on the council decision made in the cave.
+- **Chapter IV — The Border Valley:** A barrier, a count, and a yard of tents behind wire. Name lists with nobody's name on them, bread under the fence, and news of an amnesty on a battery radio.
 
 ## Languages
 
@@ -101,7 +102,7 @@ python3 tools/extract_strings.py
 ├── assets/          # 3D models (.glb), shaders, textures, audio, pixel UI
 ├── dialogue/        # Data-driven chapter dialogue JSON files
 ├── localization/    # Translations (de, ku, ckb)
-├── scenes/          # Prologue, Chapter I-III, characters, UI scenes
+├── scenes/          # Prologue, Chapter I-IV, characters, UI scenes
 ├── scripts/         # Autoloads, chapter controllers, set builders, animators
 └── tools/           # Headless test suite, string extractor, asset generators
 ```

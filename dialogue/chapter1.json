@@ -85,7 +85,7 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "The feeling's coming back into my fingers. Rostem hasn't left that edge all morning. Go and stand with him a while."
+        "text": "The feeling's coming back into my fingers. Rostem hasn't left that edge all day. Go and stand with him a while."
       }
     ]
   },
@@ -94,7 +94,7 @@
       {
         "speaker": "Xaltîka Şîrîn",
         "accent": "#C98D32",
-        "text": "Avîn. Come here, let me look at you. Good. Half the village climbed this slope in the dark, and I can't stop counting faces."
+        "text": "Avîn. Come here, let me look at you. Good. Half the village climbed this slope in the dark, and I keep counting. The ones with strong legs left before light."
       },
       {
         "speaker": "Xaltîka Şîrîn",
@@ -178,7 +178,20 @@
       {
         "speaker": "Dapîr Gulê",
         "accent": "#9C6B7E",
-        "text": "Keça min! Come here, let me look at you. Azad, this is the girl who walked me up out of the fire."
+        "text": "Keça min! Come here, let me look at you. Azad, this is the girl who walked me up out of the fire.",
+        "if": "prologue_waited_for_dapir_gule"
+      },
+      {
+        "speaker": "Dapîr Gulê",
+        "accent": "#9C6B7E",
+        "text": "You got us on our feet, and then you were round the bend. Azad listened for your steps.",
+        "if": "!prologue_waited_for_dapir_gule"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Azad looks at my feet, not at my face.",
+        "if": "!prologue_waited_for_dapir_gule"
       },
       {
         "speaker": "Hêvî",
@@ -433,19 +446,19 @@
         "text": "Your father always tore the first piece for you. Even when you were grown and told him to stop."
       },
       {
+        "speaker": "Dayê",
+        "accent": "#9A4854",
+        "text": "He said two days. It's three."
+      },
+      {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Dayê, where is he? Mam Rostem has been watching the road all morning, as if he's waiting for someone."
+        "text": "I haven't asked. She tears the bread smaller and smaller and doesn't eat any of it."
       },
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Three days ago he went down to the valley road with the men from the lower houses, to see which way the trucks were coming. None of them came back."
-      },
-      {
-        "speaker": "Dayê",
-        "accent": "#9A4854",
-        "text": "Berzan went with them. Şîrîn's boy. Don't ask her about it, Avîn. Let her keep her hands busy."
+        "text": "None of the men who went down to look at the road have come back up it. Berzan was with them. Şîrîn's boy. Don't ask her about it, Avîn. Let her keep her hands busy."
       }
     ],
     "choices": [

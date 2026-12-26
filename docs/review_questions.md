@@ -93,3 +93,98 @@ Diese Zeilen wurden neu ins Kurmancî und Soranî übersetzt (nicht von Muttersp
 ## Nachtrag 2026-12-23 (`v0.7.0`)
 
 Im Zuge der Stimmungs-Überarbeitung wurden weitere englische Zeilen angepasst oder neu hinzugefügt (u. a. gekürztes Intro, optionale `History`-Seite im Hauptmenü, `Muted Pixel (360p)`, `Kept`, Kupferkrug-Hinweis, Familie-am-Biegungs-Brücke in Kap. I/II, `azad_carried`, `grandmother_plea`, `cart_bottleneck`, Kapitel-I-Hinweis). Die neuen Kurmancî- und Soranî-Einträge in `localization/{ku,ckb}/strings.json` sollten zusammen mit den 72 Zeilen oben von Muttersprachlern gegengelesen werden.
+
+## Nachtrag 2026-12-24 (`v0.7.2`)
+
+Drei neue inhaltliche Fragen:
+
+1. **Der junge Soldat** am Grenzposten übersetzt die Brocken seines Vorgesetzten leise ins Kurdische. Dafür haben wir keine Quelle. Ist das für die türkische Seite der Grenze im September 1988 glaubhaft, und ist es zu freundlich?
+2. **Hesens Gebet** auf dem Pass: Er breitet auf dem nassen Stein seinen Mantel aus und kniet, die anderen warten. Stimmen Haltung und Situation (Reisegebet, Regen, Gefahr)?
+3. **Der weinende Säugling** im Lager und Dayês Atem am Hang sind synthetisch erzeugt. Wirken sie angemessen?
+
+Neu übersetzte Zeilen (nicht von Muttersprachlern; Nr. 79 ist nur der neue erste Absatz des Nachworts):
+
+| # | English | Kurmancî | Soranî |
+| --- | --- | --- | --- |
+| 1 | The feeling's coming back into my fingers. Rostem hasn't left that edge all day. Go and stand with him a while. | Hest vedigere tiliyên min. Rostem tevahiya rojê ji wî qeraxî neqetiyaye. Here û demekê li cem wî raweste. | هەست دەگەڕێتەوە بۆ پەنجەکانم. ڕۆستەم هەموو ڕۆژەکە لەو لێوارە جیانەبووەتەوە. بڕۆ ماوەیەک لەلای ڕاوەستە. |
+| 2 | Avîn. Come here, let me look at you. Good. Half the village climbed this slope in the dark, and I keep counting. The ones with strong legs left before light. | Avîn. Were vir, bihêle ez te bibînim. Baş e. Nîvê gund di tariyê de ev qûntar hilkişiya, û ez hê jî dijmêrim. Yên ku lingên wan xurt in, berî ronahiyê çûn. | ئاڤین. وەرە ئێرە، با بتبینم. باشە. نیوەی گوندەکە لە تاریکیدا بەم لێژاییەدا سەرکەوتن، و من هێشتا دەژمێرم. ئەوانەی قاچیان بەهێزە، پێش ڕووناکی ڕۆیشتن. |
+| 3 | You got us on our feet, and then you were round the bend. Azad listened for your steps. | Te em rakirin ser piyan, û paşê tu li pişt zivirokê winda bûyî. Azad guhdariya gavên te dikir. | ئێمەت هەڵساندە سەر پێ، پاشان لە پشت پێچەکەوە ون بوویت. ئازاد گوێی لە هەنگاوەکانت گرتبوو. |
+| 4 | Azad looks at my feet, not at my face. | Azad li lingên min dinêre, ne li rûyê min. | ئازاد سەیری پێیەکانم دەکات، نەک ڕووم. |
+| 5 | He said two days. It's three. | Wî got du roj. Bûn sê. | گوتی دوو ڕۆژ. بووە سێ. |
+| 6 | I haven't asked. She tears the bread smaller and smaller and doesn't eat any of it. | Min nepirsî. Ew nan her ku diçe hûrtir dike û jê naxwe. | نەمپرسیوە. نانەکە وردتر و وردتر دەکات و هیچی لێ ناخوات. |
+| 7 | None of the men who went down to look at the road have come back up it. Berzan was with them. Şîrîn's boy. Don't ask her about it, Avîn. Let her keep her hands busy. | Ji mêrên ku daketin li rê binêrin, yek jî venegeriya jor. Berzan bi wan re bû. Kurê Şîrînê. Jê nepirse, Avîn. Bihêle destên wê mijûl bin. | لەو پیاوانەی دابەزین بۆ ئەوەی سەیری ڕێگاکە بکەن، هیچیان نەگەڕانەوە سەرەوە. بەرزان لەگەڵیان بوو. کوڕەکەی شیرین. پرسیاری لێ مەکە، ئاڤین. با دەستەکانی سەرقاڵ بن. |
+| 8 | Nobody was left behind on the trail last night. One morning. We keep the embers low and watch for a red scarf. | Duh şev li ser rê kes li pey nema. Sibehekê. Em agir biçûk dihêlin û li laçikeke sor dinêrin. | دوێنێ شەو لەسەر ڕێگاکە کەس بەجێ نەما. بەیانییەک. ئاگرەکە بچووک دەهێڵینەوە و بە دوای لەچکێکی سووردا دەگەڕێین. |
+| 9 | Ash over the red ones. Not too much, or we'll need a flame to wake them. | Xwelî li ser yên sor. Ne zêde, an na ji bo şiyarkirina wan dê pêt lazim be. | خۆڵەمێش بکە سەر سوورەکان. زۆر نا، دەنا بۆ گەشکردنەوەیان بڵێسەمان پێویست دەبێت. |
+| 10 | Nobody slept. I counted. | Kes neraza. Min jimart. | کەس نەخەوت. ژماردم. |
+| 11 | If I look at one place long enough, something moves. | Heke ez demeke dirêj li cihekî binêrim, tiştek dilive. | ئەگەر ماوەیەکی زۆر سەیری یەک شوێن بکەم، شتێک دەجووڵێت. |
+| 12 | What is it? | Çi ye? | چییە؟ |
+| 13 | The bush. It's always the bush. | Devî ye. Her tim devî ye. | دەوەنەکە. هەمیشە دەوەنەکەیە. |
+| 14 | I sit down beside her, where the draught comes in. She makes room without taking her eyes off the path. | Ez li kêleka wê rûdinim, li cihê ku ba lê dide. Ew cih dide min, bêyî ku çavên xwe ji rê biqetîne. | لە تەنیشتی دادەنیشم، لەو شوێنەی با لێی دەدات. شوێنم بۆ دەکاتەوە، بێ ئەوەی چاو لە ڕێگاکە هەڵبگرێت. |
+| 15 | It isn't her. | Ew ne ew e. | ئەو نییە. |
+| 16 | Shepherd's Boy | Kurê şivan | کوڕە شوانەکە |
+| 17 | Is there water? I came round by the goat side. Not along the river. | Av heye? Ez ji aliyê bizinan ve hatim. Ne li ber çem. | ئاو هەیە؟ بە لای ڕێگای بزنەکاندا هاتم. نەک بە لای ڕووبارەکەدا. |
+| 18 | Who's behind you? | Kî li pey te ye? | کێ لە دواتەوەیە؟ |
+| 19 | Nobody's behind me. | Kes li pey min tune ye. | کەس لە دوامەوە نییە. |
+| 20 | Did you see a red scarf? A woman with a baby? | Te laçikeke sor dît? Jinek bi pitikekê re? | لەچکێکی سوورت بینی؟ ژنێک لەگەڵ کۆرپەیەکدا؟ |
+| 21 | I didn't see anybody walking. | Min kesek nedît ku bimeşe. | کەسم نەبینی بە ڕێدا بڕوات. |
+| 22 | Come in to the back, boy. Tell it to me there. | Were hundir, kurê min. Li wir ji min re bibêje. | وەرە دواوە، کوڕم. لەوێ بۆم بگێڕەوە. |
+| 23 | He talks with his face to the rock. I hear the word orchards. Then Dayê puts her hands over Hêvî's ears and looks at me until I look away. | Ew rûyê xwe dide zinar û diaxive. Ez peyva baxçeyan dibihîzim. Paşê Dayê destên xwe datîne ser guhên Hêviyê û li min dinêre, heta ku ez li aliyekî din dinêrim. | ڕووی لە بەردەکەیە و قسە دەکات. وشەی باخەکان دەبیستم. پاشان دایە دەستەکانی دەخاتە سەر گوێیەکانی هێڤی و سەیرم دەکات، تا چاوم لادەدەم. |
+| 24 | You come with us, over the pass. | Tu bi me re tê, di derbendê re. | لەگەڵ ئێمە دێیت، بەسەر دەربەندەکەدا. |
+| 25 | I've got the goats. | Bizinên min hene. | بزنەکانم هەن. |
+| 26 | The cloud's lifting. Take what you can carry, all of you. | Ewr radibe. Çi hûn dikarin hilgirin, bigirin, hûn hemû. | هەورەکە هەڵدەستێت. هەرچی دەتوانن هەڵیبگرن، هەمووتان. |
+| 27 | My lungs burn up here, Avîn. Give me two breaths against the rock. | Pişikên min li vir jor dişewitin, Avîn. Li ber kevirî du bêhnan bide min. | سییەکانم لێرە سەرەوە دەسووتێن، ئاڤین. دوو هەناسەم بدەرێ لە پاڵ ئەم بەردەدا. |
+| 28 | They were at the cave mouth an hour after us. I saw them from the bend. They'd come for the light on the trail. | Saetekê piştî me ew li devê şikeftê bûn. Min ew ji zivirokê dîtin. Ji ber ronahiya li ser rê hatibûn. | کاتژمێرێک دوای ئێمە لە دەمی ئەشکەوتەکە بوون. لە پێچەکەوە بینیمن. بۆ ڕووناکییەکەی سەر ڕێگاکە هاتبوون. |
+| 29 | Save your breath for the climb. Avîn, the next stretch is bare stone. Go up and wave us over. | Bêhna xwe ji bo hilkişînê bihêle. Avîn, beşa pêşiya me kevirê tazî ye. Here jor û destê xwe ji me re bihejîne. | هەناسەت بۆ سەرکەوتنەکە هەڵبگرە. ئاڤین، بەشی داهاتوو بەردی ڕووتە. بڕۆ سەرەوە و دەستمان بۆ ڕاوەشێنە. |
+| 30 | A dark red wool scarf, caught on the thorns at the edge of the pass. Torn along the hem, soaked through. | Şalekî hirî yê sorê tarî, di striyê li qeraxê derbendê de asê maye. Ji qeraxê qetiyaye, bi tevahî şil bûye. | شاڵێکی خوری سووری تۆخ، لە دەوەنە دڕکاوییەکەی قەراغ گەرووەکەدا گیراوە. لە قەراغەوە دڕاوە و بە تەواوی تەڕ بووە. |
+| 31 | Give me the end of it. This has been wet longer than one night. | Serekî wî bide min. Ev ji şevekê dirêjtir şil maye. | سەرێکیم بدەرێ. ئەمە لە شەوێک زیاتر تەڕ ماوەتەوە. |
+| 32 | Rope. Bundles. One. | Ben. Bûxçe. Yek. | گوریس. بوخچە. یەک. |
+| 33 | The young one beside him says it again under his breath, in our language. He looks at the rope while he says it. | Yê ciwan li kêleka wî bi dengekî nizm dîsa dibêje, bi zimanê me. Dema dibêje li ben dinêre. | گەنجەکەی تەنیشتی بە دەنگێکی نزم دووبارەی دەکاتەوە، بە زمانی خۆمان. کاتێک دەیڵێت سەیری گوریسەکە دەکات. |
+| 34 | Stop at the rope. Put your bundles down. One of you speaks for the others. | Li ber ben rawestin. Bûxçeyên xwe deynin erdê. Yek ji we li ser navê yên din biaxive. | لە لای گوریسەکە بوەستن. بوخچەکانتان دابنێن. یەکێکتان لە جیاتی ئەوانی تر قسە بکات. |
+| 35 | No names. Here. Only here. | Nav tune. Li vir. Tenê li vir. | ناو نا. ئێرە. تەنها ئێرە. |
+| 36 | He won't write down anyone who's missing. Only who is standing here. | Yên winda nanivîse. Tenê yên ku li vir in. | ئەوانەی دیار نین نایاننووسێت. تەنها ئەوانەی لێرە وەستاون. |
+| 37 | Eight. | Heşt. | هەشت. |
+| 38 | I hadn't counted myself. | Min xwe nejimartibû. | خۆمم نەژماردبوو. |
+| 39 | Guests. No papers. Inside. | Mêvan. Kaxez tune. Hundir. | میوان. کاغەز نییە. ژوورەوە. |
+| 40 | You're guests now. That means no papers, and not past the outer fence. The clerks come with lists. I don't know when. | Hûn êdî mêvan in. Ango kaxez tune ne, û ji têla derve derbas nabin. Karmend bi lîsteyan tên. Ez nizanim kengî. | ئێستا ئێوە میوانن. واتە کاغەز نییە، و لە پەرژینە دەرەکییەکە تێناپەڕن. فەرمانبەران بە لیستەوە دێن. نازانم کەی. |
+| 41 | Inside. | Hundir. | ژوورەوە. |
+| 42 | The clerks come when they come. Don't stand too long at the wire. | Dema karmend werin, dê werin. Zêde li ber têlê nesekine. | فەرمانبەران کاتێک بێن، دێن. زۆر لە لای تێلەکە مەوەستە. |
+| 43 | Our words again, hardly louder than the wind. Then he looks over at the shed, to see who heard. | Dîsa peyvên me, bi zorê ji bayê bilindtir. Paşê li kulîbê dinêre, ka kê bihîst. | دیسان وشەکانی خۆمان، بە زەحمەت لە باکە بەرزتر. پاشان سەیری ژوورەکە دەکات، بزانێت کێ بیستی. |
+| 44 | You read it twice. Is she on it? | Te du caran xwend. Ew li ser e? | دوو جار خوێندتەوە. ئەوی تێدایە؟ |
+| 45 | No. None of ours are. | Na. Yek ji yên me ne li ser e. | نا. هیچ کام لە هی ئێمەی تێدا نییە. |
+| 46 | There's room at the bottom. Write her there. | Li jêr cih heye. Wê li wir binivîse. | لە خوارەوە شوێن هەیە. لەوێ بینووسە. |
+| 47 | A string is nailed to the board where the pencil was. I show her the end of it. | Li cihê ku qelem lê bû, tenê benikek bi texteyê ve bizmarkirî ye. Ez serê wî nîşanî wê didim. | لەو شوێنەی قەڵەمەکەی لێ بوو، تەنها پەتێک بە تەختەکەوە بزمار کراوە. سەرەکەی نیشان دەدەم. |
+| 48 | Not on these sheets. | Ne li ser van pelan. | لەسەر ئەم پەڕانە نا. |
+| 49 | You said she went on ahead. This is ahead. | Te got ew li pêşiya me ye. Ev der pêş e. | گوتت لە پێشمانەوەیە. ئێرە پێشەوەیە. |
+| 50 | She waits for the rest of it, with the red wool pulled up over her chin. I don't have the rest. | Ew li benda dawiya gotina min e, hiriya sor heta ser çenga xwe kişandiye. Dawî li ba min tune ye. | چاوەڕێی پاشماوەی قسەکەمە، خورییە سوورەکەی تا سەر چەناگەی هەڵکێشاوە. پاشماوەکەم لا نییە. |
+| 51 | They tell us not to speak our language at the wire. They've told that boy too. Go back to your mother, keça min. | Ji me re dibêjin li ber têlê bi zimanê xwe neaxivin. Ji wî xortî re jî gotine. Vegere cem diya xwe, keça min. | پێمان دەڵێن لە لای تێلەکە بە زمانی خۆمان قسە نەکەین. بەو کوڕەشیان گوتووە. بگەڕێوە لای دایکت، کچەکەم. |
+| 52 | Seven bowls. No, eight, with you. Wait. I left the çaydan in the cave, and I still keep reaching for the lid. | Heft tas. Na, heşt, bi te re. Bisekine. Min çaydan di şikeftê de hişt, lê destê min hê jî li qapaxê digere. | حەوت قاپ. نا، هەشت، لەگەڵ تۆ. بوەستە. چایدانەکەم لە ئەشکەوتەکە بەجێهێشت، هێشتاش دەستم بۆ سەرقاپەکەی دەبەم. |
+| 53 | Warm bread from across the wire? Give it here. I'll tear it into eight pieces, small ones, so everyone tastes salt today. | Nanê germ ji aliyê din ê têlê? Bide min. Ez ê wî bikim heşt perçeyên biçûk, da ku îro her kes tama xwê bibîne. | نانی گەرم لە پشت تێلەکەوە؟ بیهێنە. دەیکەم بە هەشت پارچەی بچووک، تا ئەمڕۆ هەموو کەس تامی خوێ بکات. |
+| 54 | I asked at every tent for a woman with a baby. They say there are lots of women with babies. | Min li ber her çadirê li jineke bi pitik pirsî. Dibêjin gelek jinên bi pitik hene. | لە هەموو چادرێک هەواڵی ژنێکم پرسی لەگەڵ کۆرپەیەکدا. دەڵێن ژنی کۆرپەدار زۆرن. |
+| 55 | Sit down now, Hêvî. Let people eat. | Êdî rûne, Hêvî. Bila xelk nan bixwe. | ئێستا دانیشە، هێڤی. با خەڵک نان بخۆن. |
+| 56 | My cousin took their rifle in the spring, so they'd leave his village standing. It isn't standing. | Pismamê min di biharê de tifinga wan girt, da ku gundê wî li ser piyan bihêlin. Ne li ser piyan e. | ئامۆزاکەم لە بەهاردا تفەنگی ئەوانی هەڵگرت، تا گوندەکەی بە پێوە بهێڵن. بە پێوە نییە. |
+| 57 | You slept. I let you. | Tu raza bûyî. Min tu şiyar nekirî. | خەوتبوویت. هەڵمنەستاندیت. |
+| 58 | Cover the embers with ash | Kozikan bi xweliyê binixumîne | پشکۆکان بە خۆڵەمێش داپۆشە |
+| 59 | Sit with Hêvî at the cave mouth | Li cem Hêviyê li devê şikeftê rûne | لە لای هێڤی لە دەمی ئەشکەوتەکە دانیشە |
+| 60 | Rotors! Cover the flame, Avîn! | Helîkopter! Pêtê binixumîne, Avîn! | هەلیکۆپتەر! بڵێسەکە داپۆشە، ئاڤین! |
+| 61 | Cover your lamp (F) and keep to the rock until the beam has passed. | Çiraya xwe binixumîne (F) û li ber zinar bimîne heta ku tîrêj derbas bibe. | چراکەت داپۆشە (F) و لە پاڵ بەردەکە بمێنەرەوە تا تیشکەکە تێدەپەڕێت. |
+| 62 | Shield the flame! Keep to the cliff shadow! | Pêtê biparêze! Di siya zinar de bimîne! | بڵێسەکە بپارێزە! لە سێبەری هەڵدێرەکەدا بمێنەرەوە! |
+| 63 | The rotors are fading south. The cave is just ahead. | Dengê pervanan ber bi başûr ve kêm dibe. Şikeft hema li pêş e. | دەنگی هەلیکۆپتەرەکان بەرەو باشوور کز دەبێت. ئەشکەوتەکە ڕاست لە پێشەوەیە. |
+| 64 | Uncover your lamp (F) and climb on to the cave. | Çiraya xwe veke (F) û ber bi şikeftê ve hilkişe. | چراکەت بکەرەوە (F) و بەرەو ئەشکەوتەکە سەربکەوە. |
+| 65 | Keep the embers low, and watch the path with Hêvî. | Agir biçûk bihêle û bi Hêviyê re li rê binêre. | ئاگرەکە بچووک بهێڵەوە و لەگەڵ هێڤی چاوت لە ڕێگاکە بێت. |
+| 66 | Watch the path with Hêvî at the cave mouth. | Li devê şikeftê bi Hêviyê re li rê binêre. | لە دەمی ئەشکەوتەکە لەگەڵ هێڤی چاوت لە ڕێگاکە بێت. |
+| 67 | Cover the embers before they flare up. | Berî ku pêt rabe, kozikan binixumîne. | پێش ئەوەی پشکۆکان گڕ بگرن دایانپۆشە. |
+| 68 | There! On the path! | Li wir! Li ser rê! | لەوێ! لەسەر ڕێگاکە! |
+| 69 | Keep watch until everyone is behind the stones. | Nobetê bigire heta ku her kes li pişt keviran be. | پاسەوانی بکە تا هەموو کەس لە پشت بەردەکان بێت. |
+| 70 | Rotors above the cloud. They can't see us in this grey. | Helîkopter li ser ewr e. Di vê gewriyê de me nabînin. | هەلیکۆپتەر لەسەر هەورەکەیە. لەم تەمەدا نامانبینن. |
+| 71 | He's turned round. The same line again, lower. That's for the light they saw. | Ew zivirî. Heman rê dîsa, nizmtir. Ji ber ronahiya ku dîtine. | گەڕایەوە. هەمان هێڵ دیسان، نزمتر. لەبەر ئەو ڕووناکییەی بینیویانە. |
+| 72 | Get down behind the nearest stones. | Xwe li pişt kevirên herî nêzîk veşêre. | لە پشت نزیکترین بەردەکان خۆت بشارەوە. |
+| 73 | Rotors on the ridge! Down behind the stones, Avîn! | Helîkopter li ser girê ye! Here pişt keviran, Avîn! | هەلیکۆپتەر لەسەر گردەکەیە! بڕۆ پشت بەردەکان، ئاڤین! |
+| 74 | You stood there looking up at it. Never look up. Go on, to the upper rocks. | Tu li wir sekinî û te li jor nêrî. Qet li jor nenêre. De here, ber kevirên jorîn. | لەوێ وەستایت و سەیری سەرەوەت کرد. هەرگیز سەیری سەرەوە مەکە. بڕۆ، بۆ لای بەردەکانی سەرەوە. |
+| 75 | Down! Get down! | Dakeve erdê! Dakeve! | خۆت بدە بە زەویدا! خۆت نزم بکەرەوە! |
+| 76 | Bapîr Hesen has spread his coat on the wet stone. Mam Rostem watches the sky until he is done. | Bapîr Hesen sakoyê xwe li ser kevirê şil raxistiye. Mam Rostem li ezman dinêre heta ku ew biqedîne. | باپیرە حەسەن پاڵتۆکەی لەسەر بەردە تەڕەکە ڕاخستووە. مام ڕۆستەم چاوی لە ئاسمانە تا ئەو تەواو دەبێت. |
+| 77 | It's getting dark. Sit with the others in the yard. | Tarî dibe. Li hewşê li cem yên din rûne. | تاریک دادێت. لە حەوشەکە لە لای ئەوانی تر دانیشە. |
+| 78 | Speak with the young sentry | Bi leşkerê ciwan re biaxive | لەگەڵ سەربازە گەنجەکە قسە بکە |
+| 79 | Many who had fled came back under the amnesty of 6 September 1988. According to Human Rights Watch, they were assigned to settlements and had to sign that they would face the death penalty if they moved away without permission. Some who gave themselves up under the amnesty were killed all the same. | Gelek ji yên reviyayî bi efûya 6ê Îlona 1988an vegeriyan. Li gorî Human Rights Watch, ew li nîştecihên diyarkirî hatin bicihkirin û neçar man îmze bikin ku heke bêyî destûr ji wir derkevin, dê cezayê mirinê li wan bê birîn. Hin kesên ku di dema efûyê de xwe radest kiribûn, dîsa jî hatin kuştin. | زۆرێک لەوانەی هەڵهاتبوون بە لێبوردنەکەی ٦ی ئەیلوولی ١٩٨٨ گەڕانەوە. بەپێی هیومان ڕایتس وۆچ، لە ئۆردوگای دیاریکراودا نیشتەجێ کران و ناچار کران واژۆ بکەن کە ئەگەر بەبێ مۆڵەت لێی دەربچن، سزای مردنیان بەسەردا دەسەپێت. هەندێک لەوانەی لە ماوەی لێبوردنەکەدا خۆیان ڕادەست کردبوو، هەر کوژران. |
+| 80 | Dayê folded her kelîm small and tied it up for the climb. Below, dust rose behind the trucks; after dark they would climb to the shepherds' cave. | Dayê kelîma xwe biçûk pêça û ji bo hilkişînê girêda. Li jêr, li pey kamyonan toz radibû; bi tariyê re ew ê ber bi şikefta şivanan ve hilkişiyana. | دایە بەڕەکەی بچووک پێچایەوە و بۆ سەرکەوتنەکە بەستی. لە خوارەوە، تۆز لە دوای بارهەڵگرەکانەوە هەڵدەستا؛ لەگەڵ تاریکیدا بەرەو ئەشکەوتی شوانەکان سەردەکەوتن. |
+| 81 | Behind the bend in the rock, the small fire held through the night. Nobody came up out of the fog but a shepherd's boy. When the cloud lifted they covered the embers and set out for the pass, under an open sky. | Li pişt ziviroka zinar, agirê biçûk hemû şevê ma. Ji nav mijê kes derneket, ji bilî kurekî şivan. Gava ewr rabû, wan kozik nixumandin û di bin ezmanê vekirî de ber bi derbendê ve çûn. | لە پشت پێچی بەردەکەوە، ئاگرە بچووکەکە هەموو شەو مایەوە. لە ناو تەمەکەوە کەس سەرنەکەوت، جگە لە کوڕە شوانێک. کاتێک هەورەکە هەڵستا، پشکۆکانیان داپۆشی و لە ژێر ئاسمانی کراوەدا بەرەو دەربەندەکە ڕۆیشتن. |
+| 82 | Before dawn they folded their bundles and joined the families on the road. At the first bend Dayê turned round once. Nobody at the wire wrote down how many went. | Berî berbangê wan bûxçeyên xwe girêdan û li ser rê tev li malbatan bûn. Li zivirîna pêşîn Dayê carekê li paş xwe zivirî. Li ber têlê kesî nenivîsî çend kes çûn. | پێش بەرەبەیان بوخچەکانیان پێچایەوە و لەسەر ڕێگاکە تێکەڵ بە خێزانەکان بوون. لە یەکەم پێچدا دایە جارێک ئاوڕی دایەوە. لە لای تێلەکە کەس نەینووسی چەند کەس ڕۆیشتن. |

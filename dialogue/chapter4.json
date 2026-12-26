@@ -31,7 +31,17 @@
 			{
 				"speaker": "Border Guard",
 				"accent": "#6E7668",
-				"text": "Stop at the rope. Bundles on the ground. One person speaks."
+				"text": "Rope. Bundles. One."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "The young one beside him says it again under his breath, in our language. He looks at the rope while he says it."
+			},
+			{
+				"speaker": "Young Sentry",
+				"accent": "#7A8174",
+				"text": "Stop at the rope. Put your bundles down. One of you speaks for the others."
 			},
 			{
 				"speaker": "Avîn",
@@ -41,17 +51,32 @@
 			{
 				"speaker": "Border Guard",
 				"accent": "#6E7668",
-				"text": "No names of missing people. Speak slowly, and keep your voices down. Only who stands here."
+				"text": "No names. Here. Only here."
 			},
 			{
 				"speaker": "Young Sentry",
 				"accent": "#7A8174",
-				"text": "Two women, two elders, one older man, two children. Seven."
+				"text": "He won't write down anyone who's missing. Only who is standing here."
 			},
 			{
 				"speaker": "Border Guard",
 				"accent": "#6E7668",
-				"text": "Seven. You stay behind the wire as guests. No papers, no going past the outer fence. Wait for the lists when the clerks come."
+				"text": "Eight."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "I hadn't counted myself."
+			},
+			{
+				"speaker": "Border Guard",
+				"accent": "#6E7668",
+				"text": "Guests. No papers. Inside."
+			},
+			{
+				"speaker": "Young Sentry",
+				"accent": "#7A8174",
+				"text": "You're guests now. That means no papers, and not past the outer fence. The clerks come with lists. I don't know when."
 			},
 			{
 				"speaker": "Mam Rostem",
@@ -61,7 +86,7 @@
 			{
 				"speaker": "Border Guard",
 				"accent": "#6E7668",
-				"text": "Inside. Move."
+				"text": "Inside."
 			}
 		]
 	},
@@ -70,7 +95,12 @@
 			{
 				"speaker": "Young Sentry",
 				"accent": "#7A8174",
-				"text": "Stay behind the rope. The clerks come when they come."
+				"text": "The clerks come when they come. Don't stand too long at the wire."
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Our words again, hardly louder than the wind. Then he looks over at the shed, to see who heard."
 			}
 		]
 	},
@@ -111,6 +141,51 @@
 			}
 		]
 	},
+	"hevi_at_list": {
+		"lines": [
+			{
+				"speaker": "Hêvî",
+				"accent": "#C0566A",
+				"text": "You read it twice. Is she on it?"
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "No. None of ours are.",
+				"if": "hevi_scarf_answer!=hope"
+			},
+			{
+				"speaker": "Hêvî",
+				"accent": "#C0566A",
+				"text": "There's room at the bottom. Write her there.",
+				"if": "hevi_scarf_answer!=hope"
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "A string is nailed to the board where the pencil was. I show her the end of it.",
+				"if": "hevi_scarf_answer!=hope"
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "Not on these sheets.",
+				"if": "hevi_scarf_answer=hope"
+			},
+			{
+				"speaker": "Hêvî",
+				"accent": "#C0566A",
+				"text": "You said she went on ahead. This is ahead.",
+				"if": "hevi_scarf_answer=hope"
+			},
+			{
+				"speaker": "Avîn",
+				"accent": "#2E7485",
+				"text": "She waits for the rest of it, with the red wool pulled up over her chin. I don't have the rest.",
+				"if": "hevi_scarf_answer=hope"
+			}
+		]
+	},
 	"name_list_after": {
 		"lines": [
 			{
@@ -140,7 +215,7 @@
 			{
 				"speaker": "Nazdar",
 				"accent": "#8F5A62",
-				"text": "They tell us not to speak our language at the wire. Go back to your mother, keça min."
+				"text": "They tell us not to speak our language at the wire. They've told that boy too. Go back to your mother, keça min."
 			}
 		]
 	},
@@ -158,7 +233,7 @@
 			{
 				"speaker": "Xaltîka Şîrîn",
 				"accent": "#C98D32",
-				"text": "Seven bowls if you count the children as one each. No, eight. Wait. I left the çaydan in the cave, and I still keep reaching for the lid."
+				"text": "Seven bowls. No, eight, with you. Wait. I left the çaydan in the cave, and I still keep reaching for the lid."
 			},
 			{
 				"speaker": "Xaltîka Şîrîn",
@@ -169,7 +244,7 @@
 			{
 				"speaker": "Xaltîka Şîrîn",
 				"accent": "#C98D32",
-				"text": "Warm bread from across the wire? Give it here. I'll tear it into seven pieces, small ones, so everyone tastes salt today.",
+				"text": "Warm bread from across the wire? Give it here. I'll tear it into eight pieces, small ones, so everyone tastes salt today.",
 				"if": "has:border_bread"
 			},
 			{
@@ -211,7 +286,7 @@
 			{
 				"speaker": "Hêvî",
 				"accent": "#C0566A",
-				"text": "Every time someone lifts the gate bar, I look for Mama's coat. She's behind us, isn't she?",
+				"text": "I asked at every tent for a woman with a baby. They say there are lots of women with babies.",
 				"if": "hevi_scarf_answer=hope"
 			},
 			{
@@ -223,7 +298,7 @@
 			{
 				"speaker": "Dapîr Gulê",
 				"accent": "#9C6B7E",
-				"text": "Sit down when the wind drops, Hêvî. Let the gate be.",
+				"text": "Sit down now, Hêvî. Let people eat.",
 				"if": "hevi_scarf_answer=hope"
 			}
 		]
@@ -264,6 +339,11 @@
 				"speaker": "Dayê",
 				"accent": "#9A4854",
 				"text": "Left alone. Like the men who went down to the road three days before the fire?"
+			},
+			{
+				"speaker": "Mam Rostem",
+				"accent": "#8E9683",
+				"text": "My cousin took their rifle in the spring, so they'd leave his village standing. It isn't standing."
 			},
 			{
 				"speaker": "Mam Rostem",

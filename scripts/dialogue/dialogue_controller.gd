@@ -5,8 +5,8 @@ class_name DialogueController
 ## configurable typewriter reveal speed, and 1-3 narrative choices.
 ##
 ## A line or a choice may carry a condition, "if": "flag", "!flag", "flag=value",
-## "flag!=value" or "has:item_id" (checked against GameState when the node starts), so
-## one node can hold the echoes of earlier choices.
+## "flag!=value" or "has:item_id", several of them joined with " & " (checked against
+## GameState when the node starts), so one node can hold the echoes of earlier choices.
 
 signal node_started(node_id: String)
 signal dialogue_finished(node_id: String)
@@ -173,6 +173,11 @@ func _applies(entry: Variant) -> bool:
 func condition_holds(cond: String) -> bool:
 	cond = cond.strip_edges()
 	if cond == "":
+		return true
+	if cond.contains(" & "):
+		for part in cond.split(" & "):
+			if not condition_holds(part):
+				return false
 		return true
 	if cond.begins_with("has:"):
 		return GameState.has_item(cond.substr(4))

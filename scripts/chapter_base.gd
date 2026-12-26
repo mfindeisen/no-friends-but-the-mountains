@@ -367,6 +367,8 @@ func _on_dialogue_line_cue(cue: String) -> void:
 			AudioManager.play_hum(_speaker_node("Bapîr Hesen"))
 		"hum_short":
 			AudioManager.play_hum(_speaker_node("Bapîr Hesen"), 6.5)
+		"breath":
+			AudioManager.play_voice("breath", _speaker_node("Dayê"), Vector3(0.0, 1.3, 0.0))
 
 
 ## The character model of a speaker in this scene (by node name, see CameraRig).

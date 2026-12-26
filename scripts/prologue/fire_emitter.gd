@@ -71,6 +71,14 @@ func trigger_collapse_flare(boost: float = 1.75) -> void:
 		ParticleTwins.restart(_burst)
 
 
+## Burned down: no more flames, only the glowing bed, a few sparks and a low, steady light.
+func sink_to_embers(energy: float) -> void:
+	base_energy = energy
+	_burst_timer = INF
+	_flame_particles.emitting = false
+	_smoke_particles.amount_ratio = 0.35
+
+
 ## Pulsing fire-lit interior pane tucked inside a recessed window opening.
 func _build_window_glow() -> void:
 	if _window_noise_tex == null:

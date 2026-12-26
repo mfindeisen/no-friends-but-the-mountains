@@ -63,6 +63,7 @@ const STORY_FLAGS: Dictionary = {
 	"gave_kelim": [false, "chapter2"],
 	"carried_azad": [false, "chapter2"],
 	"trail_spotted": [false, "chapter2"],
+	"cave_morning": [false, "chapter2"],
 	"pass_stage": [0, "chapter3"],
 	"found_red_scarf": [false, "chapter3"],
 	"hevi_scarf_answer": ["", "chapter3"],
@@ -128,6 +129,7 @@ var trail_spotted: bool = false # the searchlight held on Avîn's open flame on 
 var daye_in_cave: bool = false # Dayê has let go of Avîn's arm and sits on her bedding in the şikeft
 var gave_kelim: bool = false # Dayê's kelîm went over the sleeping Azad
 var carried_azad: bool = false # empty-handed, Avîn carried Azad to the warm stones
+var cave_morning: bool = false # they stayed: the morning of waiting in the şikeft has begun
 var pass_stage: int = 0 # 0 = start, 1 = shelter 1, 2 = shelter 2, 3 = crest
 var found_red_scarf: bool = false
 var hevi_scarf_answer: String = "" # "hope" or "truth"

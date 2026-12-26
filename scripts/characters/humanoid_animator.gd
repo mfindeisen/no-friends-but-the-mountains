@@ -278,6 +278,9 @@ func play_action(action_name: String, hold_peak: bool = false) -> void:
 		"greet_talk":
 			_action_duration = 0.85
 			_action_midpoint_t = 0.42
+		"wave_over":
+			_action_duration = 1.9
+			_action_midpoint_t = 0.45
 		"help_up":
 			_action_duration = 1.9
 			_action_midpoint_t = 0.45

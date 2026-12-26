@@ -5,7 +5,9 @@ class_name Chapter4Controller
 ## Below the Derbend pass, the family arrives at a barbed-wire border checkpoint and
 ## temporary tent yard. There are no caricatured villains here — only clipped procedure,
 ## the word "guests", lists without the missing names, quiet solidarity across the wire,
-## and word of the September "general amnesty".
+## and word of the September "general amnesty". They arrive by day; once Avîn has read the
+## lists, evening falls over the yard, and the news from the radio waits until she has
+## sat with two of her own people.
 
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
@@ -23,6 +25,14 @@ const GULE_CAMP_POS := Vector3(-5.7, 0.0, -24.4)
 const HEVI_CAMP_POS := Vector3(-4.8, 0.0, -24.0)
 const AZAD_CAMP_POS := Vector3(-5.1, 0.0, -24.9)
 const HESEN_CAMP_POS := Vector3(5.8, 0.0, -27.2)
+## The young sentry's post once the yard is open: inside the eastern wire, near the gap
+## where the bread comes through.
+const SENTRY_WIRE_POS := Vector3(14.2, 0.0, -13.6)
+## Somewhere behind the western tents, out of sight.
+const INFANT_POS := Vector3(-13.6, 0.8, -29.0)
+## How many of her own people Avîn sits with before the news from the radio reaches her.
+const CAMP_TALKS_NEEDED: int = 2
+const EVENING_SECONDS: float = 26.0
 
 @onready var npcs_root: Node3D = $NPCsRoot
 @onready var interactables_root: Node3D = $InteractablesRoot
@@ -31,6 +41,7 @@ var _barrier_hinge: Node3D = null
 var _queue_rope: Node3D = null
 var _gate_blocker: StaticBody3D = null
 var _bread_bundle_node: Node3D = null
+var _evening_fire: FireEmitter = null
 
 var _checkpoint_zone: InteractableZone = null
 var _list_zone: InteractableZone = null
@@ -51,6 +62,11 @@ var _azad: TrailCompanion = null
 var _guard: TrailCompanion = null
 var _sentry: TrailCompanion = null
 var _nazdar: TrailCompanion = null
+## The other families in the yard who sit, kneel or lean against a tent.
+var _camp_people: Array[StrandedVillager] = []
+var _infant_heard: bool = false
+
+@onready var valley_sun: DirectionalLight3D = $ValleySun
 
 
 func _ready() -> void:
@@ -113,10 +129,15 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	if GameState.border_cleared:
 		_set_gate_open(true, true)
 		_place_group_in_camp()
+		_sentry_to_the_wire(true)
 	else:
 		_place_group_at_gate()
 	if GameState.got_border_bread and _bread_bundle_node != null:
 		_bread_bundle_node.visible = false
+	if GameState.checked_name_list:
+		_shift_to_evening(true)
+		# The crying was heard before this save; it does not start again.
+		_infant_heard = _amnesty_news_ready()
 	_refresh_zone_availability()
 	_restore_objective(_next_objective())
 
@@ -126,7 +147,24 @@ func _next_objective() -> String:
 		return "Step up to the border barrier and wait to be counted."
 	if not GameState.checked_name_list:
 		return "Read the pinned sheets on the board near the checkpoint, or speak with the family inside the yard."
+	if not _amnesty_news_ready():
+		return "It's getting dark. Sit with the others in the yard."
 	return "Speak with Mam Rostem and Dayê by the far fence."
+
+
+## Whom Avîn has sat with in the yard so far (Nazdar at the wire counts too).
+func _camp_talks() -> int:
+	var n: int = 0
+	for talked: bool in [GameState.talked_sirin_camp, GameState.talked_gule_camp, GameState.talked_hesen_camp, GameState.met_nazdar]:
+		if talked:
+			n += 1
+	return n
+
+
+## The news from the radio reaches the family in the evening: after the lists, and once
+## Avîn has spent some time with her own people.
+func _amnesty_news_ready() -> bool:
+	return GameState.border_cleared and GameState.checked_name_list and _camp_talks() >= CAMP_TALKS_NEEDED
 
 
 func _spawn_member_scene(
@@ -163,6 +201,19 @@ func _spawn_member(
 	c.set_crouched(false, true)
 	if in_group:
 		_group.append(c)
+	return c
+
+
+## Dapîr Gulê or one of her grandchildren, looking as they have since the Prologue.
+func _spawn_family_member(mname: String, stoop_deg: float) -> TrailCompanion:
+	var c := TrailCompanion.new()
+	c.name = mname
+	c.avin = avin
+	c.ground_at = _valley_point
+	npcs_root.add_child(c)
+	GuleFamily.setup_walker(c, mname.to_lower(), stoop_deg)
+	c.set_crouched(false, true)
+	_group.append(c)
 	return c
 
 
@@ -220,37 +271,20 @@ func _attach_soldier_gear(soldier: TrailCompanion, is_officer: bool) -> void:
 		strap_att.add_child(strap)
 
 
-func _attach_azad_wrist_wool(azad: TrailCompanion) -> void:
-	var skel: Skeleton3D = VillagerLook.find_skeleton(azad)
-	if skel == null or skel.find_bone("HandL") < 0:
-		return
-	var att := BoneAttachment3D.new()
-	att.bone_name = "HandL"
-	skel.add_child(att)
-	var band := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.022
-	tm.outer_radius = 0.040
-	band.mesh = tm
-	var mat := StandardMaterial3D.new()
-	mat.resource_name = "Mat_WoolScarfBand"
-	mat.albedo_color = Color("#8D282C")
-	mat.roughness = 0.94
-	band.material_override = mat
-	band.position = Vector3(0.0, 0.03, 0.0)
-	att.add_child(band)
-
-
 func _build_cast_and_interactables() -> void:
-	_daye = _spawn_member_scene("Daye", DAYE_SCENE, 1.0, 5.0)
-	_sirin = _spawn_member_scene("Sirin", SIRIN_SCENE, 1.0, 2.0)
-	_rostem = _spawn_member_scene("Rostem", ROSTEM_SCENE, 1.0, 4.0)
-	_hesen = _spawn_member_scene("Hesen", HESEN_SCENE, 1.0, 7.0)
-	_gule = _spawn_member("Gule", VillagerLook.Kind.OLD_WOMAN, {}, 0.92, 11.0)
-	_hevi = _spawn_member("Hevi", VillagerLook.Kind.GIRL, {}, 0.72, 0.0)
-	_azad = _spawn_member("Azad", VillagerLook.Kind.BOY, {}, 0.66, 0.0)
-	if GameState.hevi_scarf_answer == "truth":
-		_attach_azad_wrist_wool(_azad)
+	# Stoop: negative leans forward (the models face -Z).
+	_daye = _spawn_member_scene("Daye", DAYE_SCENE, 1.0, -4.0)
+	_sirin = _spawn_member_scene("Sirin", SIRIN_SCENE, 1.0, -2.0)
+	_rostem = _spawn_member_scene("Rostem", ROSTEM_SCENE, 1.0, -3.0)
+	_hesen = _spawn_member_scene("Hesen", HESEN_SCENE, 1.0, -6.0)
+	_gule = _spawn_family_member("Gule", -9.0)
+	_hevi = _spawn_family_member("Hevi", 0.0)
+	_azad = _spawn_family_member("Azad", 0.0)
+	# Nesrîn's scarf went where Avîn's answer on the pass sent it.
+	if GameState.hevi_scarf_answer == "hope":
+		GuleFamily.wear_scarf(_hevi)
+	elif GameState.hevi_scarf_answer == "truth":
+		GuleFamily.tie_wrist_wool(_azad)
 
 	# Border personnel in muted olive-drab uniform (no Kurdish checkered cemedanî)
 	var guard_colors: Dictionary = {
@@ -268,7 +302,7 @@ func _build_cast_and_interactables() -> void:
 
 	var sentry_colors: Dictionary = guard_colors.duplicate()
 	sentry_colors["Mat_OliveSapik"] = Color("#59614F")
-	_sentry = _spawn_member("Sentry", VillagerLook.Kind.MAN, sentry_colors, 0.97, 2.0, false)
+	_sentry = _spawn_member("Sentry", VillagerLook.Kind.MAN, sentry_colors, 0.97, -3.0, false)
 	_sentry.stand_at(_valley_point(SENTRY_POS.x, SENTRY_POS.z), PI)
 	_sentry.face_toward(Vector3(0.0, 0.0, 4.0))
 	_attach_soldier_gear(_sentry, false)
@@ -281,7 +315,7 @@ func _build_cast_and_interactables() -> void:
 		"Mat_CreamSerpos": Color("#E6DEC9"),
 		"Mat_CreamShade": Color("#CFC7B2"),
 	}
-	_nazdar = _spawn_member("Nazdar", VillagerLook.Kind.WOMAN, nazdar_colors, 0.98, 1.5, false)
+	_nazdar = _spawn_member("Nazdar", VillagerLook.Kind.WOMAN, nazdar_colors, 0.98, -2.0, false)
 	_nazdar.stand_at(_valley_point(NAZDAR_POS.x, NAZDAR_POS.z), PI * 0.5)
 	_nazdar.face_toward(Vector3(13.5, 0.0, -17.5))
 
@@ -305,6 +339,7 @@ func _build_cast_and_interactables() -> void:
 		npcs_root.add_child(model)
 		_attach_npc_animator(model, "stand_still", false)
 
+	_build_seated_families()
 	_place_group_at_gate()
 
 	_checkpoint_zone = _add_interact_zone("CheckpointZone", Vector3(0.0, 0.85, 2.05), 1.2, "Wait at the border rope to be counted", false, _on_talk_checkpoint, interactables_root)
@@ -316,6 +351,38 @@ func _build_cast_and_interactables() -> void:
 	_amnesty_zone = _add_interact_zone("AmnestyZone", Vector3(0.0, 0.85, -34.2), 1.25, "Speak with Mam Rostem and Dayê", false, _on_talk_amnesty, interactables_root)
 
 	_refresh_zone_availability()
+
+
+## People who have been here longer: around a small fire, against the tents, and by the far
+## fence a family already kneeling over its bundles (Mam Rostem points them out).
+func _build_seated_families() -> void:
+	const P := StrandedVillager.Pose
+	const K := VillagerLook.Kind
+	var specs: Array[Dictionary] = [
+		# Around the second fire, on the east side
+		{"kind": K.OLD_MAN, "pose": P.SIT_CROSS, "at": Vector3(7.3, 0.0, -20.9), "look": Vector3(7.0, 0.0, -19.6), "seed": 7411, "stick": true},
+		{"kind": K.WOMAN, "pose": P.SIT_CROSS, "at": Vector3(5.7, 0.0, -19.4), "look": Vector3(7.0, 0.0, -19.6), "seed": 7424},
+		# Backs to the canvas
+		{"kind": K.OLD_WOMAN, "pose": P.SIT_WALL, "at": Vector3(-8.95, 0.0, -12.5), "look": Vector3(0.0, 0.0, -12.0), "seed": 7437},
+		{"kind": K.WOMAN, "pose": P.SIT_WALL, "at": Vector3(8.95, 0.0, -25.3), "look": Vector3(0.0, 0.0, -24.6), "seed": 7450},
+		{"kind": K.GIRL, "pose": P.SIT_WALL, "at": Vector3(8.95, 0.0, -24.75), "look": Vector3(0.0, 0.0, -24.6), "seed": 7463, "lean": -0.32},
+		# By the far fence, tying their bundles
+		{"kind": K.MAN, "pose": P.KNEEL_TEND, "at": Vector3(3.2, 0.0, -37.7), "look": Vector3(4.2, 0.0, -38.1), "seed": 7476},
+		{"kind": K.WOMAN, "pose": P.KNEEL_TEND, "at": Vector3(5.2, 0.0, -37.7), "look": Vector3(4.2, 0.0, -38.1), "seed": 7489},
+	]
+	for sp in specs:
+		var at: Vector3 = sp["at"]
+		var look: Vector3 = sp["look"]
+		var sv := StrandedVillager.new()
+		sv.kind = sp["kind"]
+		sv.pose = sp["pose"]
+		sv.look_seed = sp["seed"]
+		sv.with_stick = bool(sp.get("stick", false))
+		sv.head_lean = float(sp.get("lean", 0.0))
+		sv.facing_deg = rad_to_deg(atan2(-(look.x - at.x), -(look.z - at.z)))
+		sv.position = _valley_point(at.x, at.z)
+		npcs_root.add_child(sv)
+		_camp_people.append(sv)
 
 
 func _place_group_at_gate() -> void:
@@ -332,26 +399,10 @@ func _place_group_at_gate() -> void:
 		_group[i].stand_at(slots[i], 0.0)
 
 
-func _place_group_in_camp() -> void:
-	var placements: Array[Array] = [
-		[_daye,   DAYE_CAMP_POS,   Vector3(0.0, 0.0, -30.0)],
-		[_sirin,  SIRIN_CAMP_POS,  Vector3(-2.8, 0.0, -19.5)],
-		[_rostem, ROSTEM_CAMP_POS, Vector3(0.0, 0.0, -30.0)],
-		[_hesen,  HESEN_CAMP_POS,  Vector3(2.0, 0.0, 50.0)],
-		[_gule,   GULE_CAMP_POS,   Vector3(-5.0, 0.0, -24.0)],
-		[_hevi,   HEVI_CAMP_POS,   Vector3(0.0, 0.0, -2.0)],
-		[_azad,   AZAD_CAMP_POS,   Vector3(-6.6, 0.0, -24.6)],
-	]
-	for p in placements:
-		var m: TrailCompanion = p[0]
-		var pos: Vector3 = p[1]
-		var look: Vector3 = p[2]
-		m.stand_at(_valley_point(pos.x, pos.z), atan2(-(look.x - pos.x), -(look.z - pos.z)))
-		m.face_toward(look)
-
-
-func _march_group_into_camp() -> void:
-	var targets: Array[Array] = [
+## Where each of Avîn's people settles in the yard, what they look at, and how fast
+## they walk there.
+func _camp_layout() -> Array[Array]:
+	return [
 		[_daye,   DAYE_CAMP_POS,   Vector3(0.0, 0.0, -30.0), 1.45],
 		[_sirin,  SIRIN_CAMP_POS,  Vector3(-2.8, 0.0, -19.5), 1.55],
 		[_rostem, ROSTEM_CAMP_POS, Vector3(0.0, 0.0, -30.0), 1.65],
@@ -360,8 +411,21 @@ func _march_group_into_camp() -> void:
 		[_hevi,   HEVI_CAMP_POS,   Vector3(0.0, 0.0, -2.0), 1.58],
 		[_azad,   AZAD_CAMP_POS,   Vector3(-6.6, 0.0, -24.6), 1.50],
 	]
-	for i in range(targets.size()):
-		var t: Array = targets[i]
+
+
+func _place_group_in_camp() -> void:
+	for p in _camp_layout():
+		var m: TrailCompanion = p[0]
+		var pos: Vector3 = p[1]
+		var look: Vector3 = p[2]
+		m.stand_at(_valley_point(pos.x, pos.z), atan2(-(look.x - pos.x), -(look.z - pos.z)))
+		m.face_toward(look)
+
+
+func _march_group_into_camp() -> void:
+	var layout: Array[Array] = _camp_layout()
+	for i in range(layout.size()):
+		var t: Array = layout[i]
 		var member: TrailCompanion = t[0]
 		var dest: Vector3 = t[1]
 		var look: Vector3 = t[2]
@@ -371,6 +435,55 @@ func _march_group_into_camp() -> void:
 		member.walk_path(PackedVector3Array([gate_pt, mid_pt, _valley_point(dest.x, dest.z)]), spd, func() -> void:
 			member.face_toward(look)
 		)
+
+
+## The young sentry is sent along the inside of the eastern wire, and Avîn can find him there.
+func _sentry_to_the_wire(instant: bool) -> void:
+	var post: Vector3 = _valley_point(SENTRY_WIRE_POS.x, SENTRY_WIRE_POS.z)
+	# Eyes on the ground a few steps ahead of him, along the wire.
+	var look: Vector3 = post + Vector3(-0.6, 0.0, -2.0)
+	if _checkpoint_zone != null:
+		_checkpoint_zone.global_position = post + Vector3(-0.5, 0.85, -0.5)
+	if instant:
+		_sentry.stand_at(post, atan2(-(look.x - post.x), -(look.z - post.z)))
+		_sentry.face_toward(look)
+		return
+	_sentry.walk_path(PackedVector3Array([
+		_valley_point(4.6, -3.4), _valley_point(8.4, -5.6), _valley_point(14.2, -7.2), post,
+	]), 1.35, func() -> void: _sentry.face_toward(look))
+
+
+## Evening over the yard, as on the ridge in Chapter I: the dust goes brown, then blue, and
+## the two fires become the only warm light.
+func _shift_to_evening(instant: bool) -> void:
+	if _evening_fire != null and not _evening_fire.visible:
+		_evening_fire.visible = true
+		_evening_fire.set_process(true)
+		_evening_fire.add_sound(-9.0, 13.0)
+	if world_env == null or world_env.environment == null:
+		return
+	var env: Environment = world_env.environment
+	var sky_mat: ProceduralSkyMaterial = null
+	if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+		sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+	var targets: Array[Array] = [
+		[env, "ambient_light_color", Color(0.42, 0.44, 0.53)],
+		[env, "ambient_light_energy", 0.44],
+		[env, "fog_light_color", Color(0.40, 0.39, 0.43)],
+		[env, "volumetric_fog_albedo", Color(0.46, 0.44, 0.47)],
+		[valley_sun, "light_color", Color(0.78, 0.62, 0.55)],
+		[valley_sun, "light_energy", 0.24],
+	]
+	if sky_mat != null:
+		targets.append([sky_mat, "sky_top_color", Color(0.17, 0.20, 0.29)])
+		targets.append([sky_mat, "sky_horizon_color", Color(0.45, 0.37, 0.36)])
+	if instant:
+		for t in targets:
+			(t[0] as Object).set(t[1], t[2])
+		return
+	var tw := create_tween().set_parallel(true)
+	for t in targets:
+		tw.tween_property(t[0], NodePath(String(t[1])), t[2], EVENING_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _set_gate_open(open: bool, instant: bool = false) -> void:
@@ -393,7 +506,7 @@ func _set_gate_open(open: bool, instant: bool = false) -> void:
 func _refresh_zone_availability() -> void:
 	if _checkpoint_zone != null:
 		_checkpoint_zone.available = not GameState.chapter4_completed
-		_checkpoint_zone.prompt_text = "Speak with the sentry at the rope" if GameState.border_cleared else "Wait at the border rope to be counted"
+		_checkpoint_zone.prompt_text = "Speak with the young sentry" if GameState.border_cleared else "Wait at the border rope to be counted"
 	if _list_zone != null:
 		_list_zone.available = GameState.border_cleared
 	if _nazdar_zone != null:
@@ -405,7 +518,7 @@ func _refresh_zone_availability() -> void:
 	if _hesen_zone != null:
 		_hesen_zone.available = GameState.border_cleared
 	if _amnesty_zone != null:
-		_amnesty_zone.available = GameState.border_cleared and GameState.checked_name_list and not GameState.chapter4_completed
+		_amnesty_zone.available = _amnesty_news_ready() and not GameState.chapter4_completed
 
 
 func _process(delta: float) -> void:
@@ -420,10 +533,11 @@ func _on_opening_card_finished() -> void:
 
 func _on_talk_checkpoint() -> void:
 	hud.hide_interact_prompt()
-	avin.face_point(_guard.global_position)
 	if GameState.border_cleared:
+		avin.face_point(_sentry.global_position)
 		dialogue_box.start_dialogue("checkpoint_after")
 	else:
+		avin.face_point(_guard.global_position)
 		dialogue_box.start_dialogue("checkpoint_gate")
 
 
@@ -434,6 +548,70 @@ func _on_check_name_list() -> void:
 		dialogue_box.start_dialogue("name_list_after")
 	else:
 		dialogue_box.start_dialogue("name_list_board")
+		_hevi_comes_to_the_board()
+
+
+## While Avîn reads, Hêvî leaves the tarp and comes across the yard to her.
+func _hevi_comes_to_the_board() -> void:
+	var from_avin := Vector3(_hevi.global_position.x - avin.global_position.x, 0.0, _hevi.global_position.z - avin.global_position.z)
+	var beside: Vector3 = avin.global_position + from_avin.normalized() * 1.15
+	_hevi.walk_path(PackedVector3Array([_valley_point(beside.x, beside.z)]), 2.3, func() -> void:
+		_hevi.face_toward(avin.global_position))
+
+
+## Avîn reads the sheets once more, and when she turns round Hêvî is standing there.
+func _hevi_asks_at_the_board() -> void:
+	GameState.is_transitioning = true
+	var waited: float = 0.0
+	while _hevi.state == TrailCompanion.State.WALK and waited < 7.0:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+		waited += get_physics_process_delta_time()
+	if not await _wait_sec(0.6):
+		return
+	avin.face_point(_hevi.global_position)
+	GameState.is_transitioning = false
+	dialogue_box.start_dialogue("hevi_at_list")
+
+
+func _hevi_goes_back() -> void:
+	_hevi.walk_path(PackedVector3Array([_valley_point(HEVI_CAMP_POS.x, HEVI_CAMP_POS.z)]), 1.3, func() -> void:
+		_hevi.face_toward(Vector3(0.0, 0.0, -2.0)))
+
+
+## Every talk in the yard ends here: the news by the far fence waits for two of them.
+func _after_camp_talk() -> void:
+	_refresh_zone_availability()
+	GameState.set_objective(_next_objective())
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+	if _amnesty_news_ready():
+		_infant_cries_between_the_tents()
+
+
+## Somewhere behind the canvas an infant starts to cry. Nesrîn went ahead with the baby, so
+## everyone turns, and nobody says anything. Then it stops.
+func _infant_cries_between_the_tents() -> void:
+	if _infant_heard:
+		return
+	_infant_heard = true
+	if not await _wait_sec(3.0):
+		return
+	while GameState.is_dialogue_active or GameState.is_transitioning:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	AudioManager.play_voice("infant", env_root, INFANT_POS)
+	if not await _wait_sec(0.9):
+		return
+	for entry in _camp_layout():
+		(entry[0] as TrailCompanion).face_toward(INFANT_POS)
+	for sv in _camp_people:
+		sv.raise_head(4.6)
+	if not await _wait_sec(7.2) or GameState.is_transitioning:
+		return
+	for entry in _camp_layout():
+		(entry[0] as TrailCompanion).face_toward(entry[2])
 
 
 func _on_talk_nazdar() -> void:
@@ -470,6 +648,10 @@ func _on_talk_amnesty() -> void:
 	hud.hide_interact_prompt()
 	avin.face_point(_rostem.global_position)
 	dialogue_box.start_dialogue("rostem_amnesty")
+	# Dapîr Gulê has seen them standing together and comes over; she has something to say.
+	var beside: Vector3 = _valley_point(-1.9, -33.3)
+	_gule.walk_path(PackedVector3Array([beside]), 1.7, func() -> void:
+		_gule.face_toward(Vector3(0.0, 0.0, -34.3)))
 
 
 func _on_dialogue_choice_selected(choice_id: String) -> void:
@@ -489,14 +671,17 @@ func _on_dialogue_finished(node_id: String) -> void:
 			AudioManager.play_foley("wood")
 			_set_gate_open(true, false)
 			_march_group_into_camp()
+			_sentry_to_the_wire(false)
 			_refresh_zone_availability()
 			GameState.set_objective(_next_objective())
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"name_list_board":
+			_hevi_asks_at_the_board()
+		"hevi_at_list":
 			GameState.checked_name_list = true
-			_refresh_zone_availability()
-			GameState.set_objective(_next_objective())
-			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+			_hevi_goes_back()
+			_shift_to_evening(false)
+			_after_camp_talk()
 		"nazdar_fence":
 			GameState.met_nazdar = true
 			if not GameState.got_border_bread:
@@ -505,17 +690,19 @@ func _on_dialogue_finished(node_id: String) -> void:
 				AudioManager.play_foley("cloth")
 				if _bread_bundle_node != null:
 					_bread_bundle_node.visible = false
-			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+			_after_camp_talk()
 		"sirin_camp", "sirin_camp_bread":
 			GameState.talked_sirin_camp = true
 			if GameState.has_item("border_bread"):
 				GameState.remove_item("border_bread")
 				AudioManager.play_foley("cloth")
-			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+			_after_camp_talk()
 		"gule_camp":
 			GameState.talked_gule_camp = true
+			_after_camp_talk()
 		"hesen_camp":
 			GameState.talked_hesen_camp = true
+			_after_camp_talk()
 		"amnesty_stay", "amnesty_return":
 			_begin_border_ending()
 

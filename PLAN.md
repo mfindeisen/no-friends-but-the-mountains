@@ -69,7 +69,7 @@ Ziel: Bild, Klang und Oberfläche sagen dasselbe wie der Text. Die Aufgaben sind
 - [x] **1.8 Porträts für Dapîr Gulê und Hêvî** im Stil von [portrait_daye.png](assets/textures/portraits/portrait_daye.png) und Eintrag in `PORTRAIT_MAP` ([dialogue_controller.gd:12](scripts/dialogue/dialogue_controller.gd#L12)).
 - [x] **1.9 Avîns Porträt angleichen.** Heller Serpoş wie beim Modell und auf dem Titelbild, nicht rot ([portrait_avin.png](assets/textures/portraits/portrait_avin.png)).
 - [x] **1.10 Flüsterhinweise nicht verwerfen.**
-  - `show_whisper` in [hud.gd](scripts/ui/hud.gd) bricht ab, wenn ein Dialog oder das Inventar offen ist. Dann geht zum Beispiel „Rotors over the gorge… (F)“ verloren.
+  - `show_whisper` in [hud.gd](scripts/ui/hud.gd) bricht ab, wenn ein Dialog oder das Inventar offen ist. Dann geht zum Beispiel „Rotors over the gorge…“ verloren.
   - Lösung: eine Warteschlange, die nach dem Schließen abspielt.
 
 ---
@@ -283,3 +283,18 @@ Grundlage: [evaluation_stimmung_setting.md](docs/evaluation_stimmung_setting.md)
 - [x] **Tonfall an der Grenze** ([chapter4.json](dialogue/chapter4.json)): Keine karikiert rassistischen Soldaten; kühle Bürokratie („Gäste“, Zählen ohne Namen der Vermissten), leise Solidarität über den Zaun (**Nazdar**, `border_bread`), Bapîr Hesens abgebrochener Lawik, Echos auf Prolog/Kap. I–III und ein echtes Schlussdilemma zur September-„Generalamnestie“ (`stay_camp` vs. `cross_back`). Historisches Nachwort läuft jetzt nach Kapitel IV.
 - [x] **Übersetzungen (`de`, `ku`, `ckb`):** Alle 77 neuen Strings ergänzt (`extract_strings.py`: 542/542 in allen drei Sprachen).
 - [ ] **Muttersprachler-Prüfung (offen):** Die 77 neuen Kurmancî- und Soranî-Zeilen aus Kapitel IV zusammen mit 5.7 prüfen lassen.
+
+---
+
+## Erzählung & Atmosphäre nach der Durchsicht (`v0.7.2`, 2026-12-24)
+
+- [x] **Ende:** Die Karte zu `cross_back` erzählt jetzt vom eigenen Weg der Familie; das Nachwort beginnt mit einem Absatz zur Amnestie vom 6. September 1988 (geprüft an Human Rights Watch, *Genocide in Iraq*, Kap. 11 und 12). Nach den Namenslisten wird es im Lager Abend, die Amnestie kommt erst nach zwei Gesprächen. Der Posten spricht nur Brocken, der junge Soldat übersetzt leise.
+- [x] **Gedächtnis:** Gulê, Hêvî und Azad sehen in Kapitel III und IV aus wie im Prolog; Gulê erinnert sich an die Gasse; „Acht.“ / „Mich selbst hatte ich nicht mitgezählt.“; Hêvî fragt an den Namenslisten nach ihrer Mutter.
+- [x] **Pass:** Regen nur im Wolkenzweig, dichter Tiefennebel, viele kleine Schwaden; der Morgen des Wartens in der Höhle ist spielbar (`cave_morning`, Hirtenjunge); Avîn darf sich bewegen, während die Gruppe nachkommt.
+- [x] **Bedrohung:** `trail_spotted` wirkt in Kapitel III nach; beim Überflug muss Avîn selbst in Deckung, sonst zieht Rostem sie herunter; Tastenhinweise nur noch in der Ziel-Zeile.
+- [x] **Kapitel I:** „Zwei Tage, hat er gesagt. Jetzt sind es drei.“; Zeitsprung mit Blende in die Dämmerung; zwei kalte Feuerstellen.
+- [x] **Leise Momente:** Hesens Gebet auf dem Pass, Rostems Cousin mit dem Gewehr der Regierung, ein weinender Säugling im Lager, Dayês Atem am Hang.
+- [x] **Behoben:** Mam Rostem und Xaltîka Şîrîn saßen in der Höhle ohne Kleiderfarben (Figuren-Material fehlte an Sitzfiguren mit eigenem Modell); alte Figuren lehnten in Kapitel III und IV nach hinten statt nach vorn; das Nachwort passt auch auf Soranî auf den Bildschirm.
+- [x] **Übersetzungen (`de`, `ku`, `ckb`):** 82 neue Strings, `extract_strings.py`: 595/595 in allen drei Sprachen.
+- [ ] **Muttersprachler-Prüfung (offen):** Die 82 neuen Zeilen stehen in [review_questions.md](docs/review_questions.md), dazu drei neue inhaltliche Fragen (kurdischsprachiger Soldat, Gebet, Säugling).
+- [ ] **Säugling und Atem anhören:** Beide sind synthetisch erzeugt (`tools/gen_audio.py voices`) und durch Aufnahmen ersetzbar.
