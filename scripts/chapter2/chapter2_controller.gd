@@ -5,7 +5,8 @@ class_name Chapter2Controller
 ## Dusk ascent up the goat trail with Dayê on Avîn's arm and the brass çira in her other
 ## hand (F covers it under her shawl when the helicopter's searchlight sweeps the bend),
 ## helping Dayê up the rock step, past the shepherds' cairns (kevirê rê), to the hidden
-## cave (şikeft) and the Act I council.
+## cave (şikeft) and the council. If Avîn decides to wait for the neighbours, the morning
+## of waiting is played in the cave too: the embers, Hêvî at the mouth, the shepherd's boy.
 
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
@@ -30,6 +31,11 @@ const DAYE_SIT_SPOT := Vector3(-1.55, 9.6, -57.95)
 const ROSTEM_POST_Z: float = -24.5
 ## Where the rock step is: the pair stops just below it.
 const STEP_Z: float = -13.2
+## Where Avîn wakes on the morning of waiting, and the boy who comes up out of the fog.
+const MORNING_SPOT := Vector3(0.1, 9.6, -56.3)
+const SHEPHERD_BOY_SEED: int = 8123
+## Dayê's breath on the climb: seconds between two breaths, at the bottom and at the top.
+const BREATH_EVERY := Vector2(7.5, 3.4)
 
 @onready var dusk_light: DirectionalLight3D = $DuskMoonLight
 @onready var npcs_root: Node3D = $NPCsRoot
@@ -57,6 +63,12 @@ var _cave_fire: FireEmitter = null
 var _cave_warm_light: OmniLight3D = null
 var _cave_cira_prop: Node3D = null
 var _cave_tea_prop: Node3D = null
+var _morning_embers_zone: InteractableZone = null
+var _morning_hevi_zone: InteractableZone = null
+var _embers_covered: bool = false
+var _sat_with_hevi: bool = false
+var _shepherd_boy: TrailCompanion = null
+var _breath_in: float = 4.0
 var _cave_cutaway_mats: Array[ShaderMaterial] = []
 var _cave_cut_strength: float = 0.0
 
@@ -87,7 +99,6 @@ func _finalize_ready(managed_by_fader: bool, is_loading: bool) -> void:
 	_connect_common_signals()
 	dialogue_box.choice_selected.connect(_on_dialogue_choice_selected)
 	dialogue_box.dialogue_finished.connect(_on_dialogue_finished)
-	GameState.cira_covered_changed.connect(_on_cira_covered_changed)
 	chapter_transition.opening_card_finished.connect(_on_opening_card_finished)
 	chapter_transition.continue_requested.connect(_on_continue_to_chapter3)
 	chapter_transition.resume_explore_requested.connect(_on_resume_explore)
@@ -135,6 +146,8 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 		_cairn_zone.available = false
 	if GameState.cave_fire_lit:
 		_activate_cave_sanctuary_visuals(true)
+	if GameState.cave_morning:
+		_set_cave_morning()
 	_restore_objective("Lead Dayê up the goat trail to the cave. Press F to cover your lamp.")
 
 
@@ -279,6 +292,12 @@ func _build_npcs_and_interactables() -> void:
 	_rostem_cave_zone = _add_interact_zone("CaveCouncilZone", Vector3(-1.1, cave_y + 0.9, -59.6), 1.05, "Join the cave council", false, _on_cave_council)
 	_rostem_cave_zone.available = false
 
+	# The morning of waiting (see _begin_waiting_morning).
+	_morning_embers_zone = _add_interact_zone("MorningEmbersZone", Vector3(0.0, cave_y + 0.7, -58.6), 1.0, "Cover the embers with ash", true, _on_cover_embers)
+	_morning_embers_zone.available = false
+	_morning_hevi_zone = _add_interact_zone("MorningHeviZone", Vector3(-1.0, cave_y + 0.9, -55.1), 0.95, "Sit with Hêvî at the cave mouth", true, _on_sit_with_hevi)
+	_morning_hevi_zone.available = false
+
 
 ## Ground point on the trail at (x, z), for the walkers (the same noise as the terrain).
 func _trail_point(x: float, z: float) -> Vector3:
@@ -342,18 +361,20 @@ func _build_trail_triggers() -> void:
 	, 0.45)
 	_add_trail_trigger("HelicopterSwellTrigger", -25.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.75, false)
-		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors! Cover the flame, Avîn! (F)", 6.0)
+		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors! Cover the flame, Avîn!", 6.0)
+		GameState.set_objective("Cover your lamp (F) and keep to the rock until the beam has passed.")
 	)
 	_add_trail_trigger("ExposedLedgeCheckTrigger", -31.5, func() -> void:
 		if not GameState.is_cira_covered and not _searchlight_warned:
 			_searchlight_warned = true
-			hud.show_whisper("Mam Rostem", "#8E9683", "Shield the flame! Keep to the cliff shadow! (F)", 5.5)
+			hud.show_whisper("Mam Rostem", "#8E9683", "Shield the flame! Keep to the cliff shadow!", 5.5)
 		elif GameState.is_cira_covered:
 			hud.show_whisper("Mam Rostem", "#8E9683", "Good. Stay dark. The beam is passing below us.", 5.0)
 	)
 	_add_trail_trigger("PastSearchlightTrigger", -39.5, func() -> void:
 		AudioManager.set_chapter2_mix(0.05, 0.25, false)
-		hud.show_whisper("Avîn", "#2E7485", "The rotors are fading south. You can uncover the lamp (F). The cave is just ahead.", 5.5)
+		hud.show_whisper("Avîn", "#2E7485", "The rotors are fading south. The cave is just ahead.", 5.0)
+		GameState.set_objective("Uncover your lamp (F) and climb on to the cave.")
 	)
 	_add_trail_trigger("CaveMouthTrigger", -53.8, func() -> void:
 		_entered_cave = true
@@ -377,19 +398,26 @@ func _process(delta: float) -> void:
 	var target_off: Vector3 = _cave_cam_offset if in_cave_now else _default_cam_offset
 	camera_rig.follow_offset = camera_rig.follow_offset.lerp(target_off, clampf(delta * 2.4, 0.0, 1.0))
 	_update_cave_cutaway(delta)
+	_update_daye_breath(delta)
 
 	if _cave_warm_light != null:
 		var base_e: float = 2.6 if GameState.cave_fire_lit else 1.35
+		if GameState.cave_morning:
+			base_e = 0.7
 		_cave_warm_light.light_energy = base_e + sin(_env_time * 5.2) * 0.22
 
 
-func _on_cira_covered_changed(covered: bool) -> void:
-	if _spotted_sequence:
+## Arm in arm with her, Avîn hears how the climb gets into Dayê's chest: more often the
+## higher they are, and whenever they have to stop.
+func _update_daye_breath(delta: float) -> void:
+	if _daye == null or _daye.state != TrailCompanion.State.ESCORT or GameState.is_dialogue_active:
 		return
-	if covered:
-		hud.show_whisper("Avîn", "#2E7485", "Lamp shielded beneath your shawl. (F to uncover)", 2.8)
-	else:
-		hud.show_whisper("Avîn", "#2E7485", "Lamp uncovered. (F to shield)", 2.8)
+	_breath_in -= delta
+	if _breath_in > 0.0:
+		return
+	var climbed: float = clampf((6.0 - avin.global_position.z) / 58.0, 0.0, 1.0)
+	_breath_in = 2.6 if avin.is_escort_pausing() else lerpf(BREATH_EVERY.x, BREATH_EVERY.y, climbed) * randf_range(0.85, 1.2)
+	AudioManager.play_voice("breath", _daye, Vector3(0.0, 1.3, 0.0))
 
 
 func _on_opening_card_finished() -> void:
@@ -853,6 +881,150 @@ func _on_cave_council() -> void:
 	dialogue_box.start_dialogue("sikeft_council")
 
 
+# ---------------------------------------------------------------- the morning of waiting
+
+## The night passes behind a black screen; then it is grey outside, the fire is down to its
+## embers, and there is nothing to do but keep them low and look at the path.
+func _begin_waiting_morning() -> void:
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+	await SceneFader.cover(func() -> void:
+		GameState.cave_morning = true
+		_set_cave_morning()
+		avin.release_interaction_hold()
+		avin.global_position = Vector3(MORNING_SPOT.x, trail_y(-56.0) + 0.15, MORNING_SPOT.z)
+		avin.visual_root.rotation.y = 0.0,
+		1.6, 2.4)
+	if not is_inside_tree():
+		return
+	GameState.is_transitioning = false
+	GameState.set_objective("Keep the embers low, and watch the path with Hêvî.")
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+
+
+func _set_cave_morning() -> void:
+	for zone: InteractableZone in [_rostem_cave_zone, _sirin_cave_zone, _gule_cave_zone, _azad_zone]:
+		if zone != null:
+			zone.available = false
+	_morning_embers_zone.available = not _embers_covered
+	_morning_hevi_zone.available = not _sat_with_hevi
+	avin.set_cold_breath(true)
+	if _cave_fire != null:
+		_cave_fire.sink_to_embers(1.5)
+	if _cave_cira_prop != null:
+		_cave_cira_prop.visible = false
+	if _cave_tea_prop != null:
+		_cave_tea_prop.visible = false
+	AudioManager.set_chapter2_mix(0.22, 0.0, true)
+
+	# Fog before sunrise: the light comes up while they wait, but never turns warm.
+	if world_env == null or world_env.environment == null:
+		return
+	var env: Environment = world_env.environment
+	env.glow_intensity = 0.2
+	# Depth fog, not volumetric: with no light near it that one only turns the drop black.
+	env.fog_density = 0.028
+	env.volumetric_fog_density = 0.004
+	var sky_mat: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
+	var dawn: Array[Array] = [
+		[env, "ambient_light_color", Color(0.36, 0.40, 0.48), Color(0.52, 0.56, 0.61)],
+		[env, "ambient_light_energy", 0.46, 0.62],
+		[env, "fog_light_color", Color(0.36, 0.40, 0.47), Color(0.62, 0.66, 0.71)],
+		[env, "volumetric_fog_albedo", Color(0.36, 0.40, 0.47), Color(0.60, 0.64, 0.69)],
+		[dusk_light, "light_color", Color(0.58, 0.64, 0.75), Color(0.76, 0.80, 0.86)],
+		[dusk_light, "light_energy", 0.24, 0.52],
+	]
+	if sky_mat != null:
+		dawn.append([sky_mat, "sky_top_color", Color(0.20, 0.25, 0.33), Color(0.44, 0.49, 0.56)])
+		dawn.append([sky_mat, "sky_horizon_color", Color(0.33, 0.38, 0.45), Color(0.62, 0.66, 0.70)])
+	var tw := create_tween().set_parallel(true)
+	for d in dawn:
+		(d[0] as Object).set(d[1], d[2])
+		tw.tween_property(d[0], NodePath(String(d[1])), d[3], 40.0)
+
+
+func _on_cover_embers() -> void:
+	hud.hide_interact_prompt()
+	avin.play_interaction(
+		"tend_fire",
+		Vector3(0.0, trail_y(-58.8), -58.8),
+		false,
+		true,
+		func() -> void:
+			AudioManager.play_foley("herb")
+			if _cave_fire != null:
+				_cave_fire.sink_to_embers(0.7),
+		func() -> void:
+			dialogue_box.start_dialogue("morning_embers")
+	)
+
+
+func _on_sit_with_hevi() -> void:
+	hud.hide_interact_prompt()
+	avin.play_interaction("sit_beside", avin.global_position + Vector3(0.0, 0.0, 6.0), true, false)
+	dialogue_box.start_dialogue("morning_hevi")
+
+
+func _after_morning_task() -> void:
+	if _embers_covered and _sat_with_hevi:
+		_shepherd_boy_comes()
+	elif _embers_covered:
+		GameState.set_objective("Watch the path with Hêvî at the cave mouth.")
+	else:
+		GameState.set_objective("Cover the embers before they flare up.")
+
+
+## Someone does come up out of the fog. Seen from inside the cave, past Hêvî's shoulder.
+func _shepherd_boy_comes() -> void:
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+	GameState.set_objective("")
+	if not await _wait_sec(2.0):
+		return
+	_shepherd_boy = TrailCompanion.new()
+	_shepherd_boy.name = "ShepherdBoy"
+	_shepherd_boy.avin = avin
+	_shepherd_boy.ground_at = _trail_point
+	npcs_root.add_child(_shepherd_boy)
+	_shepherd_boy.setup_seeded(VillagerLook.Kind.BOY, SHEPHERD_BOY_SEED, -3.0, false)
+	WorldStyle.stylize(_shepherd_boy)
+	_shepherd_boy.stand_at(_trail_point(trail_center_x(-42.0), -42.0), 0.0)
+	var pts := PackedVector3Array()
+	for z: float in [-45.0, -48.0, -51.0, -53.4]:
+		pts.append(_trail_point(trail_center_x(z), z))
+	pts.append(_trail_point(0.55, -55.2))
+	var arrived: Array[bool] = [false]
+	_shepherd_boy.walk_path(pts, 1.35, func() -> void:
+		arrived[0] = true
+		_shepherd_boy.face_toward(Vector3(-0.6, trail_y(-57.0), -57.4)))
+
+	var cave_y: float = trail_y(-58.0)
+	avin.face_point(Vector3(0.0, cave_y, -46.0))
+	camera_rig.begin_custom_cinematic_pan(Vector3(1.0, cave_y + 1.75, -58.2), Vector3(-0.5, cave_y + 0.45, -50.0), 0.9)
+	if not await _wait_sec(3.0):
+		return
+	hud.show_whisper("Hêvî", "#C0566A", "There! On the path!", 3.0)
+	var waited: float = 0.0
+	while not arrived[0] and waited < 14.0:
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+		waited += get_physics_process_delta_time()
+	camera_rig.end_cinematic_pan()
+	GameState.is_transitioning = false
+	avin.face_point(_shepherd_boy.global_position)
+	dialogue_box.start_dialogue("shepherd_boy")
+
+
+func _on_dialogue_line_cue(cue: String) -> void:
+	if cue == "boy_inside" and _shepherd_boy != null:
+		var back: Vector3 = _trail_point(-0.5, -60.6)
+		_shepherd_boy.walk_path(PackedVector3Array([_trail_point(0.95, -57.0), _trail_point(0.85, -59.4), back]), 1.2, func() -> void:
+			_shepherd_boy.face_toward(Vector3(-1.45, back.y, -62.0)))
+		return
+	super._on_dialogue_line_cue(cue)
+
+
 func _on_dialogue_choice_selected(choice_id: String) -> void:
 	if choice_id == "border_pass" or choice_id == "wait_neighbors":
 		GameState.chapter2_choice = choice_id
@@ -870,7 +1042,17 @@ func _on_dialogue_finished(node_id: String) -> void:
 			_help_daye_up_the_step()
 		"sikeft_light_hearth":
 			GameState.set_objective("Speak with Mam Rostem and Dayê around the cave hearth.")
-		"council_border_pass", "council_wait_neighbors":
+		"council_border_pass":
+			chapter_transition.play_chapter2_ending(GameState.chapter2_choice)
+		"council_wait_neighbors":
+			_begin_waiting_morning()
+		"morning_embers":
+			_embers_covered = true
+			_after_morning_task()
+		"morning_hevi":
+			_sat_with_hevi = true
+			_after_morning_task()
+		"shepherd_boy":
 			chapter_transition.play_chapter2_ending(GameState.chapter2_choice)
 
 

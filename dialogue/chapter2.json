@@ -24,7 +24,8 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Give me a breath, Avîn. This step is steeper than it looked from below."
+        "text": "Give me a breath, Avîn. This step is steeper than it looked from below.",
+        "cue": "breath"
       },
       {
         "speaker": "Avîn",
@@ -48,7 +49,8 @@
       {
         "speaker": "Dayê",
         "accent": "#9A4854",
-        "text": "Wait a moment, Avîn. Let me catch my breath on this rock. That thyme tea is still holding the cold off my chest, or my legs would have given out long ago."
+        "text": "Wait a moment, Avîn. Let me catch my breath on this rock. That thyme tea is still holding the cold off my chest, or my legs would have given out long ago.",
+        "cue": "breath"
       },
       {
         "speaker": "Avîn",
@@ -398,7 +400,14 @@
       {
         "speaker": "Avîn",
         "accent": "#2E7485",
-        "text": "Nobody left anyone behind last night. Not in the alley, not on the trail. One morning. We keep the embers low and watch for a red scarf."
+        "text": "Nobody left anyone behind last night. Not in the alley, not on the trail. One morning. We keep the embers low and watch for a red scarf.",
+        "if": "prologue_waited_for_dapir_gule"
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "Nobody was left behind on the trail last night. One morning. We keep the embers low and watch for a red scarf.",
+        "if": "!prologue_waited_for_dapir_gule"
       },
       {
         "speaker": "Mam Rostem",
@@ -424,6 +433,104 @@
         "speaker": "Dayê",
         "accent": "#9A4854",
         "text": "Come and sit by me, Avîn."
+      }
+    ]
+  },
+  "morning_embers": {
+    "lines": [
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Ash over the red ones. Not too much, or we'll need a flame to wake them."
+      },
+      {
+        "speaker": "Xaltîka Şîrîn",
+        "accent": "#C98D32",
+        "text": "Nobody slept. I counted."
+      }
+    ]
+  },
+  "morning_hevi": {
+    "lines": [
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "If I look at one place long enough, something moves."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "What is it?"
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "The bush. It's always the bush."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "I sit down beside her, where the draught comes in. She makes room without taking her eyes off the path."
+      }
+    ]
+  },
+  "shepherd_boy": {
+    "lines": [
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "It isn't her."
+      },
+      {
+        "speaker": "Shepherd's Boy",
+        "accent": "#7F8A6A",
+        "text": "Is there water? I came round by the goat side. Not along the river."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Who's behind you?"
+      },
+      {
+        "speaker": "Shepherd's Boy",
+        "accent": "#7F8A6A",
+        "text": "Nobody's behind me."
+      },
+      {
+        "speaker": "Hêvî",
+        "accent": "#C0566A",
+        "text": "Did you see a red scarf? A woman with a baby?"
+      },
+      {
+        "speaker": "Shepherd's Boy",
+        "accent": "#7F8A6A",
+        "text": "I didn't see anybody walking."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "Come in to the back, boy. Tell it to me there."
+      },
+      {
+        "speaker": "Avîn",
+        "accent": "#2E7485",
+        "text": "He talks with his face to the rock. I hear the word orchards. Then Dayê puts her hands over Hêvî's ears and looks at me until I look away.",
+        "cue": "boy_inside"
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "You come with us, over the pass."
+      },
+      {
+        "speaker": "Shepherd's Boy",
+        "accent": "#7F8A6A",
+        "text": "I've got the goats."
+      },
+      {
+        "speaker": "Mam Rostem",
+        "accent": "#8E9683",
+        "text": "The cloud's lifting. Take what you can carry, all of you."
       }
     ]
   }

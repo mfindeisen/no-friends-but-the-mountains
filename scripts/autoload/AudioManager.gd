@@ -53,6 +53,13 @@ const STEP_VOICES: int = 4
 const FOLEY_PATH: String = "res://assets/audio/sfx/foley_%s.wav"
 const FOLEY_DB: float = -13.0
 const FOLEY_VOICES: int = 2
+## People heard but not speaking: an infant behind the tents, Dayê's breath on the climb.
+const VOICE_PATH: String = "res://assets/audio/sfx/voice_%s.wav"
+## kind -> [takes, level at 1 m in dB, distance where it falls silent]
+const VOICES: Dictionary = {
+	"infant": [1, 0.0, 44.0],
+	"breath": [3, -12.0, 9.0],
+}
 const UI_CHIME_PATH: String = "res://assets/audio/sfx/ui_chime.wav"
 const UI_CHIME_DB: float = -10.0
 
@@ -294,21 +301,41 @@ func play_hum(at: Node3D, stop_after: float = 0.0, unit_db: float = -6.0) -> voi
 		return
 	var s := (load(path) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
 	s.loop = false
-	var p := AudioStreamPlayer3D.new()
+	var p := _play_once_at(s, at, Vector3.ZERO, unit_db, 22.0)
 	p.name = "Sound_hum_once"
-	p.stream = s
-	p.bus = AMBIENCE_BUS
-	p.volume_db = unit_db
-	p.unit_size = 3.0
-	p.max_distance = 22.0
-	at.add_child(p)
-	p.play()
-	p.finished.connect(p.queue_free)
 	if stop_after > 0.0:
 		var tw := p.create_tween()
 		tw.tween_interval(stop_after)
 		tw.tween_property(p, "volume_db", -60.0, 1.2)
 		tw.tween_callback(p.queue_free)
+
+
+## Someone heard once from a place in the scene (see VOICES): under `at`, moved by `offset`
+## in its frame, on the Ambience bus.
+func play_voice(kind: String, at: Node3D, offset: Vector3 = Vector3.ZERO) -> void:
+	if at == null or not is_instance_valid(at) or not VOICES.has(kind):
+		return
+	var spec: Array = VOICES[kind]
+	var takes: int = int(spec[0])
+	var path: String = VOICE_PATH % (kind if takes == 1 else "%s_%d" % [kind, _rng.randi_range(1, takes)])
+	if not ResourceLoader.exists(path):
+		return
+	var p := _play_once_at(load(path) as AudioStream, at, offset, float(spec[1]), float(spec[2]))
+	p.name = "Voice_" + kind
+
+
+func _play_once_at(stream: AudioStream, at: Node3D, offset: Vector3, unit_db: float, max_distance: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.bus = AMBIENCE_BUS
+	p.volume_db = unit_db
+	p.unit_size = 3.0
+	p.max_distance = max_distance
+	p.position = offset
+	at.add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+	return p
 
 
 func start_menu_music() -> void:
@@ -402,7 +429,7 @@ func start_chapter3_ambience() -> void:
 	_fire_intensity = 0.0
 	_helicopter_intensity = 0.0
 	_stream_intensity = 0.0
-	# Stark rain and wind on the exposed pass; silence until Hesen hums at the crest.
+	# Stark wind on the exposed pass (and rain in the cloud); no music until Hesen hums at the crest.
 	_fade_out_music()
 
 
@@ -504,6 +531,9 @@ func _bed_gains() -> Dictionary:
 			var wind: String = "wind_soft" if _in_cave else "wind"
 			return {wind: 1.0, "fire": _fire_intensity * 0.35, "rotor": _helicopter_intensity * 0.6, "river": _stream_intensity}
 		"chapter3":
+			# Rain belongs to the cloud. Under the sky they waited for there is only the wind.
+			if GameState.chapter2_choice == "wait_neighbors":
+				return {"wind": 1.0, "rotor": _helicopter_intensity * 0.7}
 			return {"wind": 0.92, "rain": 0.95, "rotor": _helicopter_intensity * 0.7}
 		"chapter4":
 			return {"wind_soft": 0.85, "wind": 0.25, "fire": _fire_intensity * 0.22}

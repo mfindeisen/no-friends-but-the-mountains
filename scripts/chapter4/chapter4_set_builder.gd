@@ -20,7 +20,6 @@ const HOUSE_HUT: PackedScene = preload("res://assets/models/kurdish_house_low_hu
 const HOUSE_MAIN: PackedScene = preload("res://assets/models/kurdish_house.glb")
 const BREAD_SCENE: PackedScene = preload("res://assets/models/nane_tiri.glb")
 const BLANKET_SCENE: PackedScene = preload("res://assets/models/daye_simple_blanket.glb")
-const RED_SCARF_SCENE: PackedScene = preload("res://assets/models/red_scarf.tscn")
 const FIRE_SCENE: PackedScene = preload("res://scenes/prologue/FireEmitter.tscn")
 
 
@@ -447,12 +446,8 @@ static func _build_tent_yard(ctrl: Chapter4Controller) -> void:
 	# Folded kelîm on Gulê's tarp if Avîn laid it over Azad in the cave
 	if GameState.gave_kelim:
 		ctrl._place_prop(BLANKET_SCENE, Vector3(-5.6, 0.03, -23.5), 18.0, Vector3(0.88, 0.88, 0.88))
-	if GameState.hevi_scarf_answer == "hope":
-		var scarf := RED_SCARF_SCENE.instantiate() as Node3D
-		scarf.position = Vector3(-4.9, 0.06, -23.4)
-		scarf.rotation_degrees = Vector3(0.0, 35.0, 0.0)
-		scarf.scale = Vector3(0.82, 0.82, 0.82)
-		root.add_child(scarf)
+	# What the family by the far fence is tying up
+	ctrl._place_prop(BUNDLES_SCENE, Vector3(4.2, 0.0, -38.2), 8.0, Vector3(0.9, 0.9, 0.9), Vector3(0.9, 0.7, 0.9))
 
 
 static func _build_camp_landmarks(ctrl: Chapter4Controller) -> void:
@@ -564,6 +559,28 @@ static func _build_camp_landmarks(ctrl: Chapter4Controller) -> void:
 		sp.color_ramp = sgt
 		smoke_p.process_material = sp
 		smoke_p.draw_pass_1 = OrganicFX.soft_puff_mesh(1.1)
+
+	# A second, smaller fire between the eastern tents, lit when evening comes
+	# (Chapter4Controller._shift_to_evening).
+	var ground_fire_pos := Vector3(7.0, 0.0, -19.6)
+	var ring_rng := RandomNumberGenerator.new()
+	ring_rng.seed = 19891
+	var fire_ring: Node3D = OrganicFX.fire_ring(ring_rng, 0.34, 7, Color("#6F675B"))
+	fire_ring.position = ground_fire_pos
+	root.add_child(fire_ring)
+	ctrl._add_boundary_wall("GroundFireWall", ground_fire_pos + Vector3(0.0, 0.3, 0.0), Vector3(0.8, 0.6, 0.8), 0.0, root)
+	var ground_fire := FIRE_SCENE.instantiate() as FireEmitter
+	ground_fire.name = "YardGroundFire"
+	ground_fire.base_energy = 2.1
+	ground_fire.light_range = 6.8
+	ground_fire.fire_scale = 0.24
+	ground_fire.cast_shadows = false
+	ground_fire.position = ground_fire_pos + Vector3(0.0, 0.06, 0.0)
+	ground_fire.visible = false
+	ground_fire.set_process(false)
+	root.add_child(ground_fire)
+	ctrl._evening_fire = ground_fire
+	ctrl._shader_warmup_nodes.append(ground_fire)
 
 	# Cloth-wrapped flatbread passed under the east barbed wire by Nazdar
 	var bread_holder := Node3D.new()

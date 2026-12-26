@@ -5,7 +5,7 @@ Deterministic (fixed seeds), so the files can be rebuilt at any time:
 
     python tools/gen_audio.py                 # everything
     python tools/gen_audio.py foley steps     # only the named parts (steps, foley, flare,
-                                              # ambience)
+                                              # ambience, voices)
 
 Writes:
   assets/audio/theme_ridge_dawn.ogg       Act I theme (Chapter I ridge, Chapter II trail).
@@ -25,7 +25,12 @@ Writes:
                                           three descending phrases. A stand-in until a
                                           dengbêj can be recorded (PLAN 4.3).
 
-Needs numpy, scipy and soundfile.
+  assets/audio/sfx/voice_infant.wav       An infant crying behind canvas in the border yard
+                                          (Chapter IV): a few cries, then it stops.
+  assets/audio/sfx/voice_breath_N.wav     Dayê's laboured breath on the climb (Chapter II).
+
+Needs numpy, scipy and soundfile, e.g.
+    uv run --with numpy --with scipy --with soundfile python tools/gen_audio.py voices
 """
 from pathlib import Path
 
@@ -826,10 +831,90 @@ def make_hum():
     write_ogg(AUDIO / "amb_hum.ogg", _to_level(hum, -17.0))
 
 
+# ---------------------------------------------------------------- voices without words
+
+# (start s, seconds, peak pitch Hz, gain): each cry a little shorter and lower than the one
+# before; the last one breaks off, as if the infant had been picked up.
+INFANT_CRIES = [
+    (0.10, 0.95, 455, 0.75), (1.45, 1.15, 490, 1.0), (3.05, 1.05, 480, 0.95),
+    (4.55, 0.85, 450, 0.72), (5.75, 0.42, 415, 0.45),
+]
+
+
+def _resonance(x, freq, q, sr=SR):
+    b, a = signal.iirpeak(freq, q, fs=sr)
+    return signal.lfilter(b, a, x)
+
+
+def render_infant(rng, sr=SR):
+    n = int(6.9 * sr)
+    out = np.zeros(n)
+    for start, dur, peak, gain in INFANT_CRIES:
+        m = int(dur * sr)
+        u = np.arange(m) / m
+        # The pitch climbs fast, holds, and sinks away with the breath.
+        pitch = peak * (0.80 + 0.20 * np.clip(u / 0.16, 0, 1) - 0.20 * np.clip((u - 0.5) / 0.5, 0, 1) ** 1.6)
+        wobble = lowpass(rng.standard_normal(m), 9.0, sr=sr)
+        pitch *= 1.0 + wobble / (np.abs(wobble).max() + 1e-9) * 0.022
+        phase = 2 * np.pi * np.cumsum(pitch) / sr
+        tone = sum((1.0 / k ** 0.95) * np.sin(k * phase + 0.3 * k) for k in range(1, 11))
+        # A rough edge where the cry is loudest.
+        rough = 1.0 + 0.28 * np.sin(phase * 0.5) * np.clip(np.sin(np.pi * u), 0, 1) ** 2
+        env = np.clip(u / 0.09, 0, 1) ** 1.2 * np.clip((1.0 - u) / 0.24, 0, 1) ** 1.1
+        air = coloured_noise(rng, m, 900, 3600) * 0.10
+        cry = (tone * rough + air) * env
+        cry = 0.45 * cry + 1.0 * _resonance(cry, 1050, 2.2, sr) + 0.7 * _resonance(cry, 2900, 3.0, sr)
+        a = int(start * sr)
+        out[a:a + m] += cry / np.abs(cry).max() * gain
+        # The gasp in before the next one.
+        g = int(0.24 * sr)
+        b = a + m + int(0.05 * sr)
+        if b + g < n and gain > 0.5:
+            gu = np.arange(g) / g
+            out[b:b + g] += coloured_noise(rng, g, 700, 2600) * np.sin(np.pi * gu) ** 1.5 * 0.035
+    # Heard through canvas and across a yard.
+    out = lowpass(out, 1500, sr=sr)
+    late = np.zeros(n)
+    for delay, amt in ((0.031, 0.22), (0.067, 0.14), (0.113, 0.08)):
+        d = int(delay * sr)
+        late[d:] += out[:-d] * amt
+    out = out + lowpass(late, 900, sr=sr)
+    return out / np.abs(out).max() * 0.55
+
+
+def render_breath(rng, pull, push, voice, sr=SR):
+    """One laboured breath of an old woman climbing: in through the mouth, a catch, out."""
+    gap = 0.12
+    n = int((pull + gap + push + 0.15) * sr)
+    out = np.zeros(n)
+    m = int(pull * sr)
+    u = np.arange(m) / m
+    breath_in = coloured_noise(rng, m, 700, 2600) * np.sin(np.pi * u ** 0.8) ** 1.6
+    out[:m] += 0.55 * breath_in + 0.35 * _resonance(breath_in, 1500, 2.5, sr)
+    a = int((pull + gap) * sr)
+    m = int(push * sr)
+    u = np.arange(m) / m
+    env = np.clip(u / 0.10, 0, 1) * (1.0 - u) ** 1.5
+    breath_out = coloured_noise(rng, m, 260, 1700) * env
+    # A trace of voice under it, too weak to be a groan.
+    f0 = 196.0 * (1.0 - 0.10 * u)
+    hum = lowpass(np.sin(2 * np.pi * np.cumsum(f0) / sr), 500, sr=sr) * env ** 1.5 * voice
+    out[a:a + m] += 0.8 * breath_out + 0.5 * _resonance(breath_out, 620, 2.0, sr) + hum
+    out = lowpass(out, 3400, sr=sr)
+    return out / np.abs(out).max() * 0.5
+
+
+def make_voices():
+    rng = np.random.default_rng(1988_0906)
+    write_wav(SFX / "voice_infant.wav", render_infant(rng))
+    for k, (pull, push, voice) in enumerate([(0.62, 0.95, 0.10), (0.50, 0.80, 0.0), (0.72, 1.15, 0.16)], 1):
+        write_wav(SFX / f"voice_breath_{k}.wav", render_breath(rng, pull, push, voice))
+
+
 if __name__ == "__main__":
     import sys
-    # Optional: name the parts to rebuild (steps, foley, ui, flare, music, ambience, hum); default is all.
-    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "flare", "music", "ambience", "hum"}
+    # Optional: name the parts to rebuild (steps, foley, ui, flare, music, ambience, hum, voices); default is all.
+    parts = set(sys.argv[1:]) or {"steps", "foley", "ui", "flare", "music", "ambience", "hum", "voices"}
     if "steps" in parts:
         make_footsteps()
         print("wrote", (SFX / "step_*.wav").relative_to(ROOT))
@@ -850,3 +935,6 @@ if __name__ == "__main__":
         make_rain()
     if "hum" in parts:
         make_hum()
+    if "voices" in parts:
+        make_voices()
+        print("wrote", (SFX / "voice_*.wav").relative_to(ROOT))

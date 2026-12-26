@@ -79,6 +79,47 @@ func _add_standing(who: String, kind: VillagerLook.Kind, look_seed: int, at: Vec
 	root.add_child(sb)
 
 
+## One of the three on their own legs (Chapters III and IV), recognisably the same person
+## as in the Prologue, on the ridge and in the cave.
+static func setup_walker(walker: TrailCompanion, who: String, stoop_deg: float) -> void:
+	walker.setup_seeded(_kind_of(who), _seed_of(who), stoop_deg, false)
+
+
+## Nesrîn's red scarf, wound round Hêvî's collar (Avîn told her that her mother is ahead).
+static func wear_scarf(who: Node3D) -> void:
+	_add_red_wool(who, "Neck", "ScarfCollar", 0.060, 0.112, Vector3(0.0, 0.015, 0.0), Vector3(1.0, 1.15, 1.0))
+
+
+## The red wool round Azad's wrist (Avîn told Hêvî that only the scarf was there).
+static func tie_wrist_wool(who: Node3D) -> void:
+	_add_red_wool(who, "HandL", "WristWool", 0.022, 0.040, Vector3(0.0, 0.03, 0.0), Vector3.ONE)
+
+
+static func _add_red_wool(who: Node3D, bone: String, node_name: String, inner: float, outer: float, at: Vector3, stretch: Vector3) -> void:
+	var skel: Skeleton3D = VillagerLook.find_skeleton(who)
+	if skel == null or skel.find_bone(bone) < 0 or skel.has_node(node_name):
+		return
+	var att := BoneAttachment3D.new()
+	att.name = node_name
+	att.bone_name = bone
+	skel.add_child(att)
+	var wool := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = inner
+	ring.outer_radius = outer
+	ring.rings = 14
+	ring.ring_segments = 6
+	wool.mesh = ring
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "Mat_WoolScarfBand"
+	mat.albedo_color = Color("#8D282C")
+	mat.roughness = 0.94
+	wool.material_override = mat
+	wool.position = at
+	wool.scale = stretch
+	att.add_child(wool)
+
+
 static func _kind_of(who: String) -> VillagerLook.Kind:
 	match who:
 		"azad":

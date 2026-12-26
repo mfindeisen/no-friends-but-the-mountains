@@ -3,14 +3,24 @@ class_name Chapter3Controller
 
 ## Act II — Chapter I: The Derbend Pass (1988)
 ## Exposed high-altitude limestone saddle crossing. The council decision from Chapter II
-## sets the sky and risk (protective first-light cloud vs. open lifted sky with helicopter
-## flyover). Avîn scouts ahead from rock shelter to rock shelter, finds Nesrîn's red scarf
-## on a thorn bush, answers Hêvî's promise, and looks back once with Dayê at the crest.
+## sets the sky and risk (protective first-light cloud and rain vs. open lifted sky with a
+## helicopter flyover). Avîn scouts ahead from rock shelter to rock shelter and waves the
+## others across, finds Nesrîn's red scarf on a thorn bush, answers Hêvî's promise, and
+## looks back once with Dayê at the crest. She keeps walking while the others walk.
 
 const SHELTER1_Z: float = -16.0
 const SHELTER2_Z: float = -36.0
 const SCARF_Z: float = -43.5
 const CREST_Z: float = -56.0
+## Low stones on the open stretch: (offset from the path's middle, yaw in degrees, z).
+const COVER_STONES: Array[Vector3] = [Vector3(2.5, 20.0, -24.2), Vector3(-2.4, -35.0, -27.8), Vector3(2.4, 64.0, -31.2)]
+const COVER_REACH: float = 1.95
+## Where she steps out onto the open stretch, and how long the rotors take to come over.
+const ROTOR_Z: float = -25.0
+const ROTOR_WARNING_SEC: float = 5.0
+const ROSTEM_SPRINT: float = 5.4
+## How near Avîn has to be for a talk to start once the others have caught up.
+const TOGETHER_DIST: float = 6.5
 
 const DAYE_SCENE: PackedScene = preload("res://assets/models/daye.glb")
 const SIRIN_SCENE: PackedScene = preload("res://assets/models/xaltika_sirin.glb")
@@ -30,8 +40,15 @@ var _crest_zone: InteractableZone = null
 
 var _group: Array[TrailCompanion] = []
 var _daye: TrailCompanion = null
+var _rostem: TrailCompanion = null
+var _hesen: TrailCompanion = null
 var _hevi: TrailCompanion = null
+var _azad: TrailCompanion = null
+var _hesen_praying: StrandedVillager = null
+var _prayer_cloth: MeshInstance3D = null
 var _flyover_done: bool = false
+var _flyover_active: bool = false
+var _group_at_crest: bool = false
 var _village_fire_lights: Array[OmniLight3D] = []
 
 
@@ -43,8 +60,7 @@ func _ready() -> void:
 	_apply_pass_weather()
 	var steps: Array[Callable] = Chapter3SetBuilder.build_steps(self)
 	steps.append(func() -> void:
-		_build_group_and_interactables()
-		_build_pass_triggers())
+		_build_group_and_interactables())
 	steps.append(func() -> void: WorldStyle.stylize(self))
 	_run_chapter_setup(steps, _finalize_ready.bind(is_loading))
 
@@ -81,8 +97,12 @@ func _apply_pass_weather() -> void:
 	var env: Environment = world_env.environment
 	var in_cloud: bool = GameState.chapter2_choice != "wait_neighbors"
 	if in_cloud:
-		env.fog_density = 0.026
-		env.volumetric_fog_density = 0.028
+		# Inside the cloud: the next cover stones are a shape, the ridge is gone.
+		# Depth fog does the work: it takes on the grey of the day, while dense volumetric
+		# fog this far from any light only turns the void beside the ridge dark.
+		env.fog_density = 0.052
+		env.fog_light_energy = 0.62
+		env.volumetric_fog_density = 0.006
 		env.ambient_light_energy = 0.62
 		if pass_sun != null:
 			pass_sun.light_energy = 0.55
@@ -102,6 +122,10 @@ func _restore_loaded_state(saved: Dictionary) -> void:
 	)
 	if GameState.pass_stage >= 1:
 		_place_group_at_stage(GameState.pass_stage)
+	_group_at_crest = GameState.pass_stage >= 3
+	_hand_over_scarf()
+	if GameState.pass_stage == 2 and GameState.hevi_scarf_answer != "":
+		_group_follows_to_crest()
 	_refresh_zone_availability()
 	if GameState.found_red_scarf and _scarf_node != null:
 		_scarf_node.visible = false
@@ -136,26 +160,29 @@ func _pass_point(x: float, z: float) -> Vector3:
 	return Vector3(x, pass_y(z), z)
 
 
-func _spawn_member(
-	mname: String,
-	kind: VillagerLook.Kind,
-	colors: Dictionary,
-	body_scale: float,
-	stoop_deg: float,
-	breath_y: float
-) -> TrailCompanion:
+func _spawn_walker(mname: String, breath_y: float, build: Callable) -> TrailCompanion:
 	var c := TrailCompanion.new()
 	c.name = mname
 	c.avin = avin
 	c.ground_at = _pass_point
 	npcs_root.add_child(c)
-	c.setup(kind, colors, body_scale, stoop_deg, false)
+	build.call(c)
 	c.set_crouched(true, true)
 	var vis: Node3D = c.get_node_or_null("Visual") as Node3D
 	if vis != null:
 		vis.add_child(OrganicFX.make_cold_breath(Vector3(0.0, breath_y * 0.65, -0.18)))
 	_group.append(c)
 	return c
+
+
+## Stoop: negative leans forward (the models face -Z).
+func _spawn_member_scene(mname: String, packed: PackedScene, stoop_deg: float, breath_y: float) -> TrailCompanion:
+	return _spawn_walker(mname, breath_y, func(c: TrailCompanion) -> void: c.setup_scene(packed, 1.0, stoop_deg, false))
+
+
+## Dapîr Gulê or one of her grandchildren, looking as they have since the Prologue.
+func _spawn_family_member(mname: String, stoop_deg: float, breath_y: float) -> TrailCompanion:
+	return _spawn_walker(mname, breath_y, func(c: TrailCompanion) -> void: GuleFamily.setup_walker(c, mname.to_lower(), stoop_deg))
 
 
 func _stage_slots(stage: int) -> Array[Vector3]:
@@ -253,35 +280,14 @@ func _march_group_to_stage(stage: int, on_all_arrived: Callable) -> void:
 		)
 
 
-func _spawn_member_scene(
-	mname: String,
-	packed: PackedScene,
-	body_scale: float,
-	stoop_deg: float,
-	breath_y: float
-) -> TrailCompanion:
-	var c := TrailCompanion.new()
-	c.name = mname
-	c.avin = avin
-	c.ground_at = _pass_point
-	npcs_root.add_child(c)
-	c.setup_scene(packed, body_scale, stoop_deg, false)
-	c.set_crouched(true, true)
-	var vis: Node3D = c.get_node_or_null("Visual") as Node3D
-	if vis != null:
-		vis.add_child(OrganicFX.make_cold_breath(Vector3(0.0, breath_y * 0.65, -0.18)))
-	_group.append(c)
-	return c
-
-
 func _build_group_and_interactables() -> void:
-	_daye = _spawn_member_scene("Daye", DAYE_SCENE, 1.0, 6.0, 1.32)
-	_spawn_member_scene("Sirin", SIRIN_SCENE, 1.0, 2.0, 1.36)
-	_spawn_member_scene("Rostem", ROSTEM_SCENE, 1.0, 4.0, 1.44)
-	_spawn_member_scene("Hesen", HESEN_SCENE, 1.0, 7.0, 1.38)
-	_spawn_member("Gule", VillagerLook.Kind.OLD_WOMAN, {}, 0.92, 11.0, 1.24)
-	_hevi = _spawn_member("Hevi", VillagerLook.Kind.GIRL, {}, 0.72, 0.0, 0.96)
-	_spawn_member("Azad", VillagerLook.Kind.BOY, {}, 0.66, 0.0, 0.88)
+	_daye = _spawn_member_scene("Daye", DAYE_SCENE, -5.0, 1.32)
+	_spawn_member_scene("Sirin", SIRIN_SCENE, -2.0, 1.36)
+	_rostem = _spawn_member_scene("Rostem", ROSTEM_SCENE, -3.0, 1.44)
+	_hesen = _spawn_member_scene("Hesen", HESEN_SCENE, -6.0, 1.38)
+	_spawn_family_member("Gule", -9.0, 1.24)
+	_hevi = _spawn_family_member("Hevi", 0.0, 0.96)
+	_azad = _spawn_family_member("Azad", 0.0, 0.88)
 	_place_group_at_stage(0)
 
 	var s1_pos := Vector3(pass_center_x(SHELTER1_Z) + 1.45, pass_y(SHELTER1_Z) + 0.8, SHELTER1_Z - 1.15)
@@ -306,29 +312,20 @@ func _refresh_zone_availability() -> void:
 	if _shelter1_zone != null:
 		_shelter1_zone.available = GameState.pass_stage == 0
 	if _shelter2_zone != null:
-		_shelter2_zone.available = GameState.pass_stage == 1
+		_shelter2_zone.available = GameState.pass_stage == 1 and not _flyover_active
 	if _scarf_zone != null:
 		_scarf_zone.available = GameState.pass_stage >= 2 and not GameState.found_red_scarf
 	if _hevi_zone != null:
 		_hevi_zone.available = GameState.found_red_scarf and GameState.hevi_scarf_answer == ""
 	if _crest_zone != null:
-		_crest_zone.available = GameState.hevi_scarf_answer != "" and not GameState.chapter3_completed
-
-
-func _build_pass_triggers() -> void:
-	# Mid-pass helicopter sound / open-sky flyover between Shelter 1 and Shelter 2.
-	_add_player_trigger(
-		"PassRotorTrigger",
-		Vector3(pass_center_x(-26.0), pass_y(-26.0) + 1.5, -26.0),
-		Vector3(10.0, 4.0, 2.2),
-		_on_pass_rotor_trigger,
-		interactables_root
-	)
+		_crest_zone.available = _group_at_crest and not GameState.chapter3_completed
 
 
 func _process(delta: float) -> void:
 	_env_time += delta
 	_update_foliage_sway(_env_time, 1.9, 0.75, 0.036)
+	if not _flyover_done and GameState.pass_stage == 1 and not GameState.is_dialogue_active and avin.global_position.z < ROTOR_Z:
+		_on_pass_rotor_trigger()
 	if _scarf_node != null and _scarf_node.visible:
 		var t1: Node3D = _scarf_node.get_node_or_null("Tail1") as Node3D
 		var t2: Node3D = _scarf_node.get_node_or_null("Tail2") as Node3D
@@ -351,18 +348,33 @@ func _on_opening_card_finished() -> void:
 
 
 func _on_reach_shelter1() -> void:
-	GameState.is_transitioning = true
+	_wave_the_others_across(1, "shelter1_regroup")
+
+
+func _on_reach_shelter2() -> void:
+	_wave_the_others_across(2, "shelter2_regroup")
+
+
+## Avîn stands up and waves; then she is free to move while the others come across, to
+## walk back to them or to wait. They talk once everyone is there and she is near.
+func _wave_the_others_across(stage: int, talk: String) -> void:
 	hud.hide_interact_prompt()
-	avin.face_point(_daye.global_position)
-	_march_group_to_stage(1, func() -> void:
+	avin.play_interaction("wave_over", _daye.global_position, false, true)
+	GameState.set_objective("Keep watch until everyone is behind the stones.")
+	_march_group_to_stage(stage, func() -> void: _talk_once_together(talk))
+
+
+func _talk_once_together(talk: String) -> void:
+	while true:
 		if not is_inside_tree():
 			return
-		GameState.pass_stage = 1
-		_refresh_zone_availability()
-		GameState.is_transitioning = false
-		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
-		dialogue_box.start_dialogue("shelter1_regroup")
-	)
+		var apart := Vector2(avin.global_position.x - _daye.global_position.x, avin.global_position.z - _daye.global_position.z)
+		if apart.length() < TOGETHER_DIST and not GameState.is_dialogue_active and not GameState.is_transitioning:
+			break
+		await get_tree().physics_frame
+	hud.hide_interact_prompt()
+	avin.face_point(_daye.global_position)
+	dialogue_box.start_dialogue(talk)
 
 
 func _on_pass_rotor_trigger() -> void:
@@ -370,43 +382,161 @@ func _on_pass_rotor_trigger() -> void:
 		return
 	_flyover_done = true
 	if GameState.chapter2_choice == "wait_neighbors":
-		# Open sky: rotors sweep close overhead — Avîn drops low against the rock until it passes.
-		GameState.is_transitioning = true
-		hud.hide_interact_prompt()
-		AudioManager.set_chapter3_mix(0.95)
-		hud.show_whisper("Mam Rostem", "#8E9683", "Rotors on the ridge! Down against the stones, Avîn!", 4.5)
-		avin.play_interaction("duck_low", avin.global_position + Vector3(0.0, 0.0, -2.0), true, true)
-		if not await _wait_sec(3.0):
-			return
-		AudioManager.set_chapter3_mix(0.25)
-		if not await _wait_sec(1.4):
-			return
-		AudioManager.set_chapter3_mix(0.0)
-		avin.release_interaction_hold()
-		GameState.is_transitioning = false
-		hud.show_whisper("Mam Rostem", "#8E9683", "Passed to the east. Move to the upper rocks!", 4.0)
+		_rotors_under_open_sky()
 	else:
-		# Protected by first-light cloud: muffled distant rotor passes above the fog.
-		AudioManager.set_chapter3_mix(0.45)
-		hud.show_whisper("Avîn", "#2E7485", "Rotors above the cloud... they can't see us in this grey.", 4.5)
-		if not await _wait_sec(3.5):
-			return
-		AudioManager.set_chapter3_mix(0.0)
+		_rotors_above_the_cloud()
 
 
-func _on_reach_shelter2() -> void:
-	GameState.is_transitioning = true
-	hud.hide_interact_prompt()
-	avin.face_point(_daye.global_position)
-	_march_group_to_stage(2, func() -> void:
+## Protected by first-light cloud: muffled rotors pass above the grey. If the searchlight
+## found Avîn's flame on the trail, they turn and fly the same line again, lower.
+func _rotors_above_the_cloud() -> void:
+	AudioManager.set_chapter3_mix(0.45)
+	hud.show_whisper("Avîn", "#2E7485", "Rotors above the cloud. They can't see us in this grey.", 4.5)
+	if not await _wait_sec(3.5):
+		return
+	AudioManager.set_chapter3_mix(0.0)
+	if not GameState.trail_spotted:
+		return
+	if not await _wait_sec(5.0):
+		return
+	AudioManager.set_chapter3_mix(0.85)
+	hud.show_whisper("Mam Rostem", "#8E9683", "He's turned round. The same line again, lower. That's for the light they saw.", 5.0, true)
+	if not await _wait_sec(5.5):
+		return
+	AudioManager.set_chapter3_mix(0.0)
+
+
+## Open sky: Avîn has a few seconds to get down behind a stone by herself. If she stays in
+## the open, Mam Rostem runs out and pulls her down. Nobody is hit either way.
+func _rotors_under_open_sky() -> void:
+	_flyover_active = true
+	_refresh_zone_availability()
+	GameState.set_objective("Get down behind the nearest stones.")
+	AudioManager.set_chapter3_mix(0.55)
+	hud.show_whisper("Mam Rostem", "#8E9683", "Rotors on the ridge! Down behind the stones, Avîn!", 4.5)
+
+	var left: float = ROTOR_WARNING_SEC
+	while left > 0.0 and not _behind_cover():
+		await get_tree().physics_frame
 		if not is_inside_tree():
 			return
-		GameState.pass_stage = 2
-		_refresh_zone_availability()
-		GameState.is_transitioning = false
-		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
-		dialogue_box.start_dialogue("shelter2_regroup")
+		left -= get_physics_process_delta_time()
+		AudioManager.set_chapter3_mix(lerpf(1.0, 0.55, clampf(left / ROTOR_WARNING_SEC, 0.0, 1.0)))
+	var pulled_down: bool = not _behind_cover()
+	if pulled_down:
+		pulled_down = await _rostem_runs_out()
+		if not is_inside_tree():
+			return
+
+	GameState.is_transitioning = true
+	hud.hide_interact_prompt()
+	avin.play_interaction("duck_low", avin.global_position + Vector3(0.0, 0.0, -2.0), true, true)
+	if pulled_down:
+		_rostem.play_action("duck_low", true)
+		AudioManager.play_foley("cloth")
+	AudioManager.set_chapter3_mix(1.0)
+	if not await _wait_sec(3.0):
+		return
+	AudioManager.set_chapter3_mix(0.25)
+	if not await _wait_sec(1.4):
+		return
+	AudioManager.set_chapter3_mix(0.0)
+	avin.release_interaction_hold()
+	GameState.is_transitioning = false
+	if pulled_down:
+		_rostem.release_action()
+		hud.show_whisper("Mam Rostem", "#8E9683", "You stood there looking up at it. Never look up. Go on, to the upper rocks.", 5.0)
+		_rostem.walk_path(PackedVector3Array([_stage_slots(1)[2]]), 1.9)
+	else:
+		hud.show_whisper("Mam Rostem", "#8E9683", "Passed to the east. Move to the upper rocks!", 4.0)
+	_flyover_active = false
+	_refresh_zone_availability()
+	GameState.set_objective("Cross the open saddle to the upper cover rocks.")
+
+
+## Mam Rostem sprints from the first shelter to wherever Avîn is standing. False if she
+## found cover by herself before he got there.
+func _rostem_runs_out() -> bool:
+	hud.show_whisper("Mam Rostem", "#8E9683", "Down! Get down!", 2.5)
+	var waited: float = 0.0
+	while waited < 6.0:
+		if _behind_cover():
+			_rostem.walk_path(PackedVector3Array([_stage_slots(1)[2]]), 1.9)
+			return false
+		var to_her := Vector3(avin.global_position.x - _rostem.global_position.x, 0.0, avin.global_position.z - _rostem.global_position.z)
+		if to_her.length() < 0.95:
+			break
+		var beside: Vector3 = avin.global_position - to_her.normalized() * 0.7
+		_rostem.walk_path(PackedVector3Array([_pass_point(beside.x, beside.z)]), ROSTEM_SPRINT)
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return true
+		waited += get_physics_process_delta_time()
+	_rostem.stand_at(_rostem.global_position, _rostem.get_yaw())
+	return true
+
+
+## True next to one of the low stones or behind the rocks of the first shelter.
+func _behind_cover() -> bool:
+	var at := Vector2(avin.global_position.x, avin.global_position.z)
+	for stone in COVER_STONES:
+		if at.distance_to(Vector2(pass_center_x(stone.z) + stone.x, stone.z)) < COVER_REACH:
+			return true
+	return at.distance_to(Vector2(pass_center_x(SHELTER1_Z) + 1.5, SHELTER1_Z - 1.0)) < 2.6
+
+
+## While Avîn goes ahead to the thorn bush, Bapîr Hesen spreads his coat on the wet stone
+## and prays, facing south, the way they came. Mam Rostem watches the sky for him.
+func _hesen_prays() -> void:
+	var spot: Vector3 = _pass_point(pass_center_x(SHELTER2_Z + 2.2) + 1.1, SHELTER2_Z + 2.2)
+	_hesen.walk_path(PackedVector3Array([spot]), 1.2, func() -> void:
+		_hesen.face_toward(spot + Vector3(0.0, 0.0, 6.0))
+		if not await _wait_sec(1.1):
+			return
+		_hesen.play_action("rest_low", true)
+		if not await _wait_sec(1.0) or GameState.hevi_scarf_answer != "":
+			return
+		_kneel_hesen(spot)
+		if GameState.is_dialogue_active:
+			return
+		hud.show_whisper("Avîn", "#2E7485", "Bapîr Hesen has spread his coat on the wet stone. Mam Rostem watches the sky until he is done.", 6.0, true)
 	)
+
+
+## At the low point of the crouch the walking rig gives way to the kneeling figure.
+func _kneel_hesen(spot: Vector3) -> void:
+	_hesen.visible = false
+	_prayer_cloth = MeshInstance3D.new()
+	_prayer_cloth.name = "HesenCoat"
+	var cloth := BoxMesh.new()
+	cloth.size = Vector3(0.74, 0.03, 1.12)
+	_prayer_cloth.mesh = cloth
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = "Mat_ClothCoat"
+	mat.albedo_color = Color("#4A4338")
+	mat.roughness = 0.97
+	_prayer_cloth.material_override = mat
+	_prayer_cloth.position = spot + Vector3(0.0, 0.03, 0.28)
+	_prayer_cloth.rotation.x = atan(0.135)
+	npcs_root.add_child(_prayer_cloth)
+	_hesen_praying = StrandedVillager.new()
+	_hesen_praying.name = "HesenPraying"
+	_hesen_praying.fixed_scene = HESEN_SCENE
+	_hesen_praying.kind = VillagerLook.Kind.OLD_MAN
+	_hesen_praying.pose = StrandedVillager.Pose.SIT_PRAY
+	_hesen_praying.facing_deg = 180.0
+	_hesen_praying.position = spot + Vector3(0.0, 0.04, 0.0)
+	npcs_root.add_child(_hesen_praying)
+
+
+func _hesen_rises() -> void:
+	if _hesen_praying == null:
+		return
+	_hesen_praying.queue_free()
+	_hesen_praying = null
+	_prayer_cloth.queue_free()
+	_hesen.visible = true
+	_hesen.release_action()
 
 
 func _on_find_red_scarf() -> void:
@@ -431,18 +561,28 @@ func _on_talk_hevi_scarf() -> void:
 	dialogue_box.start_dialogue("hevi_scarf_moment")
 
 
-func _on_reach_crest() -> void:
-	GameState.is_transitioning = true
-	hud.hide_interact_prompt()
+## The red wool stays where Avîn's answer sent it: round Hêvî's collar or Azad's wrist.
+func _hand_over_scarf() -> void:
+	if GameState.hevi_scarf_answer == "hope":
+		GuleFamily.wear_scarf(_hevi)
+	elif GameState.hevi_scarf_answer == "truth":
+		GuleFamily.tie_wrist_wool(_azad)
+
+
+## From the last rocks everyone walks on together; nobody has to be waved across again.
+func _group_follows_to_crest() -> void:
+	_hesen_rises()
 	_march_group_to_stage(3, func() -> void:
-		if not is_inside_tree():
-			return
-		GameState.pass_stage = 3
-		GameState.is_transitioning = false
-		_begin_look_back_at_village()
-		GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
-		dialogue_box.start_dialogue("pass_crest_farewell")
-	)
+		_group_at_crest = true
+		_refresh_zone_availability())
+
+
+func _on_reach_crest() -> void:
+	hud.hide_interact_prompt()
+	GameState.pass_stage = 3
+	_begin_look_back_at_village()
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
+	dialogue_box.start_dialogue("pass_crest_farewell")
 
 
 func _begin_look_back_at_village() -> void:
@@ -489,15 +629,25 @@ func _on_dialogue_finished(node_id: String) -> void:
 		"pass_opening_cloud", "pass_opening_clear":
 			GameState.set_objective("Scout ahead to the first shelter rock on the Derbend pass.")
 		"shelter1_regroup":
-			GameState.set_objective("Cross the open saddle to the upper cover rocks.")
+			_reached_stage(1, "Cross the open saddle to the upper cover rocks.")
 		"shelter2_regroup":
-			GameState.set_objective("Check the red cloth caught on the thorns ahead.")
+			_reached_stage(2, "Check the red cloth caught on the thorns ahead.")
+			_hesen_prays()
 		"hevi_scarf_hope", "hevi_scarf_truth":
+			_hand_over_scarf()
+			_group_follows_to_crest()
 			_refresh_zone_availability()
 			GameState.set_objective("Climb to the crest of the Derbend pass.")
 			GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 		"pass_crest_farewell":
 			_begin_crest_crossing_ending()
+
+
+func _reached_stage(stage: int, next_objective: String) -> void:
+	GameState.pass_stage = stage
+	_refresh_zone_availability()
+	GameState.set_objective(next_objective)
+	GameState.save_game(avin.global_position, avin.visual_root.rotation.y, true)
 
 
 func _begin_crest_crossing_ending() -> void:

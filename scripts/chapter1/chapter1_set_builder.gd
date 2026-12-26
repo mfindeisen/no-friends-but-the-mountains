@@ -244,6 +244,14 @@ static func _build_camp_and_environment(ctrl: Chapter1Controller) -> void:
 	var fire_pos := Vector3(1.8, Chapter1Controller.ridge_y(1.8, 2.2), 2.2)
 	ctrl._place_prop(CAMPFIRE_SCENE, fire_pos, -25.0, Vector3.ONE, Vector3(1.15, 0.65, 1.15))
 
+	# Two fires that others left before light ("the ones with strong legs"): cold ash and
+	# burnt ends, on the way to the oaks and on the way to Mam Rostem's edge.
+	for pit: Array in [[Vector2(-2.6, -3.4), 6101], [Vector2(8.6, 2.6), 6114]]:
+		var at: Vector2 = pit[0]
+		var cold: Node3D = OrganicFX.cold_fire_pit(int(pit[1]))
+		cold.position = Vector3(at.x, Chapter1Controller.ridge_y(at.x, at.y), at.y)
+		ctrl.env_root.add_child(cold)
+
 	ctrl._dying_ember_light = OmniLight3D.new()
 	ctrl._dying_ember_light.name = "DyingEmbers"
 	ctrl._dying_ember_light.light_color = Color("#C44B1E")

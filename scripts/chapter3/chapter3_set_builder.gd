@@ -166,6 +166,13 @@ static func _build_pass_landmarks(ctrl: Chapter3Controller) -> void:
 	var oak1: Node3D = ctrl._place_prop(GNARLED_OAK_SCENE, Vector3(s1_cx - 4.2, s1_y - 0.1, s1_z - 1.5), 24.0, Vector3(1.0, 1.0, 1.0))
 	ctrl._sway_nodes.append(oak1)
 
+	# Low stones on the open stretch between the two shelters: all there is to get behind
+	# when the rotors come over the ridge (Chapter3Controller.COVER_STONES).
+	for stone: Vector3 in Chapter3Controller.COVER_STONES:
+		var at := Vector3(Chapter3Controller.pass_center_x(stone.z) + stone.x, 0.0, stone.z)
+		at.y = Chapter3Controller.pass_y(at.z) - 0.16
+		ctrl._place_prop(ROCK_SCENE, at, stone.y, Vector3(0.62, 0.60, 0.60), Vector3(2.0, 1.4, 1.5))
+
 	# Shelter 2 (z = -36.0): limestone cover boulders on the north-left flank (camera-clear from +Z)
 	var s2_z: float = Chapter3Controller.SHELTER2_Z
 	var s2_cx: float = Chapter3Controller.pass_center_x(s2_z)
@@ -208,8 +215,8 @@ static func _build_pass_landmarks(ctrl: Chapter3Controller) -> void:
 		ctrl._place_prop(ROCK_SCENE, Vector3(crest_cx + side * 3.8, crest_y - 0.15, crest_z - 1.2), side * 42.0, Vector3(1.1, 0.95, 1.0))
 
 
-## Scatters small, reflective rain puddles with animated raindrop ripples in shallow
-## limestone dips along the Derbend pass.
+## Scatters small, reflective rain puddles in shallow limestone dips along the Derbend
+## pass: rippled by raindrops in the cloud, still under the open sky.
 static func _build_rain_puddles(ctrl: Chapter3Controller) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 19887
@@ -230,6 +237,7 @@ static func _build_rain_puddles(ctrl: Chapter3Controller) -> void:
 		var mat := ShaderMaterial.new()
 		mat.shader = PUDDLE_SHADER
 		mat.set_shader_parameter("seed_offset", float(idx) * 1.37 + rng.randf_range(0.0, 3.0))
+		mat.set_shader_parameter("rain", 0.0 if GameState.chapter2_choice == "wait_neighbors" else 1.0)
 
 		var mi := MeshInstance3D.new()
 		mi.name = "RainPuddle_%d" % idx
@@ -302,7 +310,9 @@ static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
 	var mist := GPUParticles3D.new()
 	mist.name = "PassCloudWisps"
 	mist.position = Vector3(0.0, 5.5, -28.0)
-	mist.amount = 36 if in_cloud else 14
+	# Many small rags of cloud instead of a few huge ones: up close a big puff showed its
+	# single texels as hard-edged rectangles. The grey itself is the scene fog's work.
+	mist.amount = 170 if in_cloud else 34
 	mist.lifetime = 10.0
 	mist.preprocess = 6.0
 	var mp := ParticleProcessMaterial.new()
@@ -313,8 +323,8 @@ static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
 	mp.initial_velocity_min = 1.6
 	mp.initial_velocity_max = 3.2
 	mp.gravity = Vector3(0.0, 0.02, 0.0)
-	mp.scale_min = 4.2
-	mp.scale_max = 8.8
+	mp.scale_min = 0.8
+	mp.scale_max = 2.1
 	var mg := Gradient.new()
 	mg.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
 	var peak_a: float = 0.26 if in_cloud else 0.11
@@ -324,9 +334,40 @@ static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
 	mp.color_ramp = mgt
 	OrganicFX.randomize_puff_rotation(mp)
 	mist.process_material = mp
-	mist.draw_pass_1 = OrganicFX.soft_puff_mesh(2.0)
+	var puff: QuadMesh = OrganicFX.soft_puff_mesh(2.0)
+	(puff.material as ShaderMaterial).set_shader_parameter("near_fade", Vector2(5.0, 13.0))
+	mist.draw_pass_1 = puff
 	ctrl.env_root.add_child(mist)
 
+	# It only rains inside the cloud. Under the open sky they waited for, the puddles are
+	# what is left of the night.
+	if in_cloud:
+		_build_rain(ctrl)
+
+	# Thin distant valley smoke threads far below behind the pass (visible when looking back)
+	for spos in [Vector3(-16.0, -16.5, 58.0), Vector3(14.0, -17.0, 68.0)]:
+		var smoke := GPUParticles3D.new()
+		smoke.name = "DistantValleySmoke"
+		smoke.position = spos
+		smoke.amount = 16
+		smoke.lifetime = 11.0
+		smoke.preprocess = 6.0
+		var sp := ParticleProcessMaterial.new()
+		sp.direction = Vector3(0.22, 1.0, -0.08)
+		sp.spread = 14.0
+		sp.initial_velocity_min = 1.6
+		sp.initial_velocity_max = 2.6
+		sp.gravity = Vector3(0.0, 0.08, 0.0)
+		sp.scale_min = 3.8
+		sp.scale_max = 8.2
+		sp.color = Color("#484B52", 0.36)
+		OrganicFX.randomize_puff_rotation(sp)
+		smoke.process_material = sp
+		smoke.draw_pass_1 = OrganicFX.soft_puff_mesh(2.0)
+		ctrl.env_root.add_child(smoke)
+
+
+static func _build_rain(ctrl: Chapter3Controller) -> void:
 	# Cold wind-driven mountain rain slanting across the Derbend pass
 	var rain := GPUParticles3D.new()
 	rain.name = "PassMountainRain"
@@ -388,28 +429,6 @@ static func _build_atmosphere_particles(ctrl: Chapter3Controller) -> void:
 	splashes.draw_pass_1 = spl_mesh
 	splashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ctrl.env_root.add_child(splashes)
-
-	# Thin distant valley smoke threads far below behind the pass (visible when looking back)
-	for spos in [Vector3(-16.0, -16.5, 58.0), Vector3(14.0, -17.0, 68.0)]:
-		var smoke := GPUParticles3D.new()
-		smoke.name = "DistantValleySmoke"
-		smoke.position = spos
-		smoke.amount = 16
-		smoke.lifetime = 11.0
-		smoke.preprocess = 6.0
-		var sp := ParticleProcessMaterial.new()
-		sp.direction = Vector3(0.22, 1.0, -0.08)
-		sp.spread = 14.0
-		sp.initial_velocity_min = 1.6
-		sp.initial_velocity_max = 2.6
-		sp.gravity = Vector3(0.0, 0.08, 0.0)
-		sp.scale_min = 3.8
-		sp.scale_max = 8.2
-		sp.color = Color("#484B52", 0.36)
-		OrganicFX.randomize_puff_rotation(sp)
-		smoke.process_material = sp
-		smoke.draw_pass_1 = OrganicFX.soft_puff_mesh(2.0)
-		ctrl.env_root.add_child(smoke)
 
 
 ## Builds the distant ruined village on a terraced valley bench far below the south side

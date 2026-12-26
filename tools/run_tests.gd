@@ -33,6 +33,7 @@ func _run_all() -> void:
 	await _test_chapter2_flow()
 	await _test_chapter3_flow()
 	await _test_chapter4_flow()
+	await _test_pass_in_the_cloud()
 	await _test_render_batching()
 	await _test_click_pathfinding()
 	await _test_save_load_roundtrip()
@@ -58,6 +59,58 @@ func _load_chapter(scene_path: String) -> Node:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	return inst
+
+
+## Puts Avîn down somewhere else in the chapter.
+func avin_to(chapter: ChapterBase, at: Vector3) -> void:
+	var y: float = chapter._ground.height(at.x, at.z) if chapter._ground != null and chapter._ground.contains(at.x, at.z) else at.y
+	chapter.avin.velocity = Vector3.ZERO
+	chapter.avin.global_position = Vector3(at.x, y + 0.12, at.z)
+
+
+## Dapîr Gulê and the children look the same wherever they are met: the colours that their
+## seeds give them, not an undyed copy of Avîn's model.
+func _assert_family_look(chapter: Node, where: String) -> void:
+	for who: String in ["gule", "hevi", "azad"]:
+		var walker := chapter.find_child(who.capitalize(), true, false) as TrailCompanion
+		_assert(walker != null, "%s: %s is there" % [where, who])
+		if walker == null:
+			continue
+		var rng := RandomNumberGenerator.new()
+		rng.seed = GuleFamily._seed_of(who)
+		var known: Node3D = VillagerLook.build(GuleFamily._kind_of(who), rng)
+		known.visible = false
+		chapter.add_child(known) # freed with the chapter
+		_assert(not _cloth_colours(known).is_empty() and _cloth_colours(walker) == _cloth_colours(known), "%s: %s wears the same clothes as in the Prologue" % [where, who])
+
+
+## A character's own model needs the cast shader, or it shows up as bare white cloth.
+func _wears_cast_material(figure: Node) -> bool:
+	var meshes: Array[Node] = figure.find_children("*", "MeshInstance3D", true, false)
+	for n in meshes:
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or mi.mesh.surface_get_material(0) == null or mi.mesh.surface_get_material(0).resource_name != "Mat_CastAtlas":
+			continue
+		var mat := mi.get_surface_override_material(0) as ShaderMaterial
+		return mat != null and mat.shader == WorldStyle.CHAR_ATLAS_SHADER
+	return false
+
+
+## The dyed cloth colours of a figure: one row of pixels per character (VillagerLook), or
+## nothing at all for an undyed model.
+func _cloth_colours(model: Node) -> PackedByteArray:
+	for n in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(i) as ShaderMaterial
+			if mat == null:
+				continue
+			var tex := mat.get_shader_parameter("palette_tex") as Texture2D
+			if tex != null:
+				return tex.get_image().get_data()
+	return PackedByteArray()
 
 
 func _unload_chapter(node: Node) -> void:
@@ -174,6 +227,10 @@ func _check_condition(cond: String, where: String) -> void:
 	cond = cond.strip_edges()
 	if cond == "":
 		return
+	if cond.contains(" & "):
+		for part in cond.split(" & "):
+			_check_condition(part, where)
+		return
 	if cond.begins_with("has:"):
 		var item_id: String = cond.substr(4)
 		_assert(GameState.ITEM_CATALOG.has(item_id), "%s unknown item in condition '%s'" % [where, cond])
@@ -283,7 +340,17 @@ func _test_chapter1_flow() -> void:
 	await _finish_dialogue(c1.dialogue_box)
 	_assert(GameState.talked_to_daye, "Chapter I: talked_to_daye set")
 
-	# Dapîr Gulê (sets Hêvî's promise flag)
+	# Dapîr Gulê remembers whether Avîn stayed with them in the burning village.
+	var waited: bool = GameState.prologue_waited_for_dapir_gule
+	GameState.prologue_waited_for_dapir_gule = true
+	_assert(String(c1.dialogue_box.get_first_line("gule_ridge_first").get("text", "")).begins_with("Keça min!"), "Chapter I: Gulê greets the girl who walked with her")
+	_assert(c1.dialogue_box.condition_holds("prologue_waited_for_dapir_gule & !talked_to_gule"), "Dialogue: both joined conditions hold")
+	GameState.prologue_waited_for_dapir_gule = false
+	_assert(String(c1.dialogue_box.get_first_line("gule_ridge_first").get("text", "")).begins_with("You got us on our feet"), "Chapter I: Gulê remembers that Avîn went on")
+	_assert(not c1.dialogue_box.condition_holds("prologue_waited_for_dapir_gule & !talked_to_gule"), "Dialogue: one joined condition fails, so all do")
+	GameState.prologue_waited_for_dapir_gule = waited
+
+	# (sets Hêvî's promise flag)
 	c1._gule_zone.trigger_interact()
 	await _finish_dialogue(c1.dialogue_box)
 	_assert(GameState.talked_to_gule, "Chapter I: talked_to_gule set")
@@ -375,6 +442,7 @@ func _test_chapter2_flow() -> void:
 	await _wait_until(func() -> bool: return GameState.cave_fire_lit, 2.0)
 	await _finish_dialogue(c2.dialogue_box)
 	_assert(GameState.cave_fire_lit, "Chapter II: cave_fire_lit set")
+	_assert(_wears_cast_material(c2._sirin_cave_node) and _wears_cast_material(c2._rostem_cave_node), "Chapter II: the people by the fire wear their own clothes")
 
 	# Sit with Xaltîka Şîrîn (hands over tizbî)
 	c2._sirin_cave_zone.trigger_interact()
@@ -395,11 +463,32 @@ func _test_chapter2_flow() -> void:
 	_assert(GameState.gave_kelim, "Chapter II: gave_kelim set")
 	_assert(not GameState.has_item("kelim"), "Chapter II: kelîm removed from inventory")
 
-	# Cave council -> wait_neighbors (index 1) -> Act I end card
+	# Cave council -> wait_neighbors (index 1) -> the morning of waiting
 	c2._rostem_cave_zone.trigger_interact()
 	await _finish_dialogue(c2.dialogue_box, [1])
-	await _wait_until(func() -> bool: return c2.chapter_transition.get_end_mode() == "chapter2_end", 3.0)
+	await _wait_until(func() -> bool: return GameState.cave_morning and not GameState.is_transitioning, 3.0)
 	_assert(GameState.chapter2_choice == "wait_neighbors", "Chapter II: council choice recorded")
+	_assert(GameState.cave_morning and not GameState.chapter2_completed, "Chapter II: the waiting morning is played, not told")
+	_assert(not c2._rostem_cave_zone.available and c2._morning_embers_zone.available and c2._morning_hevi_zone.available, "Chapter II: morning has its own two things to do")
+
+	# Save and load in the middle of the morning
+	var morning_payload: Dictionary = JSON.parse_string(JSON.stringify(GameState.build_save_payload(Vector3(0.1, 9.75, -56.3), 0.0)))
+	await _unload_chapter(c2)
+	c2 = await _load_chapter(GameState.apply_save_payload(morning_payload)) as Chapter2Controller
+	if c2 == null:
+		return
+	_assert(GameState.cave_morning and c2._morning_embers_zone.available and not c2._rostem_cave_zone.available, "Chapter II restore: still the morning of waiting")
+
+	c2._morning_embers_zone.trigger_interact()
+	await _wait_until(func() -> bool: return c2.dialogue_box.is_open(), 2.0)
+	await _finish_dialogue(c2.dialogue_box)
+	_assert(c2._shepherd_boy == null, "Chapter II: nobody comes before Avîn has sat with Hêvî")
+	c2._morning_hevi_zone.trigger_interact()
+	await _finish_dialogue(c2.dialogue_box)
+	await _wait_until(func() -> bool: return c2.dialogue_box.is_open(), 4.0)
+	_assert(c2._shepherd_boy != null, "Chapter II: the shepherd's boy comes up out of the fog")
+	await _finish_dialogue(c2.dialogue_box)
+	await _wait_until(func() -> bool: return c2.chapter_transition.get_end_mode() == "chapter2_end", 3.0)
 	_assert(GameState.chapter2_completed, "Chapter II: chapter2_completed set")
 	_assert(c2.chapter_transition.get_end_mode() == "chapter2_end", "Chapter II: end card reached")
 
@@ -419,23 +508,49 @@ func _test_chapter3_flow() -> void:
 	await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
 	await _finish_dialogue(c3.dialogue_box)
 	_assert(not GameState.is_dialogue_active, "Chapter III: opening dialogue closed")
+	_assert(c3.env_root.find_child("PassMountainRain", true, false) == null, "Chapter III: no rain under the open sky they waited for")
+	_assert(not AudioManager._bed_gains().has("rain"), "Chapter III: no rain sound under the open sky")
+	_assert_family_look(c3, "Chapter III")
 
-	# Shelter 1 regroup
+	# Shelter 1 regroup: Avîn stays free to move while the others walk
+	avin_to(c3, Vector3(Chapter3Controller.pass_center_x(-16.0) + 1.0, 0.0, -16.6))
 	c3._shelter1_zone.trigger_interact()
-	await _wait_until(func() -> bool: return GameState.pass_stage == 1, 3.0)
+	_assert(not GameState.is_transitioning, "Chapter III: Avîn may move while the group crosses")
+	await _wait_until(func() -> bool: return c3.dialogue_box.is_open(), 4.0)
 	await _finish_dialogue(c3.dialogue_box)
 	_assert(GameState.pass_stage == 1, "Chapter III: shelter 1 reached")
 
-	# Rotor flyover (open sky because wait_neighbors)
+	# Rotor flyover (open sky because wait_neighbors): standing in the open, Mam Rostem
+	# has to run out and pull her down.
+	avin_to(c3, Vector3(Chapter3Controller.pass_center_x(-25.6), 0.0, -25.6))
+	_assert(not c3._behind_cover(), "Chapter III: the middle of the path is no cover")
+	await _wait_until(func() -> bool: return c3._flyover_done, 2.0)
+	_assert(c3._flyover_done and c3._flyover_active, "Chapter III: stepping out onto the open stretch brings the rotors")
+	_assert(not c3._shelter2_zone.available, "Chapter III: nobody is waved across under the rotors")
+	await _wait_until(func() -> bool: return GameState.is_transitioning, 3.0)
+	_assert(c3._rostem.global_position.distance_to(c3.avin.global_position) < 1.6, "Chapter III: Rostem ran out to her")
+	await _wait_until(func() -> bool: return not c3._flyover_active, 3.0)
+	_assert(not GameState.is_transitioning and c3._shelter2_zone.available, "Chapter III: rotor flyover completed")
+
+	# Once more, this time behind a stone: he stays where he is.
+	var stone: Vector3 = Chapter3Controller.COVER_STONES[1]
+	await _wait_until(func() -> bool: return c3._rostem.state == TrailCompanion.State.IDLE, 3.0)
+	var rostem_at: Vector3 = c3._rostem.global_position
+	avin_to(c3, Vector3(Chapter3Controller.pass_center_x(stone.z) + stone.x + 1.6, 0.0, stone.z))
+	c3._flyover_done = false
 	c3._on_pass_rotor_trigger()
-	await _wait_until(func() -> bool: return c3._flyover_done and not GameState.is_transitioning, 3.0)
-	_assert(c3._flyover_done and not GameState.is_transitioning, "Chapter III: rotor flyover completed")
+	await _wait_until(func() -> bool: return not c3._flyover_active, 3.0)
+	_assert(c3._rostem.global_position.distance_to(rostem_at) < 0.5, "Chapter III: in cover Avîn needs nobody to pull her down")
 
 	# Shelter 2 regroup
+	avin_to(c3, Vector3(Chapter3Controller.pass_center_x(-36.0) - 1.0, 0.0, -36.6))
 	c3._shelter2_zone.trigger_interact()
-	await _wait_until(func() -> bool: return GameState.pass_stage == 2, 3.0)
+	await _wait_until(func() -> bool: return c3.dialogue_box.is_open(), 4.0)
 	await _finish_dialogue(c3.dialogue_box)
 	_assert(GameState.pass_stage == 2, "Chapter III: shelter 2 reached")
+	await _wait_until(func() -> bool: return c3._hesen_praying != null, 3.0)
+	_assert(c3._hesen_praying != null and not c3._hesen.visible, "Chapter III: Bapîr Hesen prays while Avîn goes ahead")
+	_assert(_wears_cast_material(c3._hesen_praying), "Chapter III: Bapîr Hesen prays in his own clothes")
 
 	# Find Nesrîn's red scarf on the thorn bush
 	_assert(c3._scarf_zone.available, "Chapter III: red scarf zone available after shelter 2")
@@ -450,9 +565,13 @@ func _test_chapter3_flow() -> void:
 	await _finish_dialogue(c3.dialogue_box, [1])
 	_assert(GameState.hevi_scarf_answer == "truth", "Chapter III: Hêvî answer recorded as truth")
 	_assert(not GameState.has_item("red_scarf"), "Chapter III: red scarf handed to Hêvî")
+	_assert(c3._azad.find_child("WristWool", true, false) != null, "Chapter III: the wool is round Azad's wrist")
+	_assert(c3._hesen_praying == null and c3._hesen.visible, "Chapter III: Bapîr Hesen walks on with the others")
 
-	# Crest farewell -> Chapter III end card
-	_assert(c3._crest_zone.available, "Chapter III: crest zone unlocked after Hêvî moment")
+	# Crest farewell -> Chapter III end card (no more waving: they follow on their own)
+	_assert(not c3._crest_zone.available, "Chapter III: the look back waits until everyone is up there")
+	await _wait_until(func() -> bool: return c3._crest_zone.available, 4.0)
+	_assert(c3._crest_zone.available, "Chapter III: crest zone unlocked once the group has followed")
 	c3._crest_zone.trigger_interact()
 	await _wait_until(func() -> bool: return c3.dialogue_box.is_open(), 3.0)
 	await _finish_dialogue(c3.dialogue_box)
@@ -479,18 +598,29 @@ func _test_chapter4_flow() -> void:
 	_assert(not GameState.border_cleared, "Chapter IV: starts before checkpoint clearance")
 	_assert(not c4._list_zone.available and not c4._amnesty_zone.available, "Chapter IV: yard zones locked until border cleared")
 
-	# Checkpoint barrier -> guard counts seven -> gate opens
+	_assert_family_look(c4, "Chapter IV")
+
+	# Checkpoint barrier -> Avîn says seven, the guard counts eight -> gate opens
 	c4._checkpoint_zone.trigger_interact()
 	await _finish_dialogue(c4.dialogue_box)
 	_assert(GameState.border_cleared, "Chapter IV: border_cleared set")
 	_assert(c4._list_zone.available and c4._nazdar_zone.available, "Chapter IV: yard zones unlocked after clearance")
 	_assert(not c4._amnesty_zone.available, "Chapter IV: amnesty zone waits for name list check")
 
-	# Pinned name list board -> unlocks amnesty decision
+	# Pinned name list board -> Hêvî comes over and asks -> evening
+	await _wait_until(func() -> bool: return c4._hevi.state == TrailCompanion.State.IDLE, 4.0)
+	var day_sun: float = c4.valley_sun.light_energy
+	avin_to(c4, Vector3(-6.0, 0.0, -7.4))
 	c4._list_zone.trigger_interact()
 	await _finish_dialogue(c4.dialogue_box)
+	_assert(not GameState.checked_name_list, "Chapter IV: Hêvî's question belongs to the lists")
+	await _wait_until(func() -> bool: return c4.dialogue_box.is_open(), 4.0)
+	_assert(c4._hevi.global_position.distance_to(c4.avin.global_position) < 1.8, "Chapter IV: Hêvî stands beside Avîn at the board")
+	await _finish_dialogue(c4.dialogue_box)
 	_assert(GameState.checked_name_list, "Chapter IV: checked_name_list set")
-	_assert(c4._amnesty_zone.available, "Chapter IV: amnesty zone unlocked after checking names")
+	_assert(not c4._amnesty_zone.available, "Chapter IV: the news waits until Avîn has sat with her people")
+	await _wait_until(func() -> bool: return c4.valley_sun.light_energy < day_sun * 0.6, 4.0)
+	_assert(c4.valley_sun.light_energy < day_sun * 0.6 and c4._evening_fire.visible, "Chapter IV: evening falls after the lists")
 
 	# Local Kurdish woman Nazdar passes bread under the wire
 	c4._nazdar_zone.trigger_interact()
@@ -502,6 +632,9 @@ func _test_chapter4_flow() -> void:
 	c4._sirin_zone.trigger_interact()
 	await _finish_dialogue(c4.dialogue_box)
 	_assert(GameState.talked_sirin_camp and not GameState.has_item("border_bread"), "Chapter IV: Şîrîn shared the flatbread")
+	_assert(c4._amnesty_zone.available, "Chapter IV: two talks in the yard bring the news from the radio")
+	await _wait_until(func() -> bool: return c4.env_root.find_child("Voice_infant", true, false) != null, 3.0)
+	_assert(c4._infant_heard, "Chapter IV: an infant cries between the tents")
 
 	# Dapîr Gulê & Hêvî, Bapîr Hesen
 	c4._gule_zone.trigger_interact()
@@ -524,6 +657,9 @@ func _test_chapter4_flow() -> void:
 	_assert(GameState.border_cleared and GameState.checked_name_list, "Chapter IV restore preserved flags")
 	_assert(c4._gate_blocker.collision_layer == CollisionLayers.NONE, "Chapter IV restore keeps gate open")
 	_assert(c4._amnesty_zone.available, "Chapter IV restore keeps amnesty zone available")
+	_assert(c4.valley_sun.light_energy < 0.4 and c4._evening_fire.visible, "Chapter IV restore keeps the evening")
+	_assert(c4._infant_heard, "Chapter IV restore: the crying does not start again")
+	_assert(c4._sentry.global_position.distance_to(Chapter4Controller.SENTRY_WIRE_POS) < 0.5, "Chapter IV restore: the young sentry stands at the eastern wire")
 
 	# Amnesty dilemma -> follow families back (index 1) -> Chapter IV end card
 	c4._amnesty_zone.trigger_interact()
@@ -534,11 +670,50 @@ func _test_chapter4_flow() -> void:
 	_assert(c4.chapter_transition.get_end_mode() == "chapter4_end", "Chapter IV: end card reached")
 
 	# Historical afterword follows Chapter IV end card
+	var spoken: String = TranslationServer.get_locale()
+	TranslationServer.set_locale("ckb") # the tallest lines
 	c4.chapter_transition._show_act1_afterword()
 	await _wait_until(func() -> bool: return c4.chapter_transition.get_end_mode() == "act1_afterword", 4.0)
+	var card: Rect2 = (c4.chapter_transition._subtitle.get_parent() as Control).get_global_rect()
+	_assert(card.position.y >= 0.0 and card.end.y <= c4.get_viewport().get_visible_rect().size.y, "Chapter IV: the afterword fits the screen in Soranî")
+	TranslationServer.set_locale(spoken)
 	_assert(c4.chapter_transition.get_end_mode() == "act1_afterword", "Chapter IV: historical afterword follows end card")
 
 	await _unload_chapter(c4)
+
+
+# ------------------------------------------------------------------
+# 4d. Chapter III, the other way: leaving at first light, inside the cloud
+# ------------------------------------------------------------------
+func _test_pass_in_the_cloud() -> void:
+	print("[4d] Running Chapter III inside the cloud...")
+	var kept: Dictionary = {}
+	for f: String in ["chapter2_choice", "trail_spotted"]:
+		kept[f] = GameState.get(f)
+	for spotted: bool in [false, true]:
+		var how: String = "seen on the trail" if spotted else "not seen"
+		GameState.chapter2_choice = "border_pass"
+		GameState.trail_spotted = spotted
+		GameState.start_chapter3_state()
+		var c3 := await _load_chapter("res://scenes/chapter3/Chapter3.tscn") as Chapter3Controller
+		if c3 == null:
+			return
+		await _wait_until(func() -> bool: return not GameState.is_transitioning, 3.0)
+		await _finish_dialogue(c3.dialogue_box)
+		_assert(c3.env_root.find_child("PassMountainRain", true, false) != null and AudioManager._bed_gains().has("rain"), "Cloud pass: it rains inside the cloud")
+		_assert(c3.world_env.environment.fog_density > 0.03, "Cloud pass: the cloud hides the ridge")
+
+		GameState.pass_stage = 1
+		c3._place_group_at_stage(1)
+		avin_to(c3, Vector3(Chapter3Controller.pass_center_x(-25.6), 0.0, -25.6))
+		await _wait_until(func() -> bool: return c3._flyover_done, 2.0)
+		_assert(c3._flyover_done and not c3._flyover_active and not GameState.is_transitioning, "Cloud pass: nobody has to run from rotors above the grey (%s)" % how)
+		var second := func() -> bool: return c3.hud._whisper_text.text.contains(tr("He's turned round. The same line again, lower. That's for the light they saw."))
+		var came_back: bool = await _wait_until(second, 2.5)
+		_assert(came_back == spotted, "Cloud pass: the helicopter comes back only for a lamp it has seen (%s)" % how)
+		await _unload_chapter(c3)
+	for f: String in kept:
+		GameState.set(f, kept[f])
 
 
 # ------------------------------------------------------------------

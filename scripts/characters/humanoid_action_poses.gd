@@ -235,6 +235,30 @@ static func sample(action_name: String, t: float, hold_t: float) -> Dictionary:
 				"feq_r_x": 0.10,
 			}
 
+		"wave_over":
+			# Half up from the crouch, right arm raised, waving the others across
+			var w: float = smooth_bell(t, 0.18, 0.80)
+			var beat: float = sin(t * TAU * 3.0)
+			return {
+				"weight": w,
+				"pelvis_dy": -0.03,
+				"pelvis_rot": Vector3.ZERO,
+				"hip_l_x": 0.10,
+				"knee_l_x": -0.16,
+				"hip_r_x": 0.02,
+				"knee_r_x": -0.10,
+				"skirt_f": Vector3(0.05, 0.0, 0.0),
+				"skirt_b": Vector3(-0.05, 0.0, 0.0),
+				"torso": Vector3(-0.06, 0.0, 0.0),
+				"head": Vector3(0.04, 0.0, 0.0),
+				"sh_l": Vector3(0.22, 0.0, 0.04),
+				"fa_l_x": 0.55,
+				"sh_r": Vector3(2.35 + beat * 0.16, 0.0, 0.30),
+				"fa_r_x": 0.62 + beat * 0.42,
+				"feq_l_x": 0.05,
+				"feq_r_x": 0.30,
+			}
+
 		"help_up":
 			# Crouch beside someone sitting on the ground at her left, both hands reaching
 			# down under their arm, then straighten up slowly, taking their weight.
